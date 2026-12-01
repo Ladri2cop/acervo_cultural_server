@@ -44,6 +44,10 @@ Registro cronológico de lanzamientos, nuevas funcionalidades, parches de seguri
   - Se creó el nuevo permiso `ver_colecciones_prestamos` (*Explorar Colecciones y Piezas*, ID `37`) en `bee_permisos`, asignado por defecto a *Super Administrador* y *Administrador* e integrado en la matriz de gestión de roles (`rolesView.php`).
   - Se añadieron los helpers `user_can_view_movimientos_prestamos()` y `user_can_view_colecciones_prestamos()` en `bee_custom_functions.php`.
   - Aplicación estricta en backend (`adminController.php`) y frontend (`prestamosView.php`, `prestamos.js` y `prestamos_transferencias.js`) de los 6 permisos del módulo: acceso independiente por pestaña, ocultamiento de botones de registro/préstamo, devolución, dictamen y cancelación según el rol asignado.
+- **Filtrado Dinámico Técnica $\leftrightarrow$ Material en Registro y Edición de Piezas (`registrar.js`, `acervo.js`, `acervoView.php`, `acervo_catalogos.php`)**:
+  - Se estructuraron con `<optgroup>` las técnicas y materiales del **Acervo Numismático** (*Acuñación y Metalurgia* / *Impresión y Papel*; *Metales y Aleaciones* / *Papel, Cartón y Soportes no Metálicos*) y se agregó el grupo *Metales y Aleaciones* en materiales del **Acervo Arqueológico**.
+  - Se agregó la columna `tecnica varchar(255)` a la tabla `acervo_numismatica` y el selector `#editar-num-tecnica` al modal de edición numismática (`acervoView.php`), persistiendo el campo tanto al registrar (`post_registro_numismatica`) como al editar (`acervo_numismatica_editar`).
+  - Implementación de `inicializarFiltroTecnicaMaterial()` en `assets/js/admin/registrar.js` e `inicializarFiltrosTecnicaMaterialEdicion()` en `assets/js/admin/acervo.js` para **General**, **Arqueológico** y **Numismático**, preservando valores históricos en carga inicial y aplicando filtrado estricto por categoría al modificar técnica o material.
 
 ---
 

@@ -410,59 +410,70 @@ function obtenerOpcionesTiposNumismatica(): array
 }
 
 /**
- * Catálogo de Materiales para Acervo Numismático
+ * Catálogo de Materiales para Acervo Numismático (agrupado por categoría técnica)
  */
 function obtenerOpcionesMaterialesNumismatica(): array
 {
   return [
     '' => 'Seleccione material...',
-    'Cartón' => 'Cartón',
-    'Oro' => 'Oro',
-    'Cobre' => 'Cobre',
-    'Plata' => 'Plata',
-    'Níquel' => 'Níquel',
-    'Cuproníquel' => 'Cuproníquel',
-    'Estaño' => 'Estaño',
-    'Acero' => 'Acero',
-    'Bronce' => 'Bronce',
-    'Aluminio' => 'Aluminio',
-    'Alpaca' => 'Alpaca',
-    'Madera' => 'Madera',
-    'Acrílico' => 'Acrílico',
-    'Barro' => 'Barro',
-    'Plomo' => 'Plomo',
-    'Electro' => 'Electro',
-    'Latón' => 'Latón',
-    'Hierro' => 'Hierro',
-    'Zinc' => 'Zinc',
-    'Otros' => 'Otros',
+    'Metales y Aleaciones' => [
+      'Oro' => 'Oro',
+      'Plata' => 'Plata',
+      'Cobre' => 'Cobre',
+      'Bronce' => 'Bronce',
+      'Latón' => 'Latón',
+      'Níquel' => 'Níquel',
+      'Cuproníquel' => 'Cuproníquel',
+      'Acero' => 'Acero',
+      'Hierro' => 'Hierro',
+      'Estaño' => 'Estaño',
+      'Aluminio' => 'Aluminio',
+      'Alpaca' => 'Alpaca',
+      'Plomo' => 'Plomo',
+      'Zinc' => 'Zinc',
+      'Electro' => 'Electro',
+      'Otros' => 'Otros',
+    ],
+    'Papel, Cartón y Soportes no Metálicos' => [
+      'Papel' => 'Papel',
+      'Cartón' => 'Cartón',
+      'Madera' => 'Madera',
+      'Acrílico' => 'Acrílico',
+      'Barro' => 'Barro',
+      'Otros' => 'Otros',
+    ],
   ];
 }
 
 /**
- * Catálogo de Técnicas de Manufactura Numismática
+ * Catálogo de Técnicas de Manufactura Numismática (agrupado por categoría técnica)
  */
 function obtenerOpcionesTecnicasNumismatica(): array
 {
   return [
     '' => 'Seleccione técnica de manufactura...',
-    'Grabado' => 'Grabado',
-    'Calcografía' => 'Calcografía',
-    'Litografía' => 'Litografía',
-    'Xilografía' => 'Xilografía',
-    'Serigrafía' => 'Serigrafía',
-    'Flexografía' => 'Flexografía',
-    'Impresión digital' => 'Impresión digital',
-    'Fundición' => 'Fundición',
-    'Vaciado' => 'Vaciado',
-    'Recorte' => 'Recorte',
-    'Troquelado' => 'Troquelado',
-    'Cincelado' => 'Cincelado',
-    'Fresado' => 'Fresado',
-    'Pantografía' => 'Pantografía',
-    'Forjado' => 'Forjado',
-    'Acuñación' => 'Acuñación',
-    'Otros' => 'Otros',
+    'Técnicas de Acuñación y Metalurgia' => [
+      'Acuñación' => 'Acuñación',
+      'Troquelado' => 'Troquelado',
+      'Fundición' => 'Fundición',
+      'Vaciado' => 'Vaciado',
+      'Forjado' => 'Forjado',
+      'Cincelado' => 'Cincelado',
+      'Fresado' => 'Fresado',
+      'Pantografía' => 'Pantografía',
+      'Recorte' => 'Recorte',
+      'Otros' => 'Otros',
+    ],
+    'Técnicas de Impresión y Papel' => [
+      'Grabado' => 'Grabado',
+      'Calcografía' => 'Calcografía',
+      'Litografía' => 'Litografía',
+      'Xilografía' => 'Xilografía',
+      'Serigrafía' => 'Serigrafía',
+      'Flexografía' => 'Flexografía',
+      'Impresión digital' => 'Impresión digital',
+      'Otros' => 'Otros',
+    ],
   ];
 }
 
@@ -851,6 +862,14 @@ function obtenerOpcionesMaterialesArqueologico(): array
     ],
     'Madera' => [
       'Madera' => 'Madera',
+      'Otro' => 'Otro',
+    ],
+    'Metales y Aleaciones' => [
+      'Oro' => 'Oro',
+      'Plata' => 'Plata',
+      'Cobre' => 'Cobre',
+      'Bronce' => 'Bronce',
+      'Aleación metálica' => 'Aleación metálica',
       'Otro' => 'Otro',
     ],
   ];

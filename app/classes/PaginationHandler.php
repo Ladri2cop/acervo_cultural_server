@@ -42,7 +42,7 @@ class PaginationHandler extends Model
 	 *
 	 * @var boolean
 	 */
-	private $shorten    = false;
+	private $shorten    = true;
 
 	/**
 	 * Cantidad de enlaces a mostrar a la vez al recortar la navegación
@@ -251,14 +251,28 @@ class PaginationHandler extends Model
 			$htmlTag
 		);
 
-		// Iteración de todas las páginas y botones
+		// Iteración de páginas con ventana flotante, primera/última y elipsis amigables
+		$renderPageBtn = function ($num) use ($htmlTag) {
+			return sprintf(
+				'<li class="page-item %s">
+					<%s class="page-link %s" data-page="%s" href="%s" title="Página %s">%s</%s>
+				</li>',
+				$this->page == $num ? 'active' : '',
+				$htmlTag,
+				$this->selector,
+				$num,
+				build_url($this->pattern, [$this->variable => $num], false, false),
+				$num,
+				$num,
+				$htmlTag
+			);
+		};
+
 		if ($this->pages > $this->maxItems && $this->shorten === true) {
-			// Definir el rango de páginas a mostrar
-			$steps      = floor($this->maxItems / 2);
+			$steps      = (int)floor($this->maxItems / 2);
 			$start_page = max(1, $this->page - $steps);
 			$end_page   = min($this->pages, $this->page + $steps);
 
-			// Ajustar el rango si hay menos de 10 páginas visibles al inicio o al final
 			if ($end_page - $start_page + 1 < $this->maxItems) {
 				if ($start_page == 1) {
 					$end_page   = min($start_page + $this->maxItems - 1, $this->pages);
@@ -267,36 +281,29 @@ class PaginationHandler extends Model
 				}
 			}
 
+			// Primera página y elipsis inicial
+			if ($start_page > 1) {
+				$pagination .= $renderPageBtn(1);
+				if ($start_page > 2) {
+					$pagination .= '<li class="page-item disabled"><span class="page-link">&hellip;</span></li>';
+				}
+			}
+
+			// Ventana central alrededor de la página activa
 			for ($i = $start_page; $i <= $end_page; $i++) {
-				$pagination .= sprintf(
-					'<li class="page-item %s">
-						<%s class="page-link %s" data-page="%s" href="%s" title="Página %s">%s</%s>
-					</li>',
-					$this->page == $i ? 'active disabled' : '',
-					$htmlTag,
-					$this->selector,
-					$i, // data-page
-					build_url($this->pattern, [$this->variable => $i], false, false),
-					$i, // Texto en Alt
-					$i, // Texto dentro de la etiqueta
-					$htmlTag
-				);
+				$pagination .= $renderPageBtn($i);
+			}
+
+			// Elipsis final y última página
+			if ($end_page < $this->pages) {
+				if ($end_page < $this->pages - 1) {
+					$pagination .= '<li class="page-item disabled"><span class="page-link">&hellip;</span></li>';
+				}
+				$pagination .= $renderPageBtn($this->pages);
 			}
 		} else {
 			for ($i = 1; $i <= $this->pages; $i++) {
-				$pagination .= sprintf(
-					'<li class="page-item %s">
-						<%s class="page-link %s" data-page="%s" href="%s" title="Página %s">%s</%s>
-					</li>',
-					$this->page == $i ? 'active disabled' : '',
-					$htmlTag,
-					$this->selector,
-					$i, // data-page
-					build_url($this->pattern, [$this->variable => $i], false, false),
-					$i, // Texto en Alt
-					$i, // Texto dentro de la etiqueta
-					$htmlTag
-				);
+				$pagination .= $renderPageBtn($i);
 			}
 		}
 
@@ -319,11 +326,11 @@ class PaginationHandler extends Model
 		$this->pagination  = $pagination;
 		$this->pagination .= sprintf(
 			'<small class="text-muted">Página %s de %s, mostrando %s-%s de %s resultados.</small>',
-			$this->page,
-			$this->pages,
-			$this->start,
-			$this->end,
-			$this->total
+			number_format((int)$this->page),
+			number_format((int)$this->pages),
+			number_format((int)$this->start),
+			number_format((int)$this->end),
+			number_format((int)$this->total)
 		);
 
 		return $this->pagination;
@@ -360,7 +367,7 @@ class PaginationHandler extends Model
 	 * @param int $maxItems
 	 * @return array
 	 */
-	public static function paginate(string $sql, array $params = [], int $rpp = 20, string $selector = null, bool $isAjax = false, bool $shorten = false, int $maxItems = null)
+	public static function paginate(string $sql, array $params = [], int $rpp = 20, string $selector = null, bool $isAjax = false, bool $shorten = true, int $maxItems = 5)
 	{
 		$self         = new self();
 		$self->query  = $sql;

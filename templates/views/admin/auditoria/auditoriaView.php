@@ -40,6 +40,13 @@
   .card-body ul.pagination {
     margin-bottom: 0;
     justify-content: center !important;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .pagination-container .page-link {
+    border-radius: 6px !important;
+    min-width: 36px;
+    text-align: center;
   }
   .pagination-container small {
     display: block;

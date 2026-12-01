@@ -742,26 +742,31 @@
             <i class="bx bx-coin me-1"></i>Origen y Especificaciones
           </h6>
           <div class="row g-3 mb-4">
-            <div class="col-md-3">
+            <div class="col-md-4">
               <label for="editar-num-ensayador" class="form-label fw-semibold">Ensayador</label>
               <input type="text" class="form-control" id="editar-num-ensayador" name="ensayador">
             </div>
-            <div class="col-md-3">
+            <div class="col-md-4">
               <label for="editar-num-denominacion" class="form-label fw-semibold">Denominación</label>
               <input type="text" class="form-control" id="editar-num-denominacion" name="denominacion">
             </div>
-            <div class="col-md-3">
-              <label for="editar-num-material" class="form-label fw-semibold">Material</label>
-              <select class="form-select" id="editar-num-material" name="material">
-                <option value="" hidden>Seleccione...</option>
-                <?= renderizarOpcionesSelect(obtenerOpcionesMaterialesNumismatica()) ?>
-              </select>
-            </div>
-            <div class="col-md-3">
+            <div class="col-md-4">
               <label for="editar-num-fecha_epoca" class="form-label fw-semibold">Época</label>
               <select class="form-select" id="editar-num-fecha_epoca" name="fecha_epoca">
                 <option value="" hidden>Seleccione...</option>
                 <?= renderizarOpcionesSelect(obtenerOpcionesEpocas()) ?>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label for="editar-num-tecnica" class="form-label fw-semibold">Técnica de Manufactura</label>
+              <select class="form-select" id="editar-num-tecnica" name="tecnica">
+                <?= renderizarOpcionesSelect(obtenerOpcionesTecnicasNumismatica()) ?>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label for="editar-num-material" class="form-label fw-semibold">Material</label>
+              <select class="form-select" id="editar-num-material" name="material">
+                <?= renderizarOpcionesSelect(obtenerOpcionesMaterialesNumismatica()) ?>
               </select>
             </div>
           </div>

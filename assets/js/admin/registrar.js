@@ -246,6 +246,324 @@ function inicializarCamposDinamicos() {
     selectUbi.off('change').on('change', toggleUbiOtro);
     toggleUbiOtro();
   }
+
+  // 4. Filtrado dependiente Técnica <-> Material por disciplina/categoría (General, Arqueológico y Numismático)
+  inicializarFiltroTecnicaMaterial();
+}
+
+function inicializarFiltroTecnicaMaterial() {
+  const norm = (str) =>
+    (str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+
+  // Guarda una instantánea inmutable de los <optgroup> originales del <select>
+  function cachearOpcionesOriginales($select) {
+    if (!$select.length || $select.data('origCatalogoCache')) return;
+    const $placeholder = $select.children('option').first().clone();
+    const grupos = [];
+    $select.children('optgroup').each(function () {
+      grupos.push({
+        label: $(this).attr('label') || '',
+        labelNorm: norm($(this).attr('label') || ''),
+        html: this.outerHTML
+      });
+    });
+    $select.data('origCatalogoCache', {
+      placeholderHtml: $placeholder.length ? $placeholder[0].outerHTML : '<option value="">Seleccione una opción...</option>',
+      grupos: grupos
+    });
+  }
+
+  // Obtiene la etiqueta del <optgroup> de la opción actualmente seleccionada
+  function obtenerGrupoSeleccionado($select) {
+    if (!$select.length) return '';
+    const el = $select[0];
+    if (!el || el.selectedIndex < 0) return '';
+    const opt = el.options[el.selectedIndex];
+    if (!opt || !opt.value) return '';
+    const og = opt.closest('optgroup');
+    return og ? (og.getAttribute('label') || '') : '';
+  }
+
+  // Reconstruye un <select> dejando únicamente los <optgroup> permitidos (o todos si allowedLabels es null)
+  function filtrarSelectPorGrupos($select, allowedLabels) {
+    if (!$select.length) return;
+    cachearOpcionesOriginales($select);
+    const cache = $select.data('origCatalogoCache');
+    if (!cache || !cache.grupos.length) return;
+
+    const valorActual = $select.val() || '';
+    const grupoActual = obtenerGrupoSeleccionado($select);
+    const allowedNorm = Array.isArray(allowedLabels) ? allowedLabels.map(norm) : null;
+
+    let nuevoHtml = cache.placeholderHtml;
+    const gruposVisiblesLabels = [];
+
+    cache.grupos.forEach(function (g) {
+      if (!allowedNorm || allowedNorm.includes(g.labelNorm)) {
+        nuevoHtml += g.html;
+        gruposVisiblesLabels.push(g.label);
+      }
+    });
+
+    $select.html(nuevoHtml);
+
+    // Conservar selección previa solo si existe dentro de los grupos visibles
+    let restaurado = false;
+    if (valorActual) {
+      const $optsCoincidentes = $select.find('option').filter(function () {
+        return $(this).val() === valorActual;
+      });
+      if ($optsCoincidentes.length === 1) {
+        $optsCoincidentes.prop('selected', true);
+        restaurado = true;
+      } else if ($optsCoincidentes.length > 1) {
+        const $mismoGrupo = $optsCoincidentes.filter(function () {
+          const og = this.closest('optgroup');
+          return og && norm(og.getAttribute('label')) === norm(grupoActual);
+        });
+        if ($mismoGrupo.length) {
+          $mismoGrupo.first().prop('selected', true);
+        } else {
+          $optsCoincidentes.first().prop('selected', true);
+        }
+        restaurado = true;
+      }
+    }
+    if (!restaurado) {
+      $select.val('');
+    }
+
+    // Mostrar/ocultar indicador visual de filtro activo debajo del campo
+    const $contenedor = $select.closest('.mb-3, .form-group').length ? $select.closest('.mb-3, .form-group') : $select.parent();
+    $contenedor.find('.filtro-tecnica-material-hint').remove();
+    if (allowedNorm && gruposVisiblesLabels.length > 0 && gruposVisiblesLabels.length < cache.grupos.length) {
+      $select.after(
+        `<small class="text-primary d-block mt-1 filtro-tecnica-material-hint" style="font-size: 0.76rem;"><i class='bx bx-filter-alt'></i> Mostrando solo: <strong>${gruposVisiblesLabels.join(', ')}</strong></small>`
+      );
+    }
+  }
+
+  let actualizando = false;
+
+  // =========================================================================
+  // CASO A: ACERVO GENERAL (#tecnica <-> #material)
+  // =========================================================================
+  const $tecGen = $('#tecnica');
+  const $matGen = $('#material');
+  const $tecManufArq = $('#tecnica-manufactura');
+  const $tecDecoArq = $('#tecnica-decorativa');
+  const $tecNum = $('#tecnica-num');
+
+  if ($tecGen.length && $matGen.length && !$tecManufArq.length && !$tecNum.length) {
+    cachearOpcionesOriginales($tecGen);
+    cachearOpcionesOriginales($matGen);
+
+    const mapaTecAMatGeneral = {
+      [norm('Técnicas Pictóricas')]: ['Materiales Pictóricos'],
+      [norm('Técnicas de Culturas Populares')]: ['Materiales para Culturas Populares'],
+      [norm('Técnicas para Ciencias Naturales')]: ['Materiales para Ciencias Naturales']
+    };
+    const mapaMatATecGeneral = {
+      [norm('Materiales Pictóricos')]: ['Técnicas Pictóricas'],
+      [norm('Materiales para Culturas Populares')]: ['Técnicas de Culturas Populares'],
+      [norm('Materiales para Ciencias Naturales')]: ['Técnicas para Ciencias Naturales']
+    };
+
+    // Restaurar estado limpio (útil tras form.reset())
+    filtrarSelectPorGrupos($tecGen, null);
+    filtrarSelectPorGrupos($matGen, null);
+
+    $tecGen.off('change.filtroCat').on('change.filtroCat', function () {
+      if (actualizando) return;
+      actualizando = true;
+      const grpTec = obtenerGrupoSeleccionado($tecGen);
+      if (grpTec && mapaTecAMatGeneral[norm(grpTec)]) {
+        filtrarSelectPorGrupos($matGen, mapaTecAMatGeneral[norm(grpTec)]);
+      } else {
+        filtrarSelectPorGrupos($matGen, null);
+        // Si tampoco hay material seleccionado, restaurar técnicas también
+        if (!$matGen.val()) {
+          filtrarSelectPorGrupos($tecGen, null);
+        }
+      }
+      actualizando = false;
+    });
+
+    $matGen.off('change.filtroCat').on('change.filtroCat', function () {
+      if (actualizando) return;
+      actualizando = true;
+      const grpMat = obtenerGrupoSeleccionado($matGen);
+      if (!$tecGen.val()) {
+        if (grpMat && mapaMatATecGeneral[norm(grpMat)]) {
+          filtrarSelectPorGrupos($tecGen, mapaMatATecGeneral[norm(grpMat)]);
+        } else {
+          filtrarSelectPorGrupos($tecGen, null);
+        }
+      }
+      actualizando = false;
+    });
+    return;
+  }
+
+  // =========================================================================
+  // CASO B: ACERVO ARQUEOLÓGICO (#tecnica-manufactura / #tecnica-decorativa <-> #material)
+  // =========================================================================
+  if ($tecManufArq.length && $tecDecoArq.length && $matGen.length) {
+    cachearOpcionesOriginales($tecManufArq);
+    cachearOpcionesOriginales($tecDecoArq);
+    cachearOpcionesOriginales($matGen);
+
+    const mapaTecAMatArq = {
+      [norm('Arcillas y Mezclas')]: ['Barro'],
+      [norm('Rocas y Minerales')]: ['Roca', 'Lítica'],
+      [norm('Metales y Aleaciones')]: ['Metales y Aleaciones'],
+      [norm('Material animal')]: ['Cuero', 'Melacológico']
+    };
+    const mapaMatATecArq = {
+      [norm('Barro')]: ['Arcillas y Mezclas'],
+      [norm('Roca')]: ['Rocas y Minerales'],
+      [norm('Lítica')]: ['Rocas y Minerales'],
+      [norm('Metales y Aleaciones')]: ['Metales y Aleaciones'],
+      [norm('Cuero')]: ['Material animal'],
+      [norm('Melacológico')]: ['Material animal'],
+      [norm('Madera')]: null
+    };
+
+    filtrarSelectPorGrupos($tecManufArq, null);
+    filtrarSelectPorGrupos($tecDecoArq, null);
+    filtrarSelectPorGrupos($matGen, null);
+
+    function sincronizarArqueologico(fuente) {
+      if (actualizando) return;
+      actualizando = true;
+
+      const grpManuf = obtenerGrupoSeleccionado($tecManufArq);
+      const grpDeco = obtenerGrupoSeleccionado($tecDecoArq);
+      const grpMat = obtenerGrupoSeleccionado($matGen);
+
+      if (fuente === 'manufactura') {
+        if (grpManuf && mapaTecAMatArq[norm(grpManuf)]) {
+          filtrarSelectPorGrupos($matGen, mapaTecAMatArq[norm(grpManuf)]);
+          filtrarSelectPorGrupos($tecDecoArq, [grpManuf]);
+        } else if (grpDeco && mapaTecAMatArq[norm(grpDeco)]) {
+          filtrarSelectPorGrupos($matGen, mapaTecAMatArq[norm(grpDeco)]);
+          filtrarSelectPorGrupos($tecManufArq, [grpDeco]);
+        } else if (grpMat && mapaMatATecArq[norm(grpMat)]) {
+          const tecs = mapaMatATecArq[norm(grpMat)];
+          filtrarSelectPorGrupos($tecManufArq, tecs);
+          filtrarSelectPorGrupos($tecDecoArq, tecs);
+        } else {
+          filtrarSelectPorGrupos($matGen, null);
+          filtrarSelectPorGrupos($tecManufArq, null);
+          filtrarSelectPorGrupos($tecDecoArq, null);
+        }
+      } else if (fuente === 'decorativa') {
+        if (grpDeco && mapaTecAMatArq[norm(grpDeco)]) {
+          filtrarSelectPorGrupos($matGen, mapaTecAMatArq[norm(grpDeco)]);
+          filtrarSelectPorGrupos($tecManufArq, [grpDeco]);
+        } else if (grpManuf && mapaTecAMatArq[norm(grpManuf)]) {
+          filtrarSelectPorGrupos($matGen, mapaTecAMatArq[norm(grpManuf)]);
+          filtrarSelectPorGrupos($tecDecoArq, [grpManuf]);
+        } else if (grpMat && mapaMatATecArq[norm(grpMat)]) {
+          const tecs = mapaMatATecArq[norm(grpMat)];
+          filtrarSelectPorGrupos($tecManufArq, tecs);
+          filtrarSelectPorGrupos($tecDecoArq, tecs);
+        } else {
+          filtrarSelectPorGrupos($matGen, null);
+          filtrarSelectPorGrupos($tecManufArq, null);
+          filtrarSelectPorGrupos($tecDecoArq, null);
+        }
+      } else if (fuente === 'material') {
+        if (grpMat) {
+          const tecs = Object.prototype.hasOwnProperty.call(mapaMatATecArq, norm(grpMat))
+            ? mapaMatATecArq[norm(grpMat)]
+            : null;
+          filtrarSelectPorGrupos($tecManufArq, tecs);
+          filtrarSelectPorGrupos($tecDecoArq, tecs);
+        } else if (grpManuf && mapaTecAMatArq[norm(grpManuf)]) {
+          filtrarSelectPorGrupos($matGen, mapaTecAMatArq[norm(grpManuf)]);
+          filtrarSelectPorGrupos($tecDecoArq, [grpManuf]);
+        } else if (grpDeco && mapaTecAMatArq[norm(grpDeco)]) {
+          filtrarSelectPorGrupos($matGen, mapaTecAMatArq[norm(grpDeco)]);
+          filtrarSelectPorGrupos($tecManufArq, [grpDeco]);
+        } else {
+          filtrarSelectPorGrupos($matGen, null);
+          filtrarSelectPorGrupos($tecManufArq, null);
+          filtrarSelectPorGrupos($tecDecoArq, null);
+        }
+      }
+
+      actualizando = false;
+    }
+
+    $tecManufArq.off('change.filtroCat').on('change.filtroCat', function () {
+      sincronizarArqueologico('manufactura');
+    });
+    $tecDecoArq.off('change.filtroCat').on('change.filtroCat', function () {
+      sincronizarArqueologico('decorativa');
+    });
+    $matGen.off('change.filtroCat').on('change.filtroCat', function () {
+      sincronizarArqueologico('material');
+    });
+    return;
+  }
+
+  // =========================================================================
+  // CASO C: ACERVO NUMISMÁTICO (#tecnica-num <-> #material)
+  // =========================================================================
+  if ($tecNum.length && $matGen.length) {
+    cachearOpcionesOriginales($tecNum);
+    cachearOpcionesOriginales($matGen);
+
+    const mapaTecAMatNum = {
+      [norm('Técnicas de Acuñación y Metalurgia')]: ['Metales y Aleaciones'],
+      [norm('Técnicas de Impresión y Papel')]: ['Papel, Cartón y Soportes no Metálicos']
+    };
+    const mapaMatATecNum = {
+      [norm('Metales y Aleaciones')]: ['Técnicas de Acuñación y Metalurgia'],
+      [norm('Papel, Cartón y Soportes no Metálicos')]: ['Técnicas de Impresión y Papel']
+    };
+
+    filtrarSelectPorGrupos($tecNum, null);
+    filtrarSelectPorGrupos($matGen, null);
+
+    $tecNum.off('change.filtroCat').on('change.filtroCat', function () {
+      if (actualizando) return;
+      actualizando = true;
+      const grpTec = obtenerGrupoSeleccionado($tecNum);
+      if (grpTec && mapaTecAMatNum[norm(grpTec)]) {
+        filtrarSelectPorGrupos($matGen, mapaTecAMatNum[norm(grpTec)]);
+      } else {
+        filtrarSelectPorGrupos($matGen, null);
+        if (!$matGen.val()) {
+          filtrarSelectPorGrupos($tecNum, null);
+        }
+      }
+      actualizando = false;
+    });
+
+    $matGen.off('change.filtroCat').on('change.filtroCat', function () {
+      if (actualizando) return;
+      actualizando = true;
+      const grpMat = obtenerGrupoSeleccionado($matGen);
+      if (!$tecNum.val()) {
+        if (grpMat && mapaMatATecNum[norm(grpMat)]) {
+          filtrarSelectPorGrupos($tecNum, mapaMatATecNum[norm(grpMat)]);
+        } else {
+          filtrarSelectPorGrupos($tecNum, null);
+        }
+      } else if (!grpMat) {
+        // Si limpió el material pero sigue habiendo técnica, mantener materiales filtrados por técnica
+        const grpTec = obtenerGrupoSeleccionado($tecNum);
+        filtrarSelectPorGrupos($matGen, grpTec ? (mapaTecAMatNum[norm(grpTec)] || null) : null);
+      }
+      actualizando = false;
+    });
+  }
 }
 
 function inicializarEnvioFormulario() {

@@ -86,6 +86,22 @@ Para evitar confusiones en la captura, se dispone de botones de selección dimen
 - **Fotografía de la Pieza**: Carga un archivo de imagen nítido en formato JPG, PNG o WebP (tamaño máximo recomendado: 32 MB).
 - **Descripción y Observaciones**: Anota peculiaridades estilísticas, firmas visibles, sellos en reverso o desprendimientos observados.
 
+### 2.5. Filtrado Dinámico Dependiente entre Técnica y Material
+Para prevenir inconsistencias de catalogación, los desplegables de **Técnica** y **Material** se sincronizan automáticamente por disciplina en los tres acervos:
+- **Acervo General**:
+  - *Técnicas Pictóricas* ➔ Muestra solo *Materiales Pictóricos*.
+  - *Técnicas de Culturas Populares* ➔ Muestra solo *Materiales para Culturas Populares*.
+  - *Técnicas para Ciencias Naturales* ➔ Muestra solo *Materiales para Ciencias Naturales*.
+- **Acervo Arqueológico**:
+  - *Arcillas y Mezclas* ➔ Muestra solo *Barro* (y sincroniza técnicas manufactura/decorativa).
+  - *Rocas y Minerales* ➔ Muestra solo *Roca* y *Lítica*.
+  - *Metales y Aleaciones* ➔ Muestra solo *Metales y Aleaciones*.
+  - *Material animal* ➔ Muestra solo *Cuero* y *Melacológico*.
+- **Acervo Numismático**:
+  - *Técnicas de Acuñación y Metalurgia* ➔ Muestra solo *Metales y Aleaciones*.
+  - *Técnicas de Impresión y Papel* ➔ Muestra solo *Papel, Cartón y Soportes no Metálicos*.
+- Al limpiar la selección del campo principal, se restauran automáticamente todas las categorías disponibles.
+
 ---
 
 ## 3. Envío y Estado Inicial de Revisión

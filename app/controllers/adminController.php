@@ -710,7 +710,7 @@ class adminController extends Controller implements ControllerInterface
 
     $this->setTitle('Registro de Auditoría');
     $sql = "SELECT * FROM db_framework.auditoria ORDER BY id_auditoria DESC";
-    $auditoria = PaginationHandler::paginate($sql);
+    $auditoria = PaginationHandler::paginate($sql, [], 20, null, false, true, 5);
 
     $this->addToData('auditoria', $auditoria);
     $this->addToData('slug', 'auditoria');
@@ -1715,6 +1715,7 @@ class adminController extends Controller implements ControllerInterface
       'denominacion'          => $_POST['denominacion'] ?? '',
       'material'              => $_POST['material'] ?? '',
       'fecha_epoca'           => $_POST['fecha_epoca'] ?? '',
+      'tecnica'               => $_POST['tecnica'] ?? '',
       'cm'                    => $cmNum,
       'medidas'               => $medidasNum,
       'dimensiones'           => $dimensionesStr,
