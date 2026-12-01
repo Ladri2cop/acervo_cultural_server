@@ -333,9 +333,9 @@
             </div>
           </div>
 
-          <!-- Información General e Identificación -->
+          <!-- Identificación y Control -->
           <h6 class="text-primary fw-bold mb-3 border-bottom pb-2">
-            <i class="bx bx-info-circle me-1"></i>Información General e Identificación
+            <i class="bx bx-info-circle me-1"></i>Identificación y Control
           </h6>
           <div class="row g-3 mb-4">
             <div class="col-md-4">
@@ -350,43 +350,69 @@
               <label for="editar-nombre" class="form-label fw-semibold">Nombre / Título de la Pieza</label>
               <input type="text" class="form-control" id="editar-nombre" name="nombre_titulo_pieza" required>
             </div>
-          </div>
-
-          <!-- Autoría y Cronología -->
-          <h6 class="text-primary fw-bold mb-3 border-bottom pb-2">
-            <i class="bx bx-user me-1"></i>Autoría y Cronología
-          </h6>
-          <div class="row g-3 mb-4">
-            <div class="col-md-4">
-              <label for="editar-autor" class="form-label fw-semibold">Autor</label>
-              <input type="text" class="form-control" id="editar-autor" name="autor">
-            </div>
-            <div class="col-md-4">
-              <label for="editar-fecha" class="form-label fw-semibold">Año</label>
-              <input type="text" class="form-control" id="editar-fecha" name="anio">
-            </div>
-            <div class="col-md-4">
-              <label for="editar-epoca" class="form-label fw-semibold">Época</label>
-              <select class="form-select" id="editar-epoca" name="epoca">
-                <option value="" hidden>Seleccione...</option>
-                <?= renderizarOpcionesSelect(obtenerOpcionesEpocas()) ?>
-              </select>
-            </div>
-          </div>
-
-          <!-- Características Físicas y Clasificación -->
-          <h6 class="text-primary fw-bold mb-3 border-bottom pb-2">
-            <i class="bx bx-cube me-1"></i>Características Físicas y Clasificación
-          </h6>
-          <div class="row g-3 mb-4">
-            <div class="col-md-4">
+            <div class="col-md-6">
               <label for="editar-tipo" class="form-label fw-semibold">Tipo de Obra</label>
               <select class="form-select" id="editar-tipo" name="tipo">
                 <option value="" hidden>Seleccione...</option>
                 <?= renderizarOpcionesSelect(obtenerOpcionesTiposGeneral()) ?>
               </select>
             </div>
+            <div class="col-md-6">
+              <label for="editar-lote" class="form-label fw-semibold">Lote</label>
+              <input type="text" class="form-control" id="editar-lote" name="lote">
+            </div>
+          </div>
+
+          <!-- Autoría, Datación y Origen -->
+          <h6 class="text-primary fw-bold mb-3 border-bottom pb-2">
+            <i class="bx bx-user me-1"></i>Autoría, Datación y Origen
+          </h6>
+          <div class="row g-3 mb-4">
+            <div class="col-md-3">
+              <label for="editar-autor" class="form-label fw-semibold">Autor</label>
+              <input type="text" class="form-control" id="editar-autor" name="autor">
+            </div>
+            <div class="col-md-3">
+              <label for="editar-fecha" class="form-label fw-semibold">Año</label>
+              <input type="text" class="form-control" id="editar-fecha" name="anio">
+            </div>
+            <div class="col-md-3">
+              <label for="editar-epoca" class="form-label fw-semibold">Época</label>
+              <select class="form-select" id="editar-epoca" name="epoca">
+                <option value="" hidden>Seleccione...</option>
+                <?= renderizarOpcionesSelect(obtenerOpcionesEpocas()) ?>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label for="editar-origen" class="form-label fw-semibold">Origen</label>
+              <input type="text" class="form-control" id="editar-origen" name="origen">
+            </div>
+          </div>
+
+          <!-- Técnica, Material y Dimensiones -->
+          <h6 class="text-primary fw-bold mb-3 border-bottom pb-2">
+            <i class="bx bx-cube me-1"></i>Técnica, Material y Dimensiones
+          </h6>
+          <div class="row g-3 mb-4">
             <div class="col-md-4">
+              <label for="editar-tecnica" class="form-label fw-semibold">Técnica</label>
+              <select class="form-select" id="editar-tecnica" name="tecnica">
+                <option value="" hidden>Seleccione...</option>
+                <?= renderizarOpcionesSelect(obtenerOpcionesTecnicasGeneral()) ?>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label for="editar-material" class="form-label fw-semibold">Material</label>
+              <select class="form-select" id="editar-material" name="material">
+                <option value="" hidden>Seleccione...</option>
+                <?= renderizarOpcionesSelect(obtenerOpcionesMaterialesGeneral()) ?>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label for="editar-peso" class="form-label fw-semibold">Peso</label>
+              <input type="text" class="form-control" id="editar-peso" name="peso">
+            </div>
+            <div class="col-md-6">
               <label class="form-label fw-semibold d-block">Tipo de Dimensiones</label>
               <div class="d-flex align-items-center gap-3 mt-1">
                 <div class="form-check">
@@ -399,39 +425,13 @@
                 </div>
               </div>
             </div>
-            <div class="col-md-4" id="container-editar-cm">
-              <label for="editar-cm" class="form-label fw-semibold">Centímetros</label>
+            <div class="col-md-6" id="container-editar-cm">
+              <label for="editar-cm" class="form-label fw-semibold">Centímetros (Bidimensional)</label>
               <input type="text" class="form-control" id="editar-cm" name="cm" placeholder="Ej. 50 x 70 cm">
             </div>
-            <div class="col-md-4" id="container-editar-medidas" style="display: none;">
-              <label for="editar-medidas" class="form-label fw-semibold">Medidas</label>
+            <div class="col-md-6" id="container-editar-medidas" style="display: none;">
+              <label for="editar-medidas" class="form-label fw-semibold">Medidas (Tridimensional)</label>
               <input type="text" class="form-control" id="editar-medidas" name="medidas" placeholder="Ej. 20 x 15 x 10 cm">
-            </div>
-            <div class="col-md-4">
-              <label for="editar-tecnica" class="form-label fw-semibold">Técnica</label>
-              <select class="form-select" id="editar-tecnica" name="tecnica">
-                <option value="" hidden>Seleccione...</option>
-                <?= renderizarOpcionesSelect(obtenerOpcionesTecnicasGeneral()) ?>
-              </select>
-            </div>
-            <div class="col-md-4">
-              <label for="editar-origen" class="form-label fw-semibold">Origen</label>
-              <input type="text" class="form-control" id="editar-origen" name="origen">
-            </div>
-            <div class="col-md-4">
-              <label for="editar-material" class="form-label fw-semibold">Material</label>
-              <select class="form-select" id="editar-material" name="material">
-                <option value="" hidden>Seleccione...</option>
-                <?= renderizarOpcionesSelect(obtenerOpcionesMaterialesGeneral()) ?>
-              </select>
-            </div>
-            <div class="col-md-4">
-              <label for="editar-lote" class="form-label fw-semibold">Lote</label>
-              <input type="text" class="form-control" id="editar-lote" name="lote">
-            </div>
-            <div class="col-md-4">
-              <label for="editar-peso" class="form-label fw-semibold">Peso</label>
-              <input type="text" class="form-control" id="editar-peso" name="peso">
             </div>
           </div>
 
@@ -525,40 +525,40 @@
             </div>
           </div>
 
-          <!-- Información General y Registros -->
+          <!-- Identificación y Control -->
           <h6 class="text-primary fw-bold mb-3 border-bottom pb-2">
-            <i class="bx bx-info-circle me-1"></i>Información General y Registros
+            <i class="bx bx-info-circle me-1"></i>Identificación y Control
           </h6>
           <div class="row g-3 mb-4">
-            <div class="col-md-3">
+            <div class="col-md-4">
               <label for="editar-arq-codigo_interno" class="form-label fw-semibold">Código Interno</label>
               <input type="text" class="form-control" id="editar-arq-codigo_interno" name="codigo_interno">
             </div>
-            <div class="col-md-3">
+            <div class="col-md-4">
               <label for="editar-arq-no_inventario_scyt" class="form-label fw-semibold">No. Inventario SCYT</label>
               <input type="text" class="form-control" id="editar-arq-no_inventario_scyt" name="no_inventario_scyt">
             </div>
-            <div class="col-md-3">
+            <div class="col-md-4">
               <label for="editar-arq-no_registro_inah" class="form-label fw-semibold">No. Registro INAH</label>
               <input type="text" class="form-control" id="editar-arq-no_registro_inah" name="no_registro_inah">
+            </div>
+            <div class="col-md-6">
+              <label for="editar-arq-nombre_titulo_pieza" class="form-label fw-semibold">Nombre / Título de la Pieza</label>
+              <input type="text" class="form-control" id="editar-arq-nombre_titulo_pieza" name="nombre_titulo_pieza">
+            </div>
+            <div class="col-md-3">
+              <label for="editar-arq-numero_pieza_por_lote" class="form-label fw-semibold">Pieza por Lote</label>
+              <input type="text" class="form-control" id="editar-arq-numero_pieza_por_lote" name="numero_pieza_por_lote">
             </div>
             <div class="col-md-3">
               <label for="editar-arq-otros" class="form-label fw-semibold">Otros Registros</label>
               <input type="text" class="form-control" id="editar-arq-otros" name="otros">
             </div>
-            <div class="col-md-8">
-              <label for="editar-arq-nombre_titulo_pieza" class="form-label fw-semibold">Nombre / Título de la Pieza</label>
-              <input type="text" class="form-control" id="editar-arq-nombre_titulo_pieza" name="nombre_titulo_pieza">
-            </div>
-            <div class="col-md-4">
-              <label for="editar-arq-numero_pieza_por_lote" class="form-label fw-semibold">Pieza por Lote</label>
-              <input type="text" class="form-control" id="editar-arq-numero_pieza_por_lote" name="numero_pieza_por_lote">
-            </div>
           </div>
 
-          <!-- Origen y Cronología -->
+          <!-- Contexto Cultural y Procedencia -->
           <h6 class="text-primary fw-bold mb-3 border-bottom pb-2">
-            <i class="bx bx-world me-1"></i>Origen y Cronología
+            <i class="bx bx-world me-1"></i>Contexto Cultural y Procedencia
           </h6>
           <div class="row g-3 mb-4">
             <div class="col-md-4">
@@ -578,29 +578,11 @@
             </div>
           </div>
 
-          <!-- Características Físicas y Técnicas -->
+          <!-- Técnica, Material y Morfología -->
           <h6 class="text-primary fw-bold mb-3 border-bottom pb-2">
-            <i class="bx bx-cube me-1"></i>Características Físicas y Técnicas
+            <i class="bx bx-cube me-1"></i>Técnica, Material y Morfología
           </h6>
           <div class="row g-3 mb-4">
-            <div class="col-md-4">
-              <label for="editar-arq-material" class="form-label fw-semibold">Material</label>
-              <select class="form-select" id="editar-arq-material" name="material">
-                <option value="" hidden>Seleccione...</option>
-                <?= renderizarOpcionesSelect(obtenerOpcionesMaterialesArqueologico()) ?>
-              </select>
-            </div>
-            <div class="col-md-4">
-              <label for="editar-arq-medidas" class="form-label fw-semibold">Medidas</label>
-              <input type="text" class="form-control" id="editar-arq-medidas" name="medidas">
-            </div>
-            <div class="col-md-4">
-              <label for="editar-arq-forma" class="form-label fw-semibold">Forma</label>
-              <select class="form-select" id="editar-arq-forma" name="forma">
-                <option value="" hidden>Seleccione...</option>
-                <?= renderizarOpcionesSelect(obtenerOpcionesFormasArqueologico()) ?>
-              </select>
-            </div>
             <div class="col-md-4">
               <label for="editar-arq-tecnica_manufactura" class="form-label fw-semibold">Técnica de Manufactura</label>
               <select class="form-select" id="editar-arq-tecnica_manufactura" name="tecnica_manufactura">
@@ -616,8 +598,22 @@
               </select>
             </div>
             <div class="col-md-4">
-              <label for="editar-arq-coleccion" class="form-label fw-semibold">Colección</label>
-              <input type="text" class="form-control" id="editar-arq-coleccion" name="coleccion">
+              <label for="editar-arq-material" class="form-label fw-semibold">Material</label>
+              <select class="form-select" id="editar-arq-material" name="material">
+                <option value="" hidden>Seleccione...</option>
+                <?= renderizarOpcionesSelect(obtenerOpcionesMaterialesArqueologico()) ?>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label for="editar-arq-forma" class="form-label fw-semibold">Forma</label>
+              <select class="form-select" id="editar-arq-forma" name="forma">
+                <option value="" hidden>Seleccione...</option>
+                <?= renderizarOpcionesSelect(obtenerOpcionesFormasArqueologico()) ?>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label for="editar-arq-medidas" class="form-label fw-semibold">Medidas (cm)</label>
+              <input type="text" class="form-control" id="editar-arq-medidas" name="medidas">
             </div>
           </div>
 
@@ -715,9 +711,9 @@
             </div>
           </div>
 
-          <!-- Información General y Clasificación -->
+          <!-- Identificación y Datación -->
           <h6 class="text-primary fw-bold mb-3 border-bottom pb-2">
-            <i class="bx bx-info-circle me-1"></i>Información General y Clasificación
+            <i class="bx bx-info-circle me-1"></i>Identificación y Datación
           </h6>
           <div class="row g-3 mb-4">
             <div class="col-md-4">
@@ -729,26 +725,19 @@
               <input type="text" class="form-control" id="editar-num-no_inventario" name="no_inventario">
             </div>
             <div class="col-md-4">
-              <label for="editar-num-tipo_obra" class="form-label fw-semibold">Tipo de Obra</label>
+              <label for="editar-num-tipo_obra" class="form-label fw-semibold">Tipo de Acervo Numismático</label>
               <select class="form-select" id="editar-num-tipo_obra" name="tipo_obra">
                 <option value="" hidden>Seleccione tipo...</option>
                 <?= renderizarOpcionesSelect(obtenerOpcionesTiposNumismatica()) ?>
               </select>
             </div>
-          </div>
-
-          <!-- Origen y Especificaciones -->
-          <h6 class="text-primary fw-bold mb-3 border-bottom pb-2">
-            <i class="bx bx-coin me-1"></i>Origen y Especificaciones
-          </h6>
-          <div class="row g-3 mb-4">
-            <div class="col-md-4">
-              <label for="editar-num-ensayador" class="form-label fw-semibold">Ensayador</label>
-              <input type="text" class="form-control" id="editar-num-ensayador" name="ensayador">
-            </div>
             <div class="col-md-4">
               <label for="editar-num-denominacion" class="form-label fw-semibold">Denominación</label>
               <input type="text" class="form-control" id="editar-num-denominacion" name="denominacion">
+            </div>
+            <div class="col-md-4">
+              <label for="editar-num-ensayador" class="form-label fw-semibold">Ensayador</label>
+              <input type="text" class="form-control" id="editar-num-ensayador" name="ensayador">
             </div>
             <div class="col-md-4">
               <label for="editar-num-fecha_epoca" class="form-label fw-semibold">Época</label>
@@ -757,6 +746,13 @@
                 <?= renderizarOpcionesSelect(obtenerOpcionesEpocas()) ?>
               </select>
             </div>
+          </div>
+
+          <!-- Técnica, Material y Dimensiones -->
+          <h6 class="text-primary fw-bold mb-3 border-bottom pb-2">
+            <i class="bx bx-coin me-1"></i>Técnica, Material y Dimensiones
+          </h6>
+          <div class="row g-3 mb-4">
             <div class="col-md-6">
               <label for="editar-num-tecnica" class="form-label fw-semibold">Técnica de Manufactura</label>
               <select class="form-select" id="editar-num-tecnica" name="tecnica">
@@ -769,14 +765,7 @@
                 <?= renderizarOpcionesSelect(obtenerOpcionesMaterialesNumismatica()) ?>
               </select>
             </div>
-          </div>
-
-          <!-- Dimensiones, Ubicación y Estado -->
-          <h6 class="text-primary fw-bold mb-3 border-bottom pb-2">
-            <i class="bx bx-map-pin me-1"></i>Dimensiones, Ubicación y Conservación
-          </h6>
-          <div class="row g-3 mb-4">
-            <div class="col-md-4">
+            <div class="col-md-6">
               <label class="form-label fw-semibold d-block">Tipo de Dimensiones</label>
               <div class="d-flex align-items-center gap-3 mt-1">
                 <div class="form-check">
@@ -789,16 +778,22 @@
                 </div>
               </div>
             </div>
-            <div class="col-md-4" id="container-editar-num-cm" style="display: none;">
+            <div class="col-md-6" id="container-editar-num-cm" style="display: none;">
               <label for="editar-num-cm" class="form-label fw-semibold">Centímetros (Bidimensional)</label>
               <input type="text" class="form-control" id="editar-num-cm" name="cm" placeholder="Ej. 15.5 x 6.5 cm">
             </div>
-            <div class="col-md-4" id="container-editar-num-medidas">
+            <div class="col-md-6" id="container-editar-num-medidas">
               <label for="editar-num-medidas" class="form-label fw-semibold">Medidas (Tridimensional)</label>
               <input type="text" class="form-control" id="editar-num-medidas" name="medidas" placeholder="Ej. Diámetro: 38 mm, Grosor: 2.5 mm">
             </div>
             <input type="hidden" id="editar-num-dimensiones" name="dimensiones">
+          </div>
 
+          <!-- Ubicación y Estado de Conservación -->
+          <h6 class="text-primary fw-bold mb-3 border-bottom pb-2">
+            <i class="bx bx-map-pin me-1"></i>Ubicación y Estado de Conservación
+          </h6>
+          <div class="row g-3 mb-4">
             <div class="col-md-4">
               <label for="editar-num-ubicacion_fisica" class="form-label fw-semibold">Ubicación Física</label>
               <select class="form-select select-editar-ubicacion_fisica" id="editar-num-ubicacion_fisica" name="ubicacion_fisica">
@@ -826,9 +821,9 @@
             </div>
           </div>
 
-          <!-- Descripciones y Observaciones -->
+          <!-- Descripciones de Caras y Observaciones -->
           <h6 class="text-primary fw-bold mb-3 border-bottom pb-2">
-            <i class="bx bx-detail me-1"></i>Descripciones y Observaciones
+            <i class="bx bx-detail me-1"></i>Descripciones de Caras y Observaciones
           </h6>
           <div class="row g-3">
             <div class="col-md-4">
@@ -888,9 +883,9 @@
             </div>
           </div>
 
-          <!-- Información General e Identificación -->
+          <!-- Identificación y Control -->
           <h6 class="text-primary fw-bold mb-3 border-bottom pb-2">
-            <i class="bx bx-info-circle me-1"></i>Información General e Identificación
+            <i class="bx bx-info-circle me-1"></i>Identificación y Control
           </h6>
           <div class="row g-3 mb-4">
             <div class="col-md-4">
@@ -905,30 +900,42 @@
               <label class="form-label fw-semibold">Nombre / Título de la Pieza</label>
               <div class="form-control bg-light" id="ver-gen-nombre">-</div>
             </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Tipo de Obra</label>
+              <div class="form-control bg-light" id="ver-gen-tipo">-</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Lote</label>
+              <div class="form-control bg-light" id="ver-gen-lote">-</div>
+            </div>
           </div>
 
-          <!-- Autoría y Cronología -->
+          <!-- Autoría, Datación y Origen -->
           <h6 class="text-primary fw-bold mb-3 border-bottom pb-2">
-            <i class="bx bx-user me-1"></i>Autoría y Cronología
+            <i class="bx bx-user me-1"></i>Autoría, Datación y Origen
           </h6>
           <div class="row g-3 mb-4">
-            <div class="col-md-4">
+            <div class="col-md-3">
               <label class="form-label fw-semibold">Autor</label>
               <div class="form-control bg-light" id="ver-gen-autor">-</div>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-3">
               <label class="form-label fw-semibold">Año</label>
               <div class="form-control bg-light" id="ver-gen-anio">-</div>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-3">
               <label class="form-label fw-semibold">Época</label>
               <div class="form-control bg-light" id="ver-gen-epoca">-</div>
             </div>
+            <div class="col-md-3">
+              <label class="form-label fw-semibold">Origen</label>
+              <div class="form-control bg-light" id="ver-gen-origen">-</div>
+            </div>
           </div>
 
-          <!-- Características Físicas y Clasificación -->
+          <!-- Técnica, Material y Dimensiones -->
           <h6 class="text-primary fw-bold mb-3 border-bottom pb-2">
-            <i class="bx bx-cube me-1"></i>Características Físicas y Clasificación
+            <i class="bx bx-cube me-1"></i>Técnica, Material y Dimensiones
           </h6>
           <div class="row g-3 mb-4">
             <div class="col-md-4">
@@ -936,32 +943,20 @@
               <div class="form-control bg-light" id="ver-gen-tecnica">-</div>
             </div>
             <div class="col-md-4">
-              <label class="form-label fw-semibold">Origen</label>
-              <div class="form-control bg-light" id="ver-gen-origen">-</div>
-            </div>
-            <div class="col-md-4">
               <label class="form-label fw-semibold">Material</label>
               <div class="form-control bg-light" id="ver-gen-material">-</div>
-            </div>
-            <div class="col-md-4">
-              <label class="form-label fw-semibold">Centímetros (Bidimensional)</label>
-              <div class="form-control bg-light" id="ver-gen-cm">-</div>
-            </div>
-            <div class="col-md-4">
-              <label class="form-label fw-semibold">Medidas (Tridimensional)</label>
-              <div class="form-control bg-light" id="ver-gen-medidas">-</div>
-            </div>
-            <div class="col-md-4">
-              <label class="form-label fw-semibold">Lote</label>
-              <div class="form-control bg-light" id="ver-gen-lote">-</div>
             </div>
             <div class="col-md-4">
               <label class="form-label fw-semibold">Peso</label>
               <div class="form-control bg-light" id="ver-gen-peso">-</div>
             </div>
-            <div class="col-md-4">
-              <label class="form-label fw-semibold">Tipo</label>
-              <div class="form-control bg-light" id="ver-gen-tipo">-</div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Centímetros (Bidimensional)</label>
+              <div class="form-control bg-light" id="ver-gen-cm">-</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Medidas (Tridimensional)</label>
+              <div class="form-control bg-light" id="ver-gen-medidas">-</div>
             </div>
           </div>
 
@@ -984,9 +979,9 @@
             </div>
           </div>
 
-          <!-- Detalles y Observaciones -->
+          <!-- Descripción y Observaciones -->
           <h6 class="text-primary fw-bold mb-3 border-bottom pb-2">
-            <i class="bx bx-detail me-1"></i>Detalles y Observaciones
+            <i class="bx bx-detail me-1"></i>Descripción y Observaciones
           </h6>
           <div class="row g-3">
             <div class="col-md-6">
@@ -1017,40 +1012,40 @@
             </div>
           </div>
 
-          <!-- Información General y Registros -->
+          <!-- Identificación y Control -->
           <h6 class="text-primary fw-bold mb-3 border-bottom pb-2">
-            <i class="bx bx-info-circle me-1"></i>Información General y Registros
+            <i class="bx bx-info-circle me-1"></i>Identificación y Control
           </h6>
           <div class="row g-3 mb-4">
-            <div class="col-md-3">
+            <div class="col-md-4">
               <label class="form-label fw-semibold">Código Interno</label>
               <div class="form-control bg-light" id="ver-arq-codigo_interno">-</div>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-4">
               <label class="form-label fw-semibold">No. Inventario SCYT</label>
               <div class="form-control bg-light" id="ver-arq-no_inventario_scyt">-</div>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-4">
               <label class="form-label fw-semibold">No. Registro INAH</label>
               <div class="form-control bg-light" id="ver-arq-no_registro_inah">-</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Nombre / Título de la Pieza</label>
+              <div class="form-control bg-light" id="ver-arq-nombre_titulo_pieza">-</div>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-semibold">Pieza por Lote</label>
+              <div class="form-control bg-light" id="ver-arq-numero_pieza_por_lote">-</div>
             </div>
             <div class="col-md-3">
               <label class="form-label fw-semibold">Otros Registros</label>
               <div class="form-control bg-light" id="ver-arq-otros">-</div>
             </div>
-            <div class="col-md-8">
-              <label class="form-label fw-semibold">Nombre / Título de la Pieza</label>
-              <div class="form-control bg-light" id="ver-arq-nombre_titulo_pieza">-</div>
-            </div>
-            <div class="col-md-4">
-              <label class="form-label fw-semibold">Pieza por Lote</label>
-              <div class="form-control bg-light" id="ver-arq-numero_pieza_por_lote">-</div>
-            </div>
           </div>
 
-          <!-- Origen y Cronología -->
+          <!-- Contexto Cultural y Procedencia -->
           <h6 class="text-primary fw-bold mb-3 border-bottom pb-2">
-            <i class="bx bx-world me-1"></i>Origen y Cronología
+            <i class="bx bx-world me-1"></i>Contexto Cultural y Procedencia
           </h6>
           <div class="row g-3 mb-4">
             <div class="col-md-4">
@@ -1067,23 +1062,11 @@
             </div>
           </div>
 
-          <!-- Características Físicas y Técnicas -->
+          <!-- Técnica, Material y Morfología -->
           <h6 class="text-primary fw-bold mb-3 border-bottom pb-2">
-            <i class="bx bx-cube me-1"></i>Características Físicas y Técnicas
+            <i class="bx bx-cube me-1"></i>Técnica, Material y Morfología
           </h6>
           <div class="row g-3 mb-4">
-            <div class="col-md-4">
-              <label class="form-label fw-semibold">Material</label>
-              <div class="form-control bg-light" id="ver-arq-material">-</div>
-            </div>
-            <div class="col-md-4">
-              <label class="form-label fw-semibold">Medidas</label>
-              <div class="form-control bg-light" id="ver-arq-medidas">-</div>
-            </div>
-            <div class="col-md-4">
-              <label class="form-label fw-semibold">Forma</label>
-              <div class="form-control bg-light" id="ver-arq-forma">-</div>
-            </div>
             <div class="col-md-4">
               <label class="form-label fw-semibold">Técnica de Manufactura</label>
               <div class="form-control bg-light" id="ver-arq-tecnica_manufactura">-</div>
@@ -1093,8 +1076,16 @@
               <div class="form-control bg-light" id="ver-arq-tecnica_decorativa">-</div>
             </div>
             <div class="col-md-4">
-              <label class="form-label fw-semibold">Colección</label>
-              <div class="form-control bg-light" id="ver-arq-coleccion">-</div>
+              <label class="form-label fw-semibold">Material</label>
+              <div class="form-control bg-light" id="ver-arq-material">-</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Forma</label>
+              <div class="form-control bg-light" id="ver-arq-forma">-</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Medidas (cm)</label>
+              <div class="form-control bg-light" id="ver-arq-medidas">-</div>
             </div>
           </div>
 
@@ -1117,7 +1108,7 @@
             </div>
           </div>
 
-          <!-- Detalles, Representación y Observaciones -->
+          <!-- Descripción y Observaciones -->
           <h6 class="text-primary fw-bold mb-3 border-bottom pb-2">
             <i class="bx bx-detail me-1"></i>Descripción y Observaciones
           </h6>
@@ -1154,9 +1145,9 @@
             </div>
           </div>
 
-          <!-- Información General y Clasificación -->
+          <!-- Identificación y Datación -->
           <h6 class="text-primary fw-bold mb-3 border-bottom pb-2">
-            <i class="bx bx-info-circle me-1"></i>Información General y Clasificación
+            <i class="bx bx-info-circle me-1"></i>Identificación y Datación
           </h6>
           <div class="row g-3 mb-4">
             <div class="col-md-4">
@@ -1168,56 +1159,59 @@
               <div class="form-control bg-light" id="ver-num-no_inventario">-</div>
             </div>
             <div class="col-md-4">
-              <label class="form-label fw-semibold">Tipo de Obra</label>
+              <label class="form-label fw-semibold">Tipo de Acervo Numismático</label>
               <div class="form-control bg-light" id="ver-num-tipo_obra">-</div>
             </div>
-          </div>
-
-          <!-- Origen y Especificaciones -->
-          <h6 class="text-primary fw-bold mb-3 border-bottom pb-2">
-            <i class="bx bx-coin me-1"></i>Origen y Especificaciones
-          </h6>
-          <div class="row g-3 mb-4">
-            <div class="col-md-3">
-              <label class="form-label fw-semibold">Ensayador</label>
-              <div class="form-control bg-light" id="ver-num-ensayador">-</div>
-            </div>
-            <div class="col-md-3">
+            <div class="col-md-4">
               <label class="form-label fw-semibold">Denominación</label>
               <div class="form-control bg-light" id="ver-num-denominacion">-</div>
             </div>
-            <div class="col-md-3">
-              <label class="form-label fw-semibold">Material</label>
-              <div class="form-control bg-light" id="ver-num-material">-</div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold">Ensayador</label>
+              <div class="form-control bg-light" id="ver-num-ensayador">-</div>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-4">
               <label class="form-label fw-semibold">Época</label>
               <div class="form-control bg-light" id="ver-num-fecha_epoca">-</div>
             </div>
           </div>
 
-          <!-- Dimensiones, Ubicación y Estado -->
+          <!-- Técnica, Material y Dimensiones -->
           <h6 class="text-primary fw-bold mb-3 border-bottom pb-2">
-            <i class="bx bx-map-pin me-1"></i>Dimensiones, Ubicación y Conservación
+            <i class="bx bx-coin me-1"></i>Técnica, Material y Dimensiones
           </h6>
           <div class="row g-3 mb-4">
-            <div class="col-12 col-md-4">
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Técnica de Manufactura</label>
+              <div class="form-control bg-light" id="ver-num-tecnica">-</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Material</label>
+              <div class="form-control bg-light" id="ver-num-material">-</div>
+            </div>
+            <div class="col-12 col-md-6">
               <label class="form-label fw-semibold">Tipo de Dimensiones</label>
               <div class="form-control bg-light d-flex align-items-center" id="ver-num-tipo_dimension" style="height: auto; min-height: 38px;">
                 <span class="badge bg-primary px-2 py-1" id="ver-num-tipo_dimension_badge">Tridimensional</span>
               </div>
             </div>
-            <div class="col-12 col-md-4" id="ver-num-container-cm">
+            <div class="col-12 col-md-6" id="ver-num-container-cm">
               <label class="form-label fw-semibold" id="ver-num-cm-label">Centímetros (Bidimensional)</label>
               <div class="form-control bg-light text-break" id="ver-num-cm" style="height: auto; min-height: 38px; word-break: break-word;">-</div>
             </div>
-            <div class="col-12 col-md-4" id="ver-num-container-medidas">
+            <div class="col-12 col-md-6" id="ver-num-container-medidas">
               <label class="form-label fw-semibold" id="ver-num-medidas-label">Medidas (Tridimensional)</label>
               <div class="form-control bg-light text-break" id="ver-num-medidas" style="height: auto; min-height: 38px; word-break: break-word;">-</div>
             </div>
             <!-- Campo oculto para compatibilidad retroactiva -->
             <input type="hidden" id="ver-num-dimensiones">
+          </div>
 
+          <!-- Ubicación y Estado de Conservación -->
+          <h6 class="text-primary fw-bold mb-3 border-bottom pb-2">
+            <i class="bx bx-map-pin me-1"></i>Ubicación y Estado de Conservación
+          </h6>
+          <div class="row g-3 mb-4">
             <div class="col-12 col-md-4">
               <label class="form-label fw-semibold">Ubicación Física</label>
               <div class="form-control bg-light text-break" id="ver-num-ubicacion_fisica" style="height: auto; min-height: 38px; word-break: break-word;">-</div>
@@ -1232,17 +1226,17 @@
             </div>
           </div>
 
-          <!-- Descripciones y Observaciones -->
+          <!-- Descripciones de Caras y Observaciones -->
           <h6 class="text-primary fw-bold mb-3 border-bottom pb-2">
-            <i class="bx bx-detail me-1"></i>Descripciones y Observaciones
+            <i class="bx bx-detail me-1"></i>Descripciones de Caras y Observaciones
           </h6>
           <div class="row g-3">
             <div class="col-md-4">
-              <label class="form-label fw-semibold">Descripción Cara A</label>
+              <label class="form-label fw-semibold">Descripción Anverso (Cara A)</label>
               <div class="form-control bg-light" id="ver-num-descripcion_cara_a" style="min-height: 80px; white-space: pre-wrap;">-</div>
             </div>
             <div class="col-md-4">
-              <label class="form-label fw-semibold">Descripción Cara B</label>
+              <label class="form-label fw-semibold">Descripción Reverso (Cara B)</label>
               <div class="form-control bg-light" id="ver-num-descripcion_cara_b" style="min-height: 80px; white-space: pre-wrap;">-</div>
             </div>
             <div class="col-md-4">
@@ -1253,10 +1247,65 @@
         </div>
 
       </div>
-      <div class="modal-footer bg-light">
-        <button type="button" class="btn btn-secondary px-4" data-bs-dismiss="modal">
+      <div class="modal-footer bg-light d-flex justify-content-between align-items-center">
+        <button type="button" class="btn btn-outline-primary btn-sm fw-semibold" id="btn-ver-abrir-ficha" style="display: none;">
+          <i class="bx bxs-file-pdf me-1"></i> Ver Ficha Técnica PDF
+        </button>
+        <button type="button" class="btn btn-secondary px-4 ms-auto" data-bs-dismiss="modal">
           <i class="bx bx-x me-1"></i>Cerrar
         </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Visor de Ficha Técnica Oficial (PDF sin descarga forzada) -->
+<style>
+  #modalVisorFichaTecnica {
+    z-index: 1065 !important;
+  }
+  .modal-backdrop + .modal-backdrop {
+    z-index: 1060 !important;
+  }
+</style>
+<div class="modal fade" id="modalVisorFichaTecnica" tabindex="-1" aria-labelledby="modalVisorFichaTecnicaLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable" style="max-width: 92%;">
+    <div class="modal-content shadow-lg border-0">
+      <div class="modal-header bg-primary text-white py-2 px-3 d-flex align-items-center justify-content-between">
+        <h6 class="modal-title fw-bold d-flex align-items-center gap-2 mb-0" id="modalVisorFichaTecnicaLabel">
+          <i class="bx bxs-file-pdf fs-5"></i>
+          <span id="visor-ficha-titulo">Ficha Técnica Oficial</span>
+        </h6>
+        <div class="d-flex align-items-center gap-2">
+          <a href="#" id="btn-descargar-ficha-visor" class="btn btn-light btn-sm fw-bold shadow-sm" download>
+            <i class="bx bx-download me-1 text-primary"></i> Descargar Ficha PDF
+          </a>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+      </div>
+      <div class="modal-body p-0 position-relative" style="min-height: 550px; max-height: 82vh; overflow: hidden; background-color: #f8f9fa;">
+        <!-- Indicador de Carga (overlay sobre el iframe) -->
+        <div id="visor-ficha-loading" class="position-absolute top-0 start-0 w-100 h-100 d-flex flex-column align-items-center justify-content-center text-dark bg-light" style="z-index: 5;">
+          <div class="spinner-border text-primary mb-3" role="status" style="width: 3rem; height: 3rem;"></div>
+          <span class="fs-6 fw-bold text-gray-800">Generando Ficha Técnica PDF...</span>
+          <small class="text-muted">Preparando documento oficial en el visor</small>
+        </div>
+
+        <!-- Contenedor PDF -->
+        <div id="visor-ficha-container-pdf" class="w-100 h-100" style="min-height: 550px;">
+          <iframe id="visor-ficha-iframe" src="" class="w-100 border-0 bg-white d-block" style="height: 78vh; min-height: 550px;" allowfullscreen></iframe>
+        </div>
+      </div>
+      <div class="modal-footer bg-light py-2 px-3 d-flex justify-content-between align-items-center">
+        <div class="small text-muted">
+          <i class="bx bx-check-shield text-success me-1"></i> Ficha técnica oficial generada por SIPAC
+        </div>
+        <div class="d-flex gap-2">
+          <a href="#" id="btn-abrir-ficha-pestana" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary btn-sm">
+            <i class="bx bx-link-external me-1"></i> Abrir en Pestaña Nueva
+          </a>
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+        </div>
       </div>
     </div>
   </div>

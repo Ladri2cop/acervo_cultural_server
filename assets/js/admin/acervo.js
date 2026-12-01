@@ -87,50 +87,115 @@ $(document).ready(function () {
       return;
     }
 
-    // Para exportación PDF, verificar si requiere fragmentar en partes optimizadas (500 registros)
+    // Helper para descargar el PDF mediante fetch + Blob (sin pestañas en blanco y con feedback inmediato)
+    const descargarPdfArchivo = async function (url, fallbackFilename) {
+      const response = await fetch(url, { method: 'GET', credentials: 'same-origin' });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      const contentType = (response.headers.get('Content-Type') || '').toLowerCase();
+      if (!contentType.includes('application/pdf')) {
+        throw new Error('La respuesta no es un documento PDF válido.');
+      }
+
+      let filename = fallbackFilename;
+      const disposition = response.headers.get('Content-Disposition') || '';
+      const match = disposition.match(/filename="?([^";]+)"?/i);
+      if (match && match[1]) {
+        filename = match[1];
+      }
+
+      const blob = await response.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+    };
+
+    // Para exportación PDF, verificar total y partes (bloques optimizados de 10,000 registros)
     const $btnPdf = $('#btn-exportar-pdf');
     const originalBtnHtml = $btnPdf.html();
     $btnPdf.prop('disabled', true).html('<i class="fas fa-spinner fa-spin fa-sm me-1"></i> Consultando...');
 
-    const restoreBtnPdf = function() {
+    const restoreBtnPdf = function () {
       $btnPdf.prop('disabled', false).html(originalBtnHtml);
     };
 
     const checkUrl = baseUrl + '&count_only=1';
     $.getJSON(checkUrl, function (res) {
-      restoreBtnPdf();
       if (res && res.total > res.limit) {
-        let optionsHtml = '';
-        for (let i = 1; i <= res.total_partes; i++) {
+        restoreBtnPdf();
+
+        const totalPartes = res.total_partes;
+        let botonesPartesHtml = '';
+        for (let i = 1; i <= totalPartes; i++) {
           const inicio = ((i - 1) * res.limit) + 1;
           const fin = Math.min(i * res.limit, res.total);
-          optionsHtml += `<option value="${i}">Parte ${i} (Registros del ${inicio.toLocaleString()} al ${fin.toLocaleString()})</option>`;
+          botonesPartesHtml += `
+            <button type="button" class="btn btn-outline-danger w-100 d-flex justify-content-between align-items-center mb-2 btn-descargar-parte-pdf"
+                    data-parte="${i}">
+              <span><i class="bx bxs-file-pdf me-1"></i><strong>Parte ${i} de ${totalPartes}</strong></span>
+              <span class="small text-muted">Piezas ${inicio.toLocaleString()} – ${fin.toLocaleString()}</span>
+            </button>
+          `;
         }
 
         Swal.fire({
-          title: 'Exportación a PDF por Partes',
+          title: 'Exportar Reporte a PDF',
           html: `
-            <p class="mb-3 text-start">Se encontraron <b>${res.total.toLocaleString()}</b> registros.<br>Para asegurar una exportación rápida y sin errores de memoria, el PDF se divide en partes de ${res.limit.toLocaleString()} registros.</p>
-            <div class="mb-3 text-start">
-              <label for="select-parte-pdf" class="form-label fw-bold">Selecciona la parte a descargar:</label>
-              <select id="select-parte-pdf" class="form-select">${optionsHtml}</select>
-            </div>
+            <p class="mb-3 text-start small">
+              Se encontraron <b>${res.total.toLocaleString()}</b> piezas. Para una descarga rápida y archivos ligeros,
+              el reporte se agrupa en <b>${totalPartes} ${totalPartes === 1 ? 'parte' : 'partes'}</b> de hasta
+              <b>${res.limit.toLocaleString()}</b> registros cada una.
+            </p>
+            <div class="text-start" id="lista-partes-pdf">${botonesPartesHtml}</div>
           `,
           icon: 'info',
+          showConfirmButton: false,
           showCancelButton: true,
-          confirmButtonText: '<i class="bx bx-download"></i> Descargar Parte',
-          cancelButtonText: 'Cancelar',
-          confirmButtonColor: '#4e73df',
-          preConfirm: () => {
-            return $('#select-parte-pdf').val();
-          }
-        }).then((result) => {
-          if (result.isConfirmed && result.value) {
-            window.open(baseUrl + '&parte=' + result.value, '_blank');
+          cancelButtonText: 'Cerrar',
+          didOpen: (popup) => {
+            $(popup).on('click', '.btn-descargar-parte-pdf', async function () {
+              const $btn = $(this);
+              const parte = $btn.data('parte');
+              const htmlOriginal = $btn.html();
+              $btn.prop('disabled', true).html(
+                '<span><i class="fas fa-spinner fa-spin me-2"></i>Generando Parte ' + parte + '...</span><span class="small">Espere un momento</span>'
+              );
+              try {
+                await descargarPdfArchivo(
+                  `${baseUrl}&parte=${encodeURIComponent(parte)}`,
+                  `reporte_acervo_${tipoAcervo}_parte_${parte}_de_${totalPartes}.pdf`
+                );
+                $btn.removeClass('btn-outline-danger').addClass('btn-outline-success').html(
+                  '<span><i class="bx bx-check-circle me-1"></i><strong>Parte ' + parte + ' descargada</strong></span><span class="small">Clic para volver a descargar</span>'
+                );
+                toastr.success(`Parte ${parte} de ${totalPartes} descargada correctamente.`);
+              } catch (err) {
+                console.error('Error al descargar parte PDF:', err);
+                $btn.html(htmlOriginal);
+                window.open(`${baseUrl}&parte=${encodeURIComponent(parte)}`, '_blank');
+              } finally {
+                $btn.prop('disabled', false);
+              }
+            });
           }
         });
       } else {
-        window.open(baseUrl, '_blank');
+        $btnPdf.html('<i class="fas fa-spinner fa-spin fa-sm me-1"></i> Generando PDF...');
+        descargarPdfArchivo(baseUrl, `reporte_acervo_${tipoAcervo}.pdf`)
+          .then(function () {
+            toastr.success('Reporte PDF descargado correctamente.');
+          })
+          .catch(function (err) {
+            console.error('Error al descargar PDF:', err);
+            window.open(baseUrl, '_blank');
+          })
+          .finally(restoreBtnPdf);
       }
     }).fail(function () {
       restoreBtnPdf();
@@ -528,7 +593,7 @@ function innerListaAcervo(piezas, pagination = null, config = null) {
     }
 
     opcionesDropdown += `
-      <li><a class="dropdown-item btn-ficha" href="javascript:void(0);" data-id="${pieza.id}" data-tipo="${tipoAcervo}"><i class='bx text-success bx__iconmenu bx-file'></i> Ficha Técnica</a></li>
+      <li><a class="dropdown-item btn-ficha" href="javascript:void(0);" data-id="${pieza.id}" data-tipo="${tipoAcervo}" data-nombre="${escapeHtmlAcervo(pieza.nombre || '')}" data-codigo="${escapeHtmlAcervo(codigoTxt || '')}"><i class='bx text-success bx__iconmenu bx-file'></i> Ficha Técnica</a></li>
     `;
 
     if (puedeEliminar) {
@@ -575,7 +640,9 @@ function innerListaAcervo(piezas, pagination = null, config = null) {
       e.stopPropagation();
       const id = this.getAttribute('data-id');
       const tipo = this.getAttribute('data-tipo') || tipoAcervo;
-      window.open(`admin/ficha_tecnica?id=${id}&tipo_acervo=${tipo}`, '_blank');
+      const nombre = this.getAttribute('data-nombre') || '';
+      const codigo = this.getAttribute('data-codigo') || '';
+      abrirVisorFichaTecnica(id, tipo, nombre, codigo);
     });
   });
 
@@ -901,7 +968,6 @@ function abrirModalEditarPiezaArq(id, esCorreccion = false) {
         if (typeof window.aplicarFiltroInicialEdicionArqueologico === 'function') {
           window.aplicarFiltroInicialEdicionArqueologico();
         }
-        $('#editar-arq-coleccion').val(pieza.coleccion || '');
         $('#editar-arq-obtencion').val(pieza.obtencion || '');
         setUbicacionFisicaSelect('#editar-arq-ubicacion_fisica', '#container-editar-arq-ubicacion_otro', '#editar-arq-ubicacion_fisica_otro', pieza.ubicacion_fisica);
         $('#editar-arq-ubicacion_topografica').val(pieza.ubicacion_topografica || '');
@@ -984,12 +1050,11 @@ function abrirModalVerPieza(id, tipoAcervo = 'general') {
           $('#ver-arq-procedencia').text(pieza.procedencia || '-');
           $('#ver-arq-obtencion').text(pieza.obtencion || '-');
 
-          $('#ver-arq-material').text(pieza.material || '-');
-          $('#ver-arq-medidas').text(pieza.medidas || '-');
-          $('#ver-arq-forma').text(pieza.forma || '-');
           $('#ver-arq-tecnica_manufactura').text(pieza.tecnica_manufactura || '-');
           $('#ver-arq-tecnica_decorativa').text(pieza.tecnica_decorativa || '-');
-          $('#ver-arq-coleccion').text(pieza.coleccion || '-');
+          $('#ver-arq-material').text(pieza.material || '-');
+          $('#ver-arq-forma').text(pieza.forma || '-');
+          $('#ver-arq-medidas').text(pieza.medidas || '-');
 
           $('#ver-arq-ubicacion_fisica').text(pieza.ubicacion_fisica || '-');
           $('#ver-arq-ubicacion_topografica').text(pieza.ubicacion_topografica || '-');
@@ -1016,10 +1081,11 @@ function abrirModalVerPieza(id, tipoAcervo = 'general') {
           $('#ver-num-no_inventario').text(pieza.no_inventario || '-');
           $('#ver-num-tipo_obra').text(pieza.tipo_obra || '-');
 
-          $('#ver-num-ensayador').text(pieza.ensayador || '-');
           $('#ver-num-denominacion').text(pieza.denominacion || '-');
-          $('#ver-num-material').text(pieza.material || '-');
+          $('#ver-num-ensayador').text(pieza.ensayador || '-');
           $('#ver-num-fecha_epoca').text(pieza.fecha_epoca || '-');
+          $('#ver-num-tecnica').text(pieza.tecnica || '-');
+          $('#ver-num-material').text(pieza.material || '-');
 
           // Lógica de dimensiones para Numismática en visualización
           const bidimensionalesNum = ['Billetes o notafilia', 'Filatelia', 'Loterofilia', 'Acciones', 'Documentos fiduciarios', 'Sellos'];
@@ -1103,6 +1169,16 @@ function abrirModalVerPieza(id, tipoAcervo = 'general') {
           $('#ver-seccion-general').show();
         }
 
+        // Configurar botón de Ficha Técnica PDF en el footer del modal Ver
+        const $btnVerFicha = $('#btn-ver-abrir-ficha');
+        if ($btnVerFicha.length) {
+          const tituloPiezaVer = pieza.nombre_titulo_pieza || pieza.denominacion || pieza.nombre || '';
+          const codigoPiezaVer = pieza.codigo_interno || '';
+          $btnVerFicha.show().off('click').on('click', function () {
+            abrirVisorFichaTecnica(id, tipoAcervo, tituloPiezaVer, codigoPiezaVer);
+          });
+        }
+
         const modalVerEl = document.getElementById('modalVerPieza');
         if (modalVerEl) {
           const modalVer = bootstrap.Modal.getOrCreateInstance(modalVerEl);
@@ -1117,6 +1193,135 @@ function abrirModalVerPieza(id, tipoAcervo = 'general') {
     }
   });
 }
+
+// =========================================================================
+// VISOR MODAL DE FICHA TÉCNICA OFICIAL (CARGA ÚNICA + DESCARGA INSTANTÁNEA)
+// =========================================================================
+let fichaPdfBlobUrl = null;
+let fichaPdfAbortController = null;
+
+function limpiarEstadoVisorFichaTecnica() {
+  if (fichaPdfAbortController) {
+    try { fichaPdfAbortController.abort(); } catch (e) {}
+    fichaPdfAbortController = null;
+  }
+  if (fichaPdfBlobUrl) {
+    try { URL.revokeObjectURL(fichaPdfBlobUrl); } catch (e) {}
+    fichaPdfBlobUrl = null;
+  }
+}
+
+function abrirVisorFichaTecnica(id, tipoAcervo = 'general', tituloPieza = '', codigoInterno = '') {
+  if (!id) {
+    toastr.warning('No se identificó el registro de la pieza.');
+    return;
+  }
+
+  limpiarEstadoVisorFichaTecnica();
+
+  const tipo = tipoAcervo || 'general';
+  const inlineUrl = `admin/ficha_tecnica?id=${encodeURIComponent(id)}&tipo_acervo=${encodeURIComponent(tipo)}`;
+  const downloadUrl = `${inlineUrl}&download=1`;
+  const filename = `ficha_tecnica_${tipo}_${id}.pdf`;
+
+  const codigoBadge = (codigoInterno && codigoInterno !== '-')
+    ? ` &bull; <span class="font-monospace text-warning">${escapeHtmlAcervo(codigoInterno)}</span>`
+    : '';
+  const tituloTexto = (tituloPieza && tituloPieza !== '-')
+    ? ` &bull; <small class="text-white-50">${escapeHtmlAcervo(tituloPieza)}</small>`
+    : '';
+
+  $('#visor-ficha-titulo').html(`Ficha Técnica Oficial${codigoBadge}${tituloTexto}`);
+
+  const $btnDescargar = $('#btn-descargar-ficha-visor');
+  const $btnPestana = $('#btn-abrir-ficha-pestana');
+  $btnDescargar
+    .attr('href', downloadUrl)
+    .attr('download', filename)
+    .addClass('disabled')
+    .attr('aria-disabled', 'true');
+  $btnPestana.attr('href', inlineUrl);
+
+  // Mostrar spinner overlay mientras se obtiene el PDF y limpiar iframe previo
+  $('#visor-ficha-loading').removeClass('d-none');
+
+  const $iframe = $('#visor-ficha-iframe');
+  $iframe.off('load').attr('src', '');
+
+  const modalEl = document.getElementById('modalVisorFichaTecnica');
+  if (modalEl) {
+    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+    modal.show();
+  }
+
+  // Descargar el PDF una sola vez en memoria (Blob) para vista previa + descarga instantánea sin doble generación
+  const controller = new AbortController();
+  fichaPdfAbortController = controller;
+
+  fetch(inlineUrl, {
+    method: 'GET',
+    credentials: 'same-origin',
+    signal: controller.signal
+  })
+    .then(async function (response) {
+      if (!response.ok) {
+        throw new Error(`Error HTTP ${response.status}`);
+      }
+      const contentType = (response.headers.get('Content-Type') || '').toLowerCase();
+      if (!contentType.includes('application/pdf')) {
+        throw new Error('La respuesta recibida no es un documento PDF válido.');
+      }
+      return response.blob();
+    })
+    .then(function (blob) {
+      if (controller.signal.aborted) return;
+
+      fichaPdfBlobUrl = URL.createObjectURL(blob);
+
+      // Apuntar botón de descarga y nueva pestaña al mismo Blob ya cargado (0 ms de espera al descargar)
+      $btnDescargar
+        .attr('href', fichaPdfBlobUrl)
+        .attr('download', filename)
+        .removeClass('disabled')
+        .removeAttr('aria-disabled');
+      $btnPestana.attr('href', fichaPdfBlobUrl);
+
+      $iframe.one('load', function () {
+        $('#visor-ficha-loading').addClass('d-none');
+      });
+      $iframe.attr('src', fichaPdfBlobUrl);
+
+      // Respaldo para navegadores donde el visor nativo de PDF tarda en disparar onload sobre blob:
+      setTimeout(function () {
+        if (!controller.signal.aborted) {
+          $('#visor-ficha-loading').addClass('d-none');
+        }
+      }, 300);
+    })
+    .catch(function (err) {
+      if (err && err.name === 'AbortError') return;
+      console.error('Error al cargar la ficha técnica PDF:', err);
+      $('#visor-ficha-loading').addClass('d-none');
+      $btnDescargar.removeClass('disabled').removeAttr('aria-disabled');
+      toastr.error('No se pudo generar la ficha técnica PDF. Intenta nuevamente.', 'Error');
+    });
+}
+
+// Limpiar visor de ficha técnica al cerrar modal y preservar scroll en modal Ver si está abierto
+document.addEventListener('DOMContentLoaded', function () {
+  const modalFichaEl = document.getElementById('modalVisorFichaTecnica');
+  if (modalFichaEl) {
+    modalFichaEl.addEventListener('hidden.bs.modal', function () {
+      limpiarEstadoVisorFichaTecnica();
+      $('#visor-ficha-iframe').off('load').attr('src', '');
+      $('#visor-ficha-loading').removeClass('d-none');
+      $('#btn-descargar-ficha-visor').removeClass('disabled').removeAttr('aria-disabled');
+      if ($('#modalVerPieza').hasClass('show')) {
+        $('body').addClass('modal-open');
+      }
+    });
+  }
+});
 
 // Abre el modal de edición y rellena los campos
 function abrirModalEditarPieza(id, tipoAcervo = 'general', esCorreccion = false) {
@@ -1168,7 +1373,6 @@ function abrirModalEditarPieza(id, tipoAcervo = 'general', esCorreccion = false)
           if (typeof window.aplicarFiltroInicialEdicionArqueologico === 'function') {
             window.aplicarFiltroInicialEdicionArqueologico();
           }
-          $('#editar-arq-coleccion').val(pieza.coleccion);
           $('#editar-arq-obtencion').val(pieza.obtencion);
           setUbicacionFisicaSelect('#editar-arq-ubicacion_fisica', '#container-editar-arq-ubicacion_otro', '#editar-arq-ubicacion_fisica_otro', pieza.ubicacion_fisica);
           $('#editar-arq-ubicacion_topografica').val(pieza.ubicacion_topografica || '');
@@ -1372,7 +1576,6 @@ document.addEventListener('DOMContentLoaded', function () {
       formData.append('forma', $('#editar-arq-forma').val());
       formData.append('tecnica_manufactura', $('#editar-arq-tecnica_manufactura').val());
       formData.append('tecnica_decorativa', $('#editar-arq-tecnica_decorativa').val());
-      formData.append('coleccion', $('#editar-arq-coleccion').val());
       formData.append('obtencion', $('#editar-arq-obtencion').val());
 
       const ubiArqVal = $('#editar-arq-ubicacion_fisica').val();
