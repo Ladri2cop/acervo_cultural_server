@@ -15,6 +15,60 @@ Registro cronológico de lanzamientos, nuevas funcionalidades, parches de seguri
 
 ---
 
+## [Versión 2.0.2] - 2026-11-30
+### 🏛️ Explorador de Colecciones y Piezas Culturales en Préstamos y Transferencias
+- **Navegación por Pestañas del Módulo (`#pills-prestamos-tabs`)**:
+  - Implementación de interfaz estructurada por pestañas en `/admin/prestamos_transferencias`:
+    - *Pestaña 1*: Movimientos de Préstamos y Transferencias (historial de movimientos, semáforo de plazos, KPIs y dictamen institucional).
+    - *Pestaña 2*: Colecciones y Piezas del Acervo (explorador maestro-detalle interactivo con recuento global en tiempo real: 39,520 piezas registradas).
+- **Consolidación y Métricas Analíticas en Backend (`PrestamosModel`)**:
+  - `PrestamosModel::getResumenColeccionesConPiezas()`: Agregación consolidada y de alto desempeño sobre los 3 fondos del patrimonio cultural (19,240 general, 11,314 arqueológico, 8,966 numismática) agrupando colecciones en *Colecciones*, *Historia Natural* y *Otras Colecciones*.
+  - `PrestamosModel::getCondicionesColeccionSql()`: Mapeo semántico e histórico inteligente para resolver de forma exhaustiva piezas asignadas a cada colección oficial y variantes históricas.
+  - `PrestamosModel::getPiezasPorColeccion()`: Paginación y filtrado dinámico por acervo y búsqueda por título, código interno y ubicación física.
+- **Nuevos Endpoints AJAX en `adminController.php`**:
+  - `get_resumen_colecciones_piezas()`: Provee el directorio estructurado y recuentos consolidados de colecciones y piezas.
+  - `get_piezas_coleccion_data()`: Provee las piezas paginadas correspondientes a la colección activa.
+  - `get_detalle_pieza_acervo()`: Provee la ficha técnica extendida y el historial de movimientos de cualquier pieza cultural.
+- **Interfaz Maestro-Detalle Interactiva en Frontend (`prestamosView.php`, `prestamos.js` y `prestamos_transferencias.js`)**:
+  - Panel izquierdo con directorio de colecciones, buscador instantáneo, selector de categorías (*Todas*, *Colecciones*, *Historia Natural*, *Otras*) y badges de volumen y desglose analítico.
+  - Panel derecho con detalle de la colección seleccionada, filtros por catálogo (*Todos*, *General*, *Arqueológico*, *Numismática*), buscador de piezas con debounce y grilla de tarjetas con fotografías y metadatos.
+  - Integración bidireccional directa:
+    - Botón **"Prestar / Transferir"** en tarjeta: Cambia automáticamente a la pestaña de movimientos y precarga de inmediato la pieza, fotografía, origen institucional y colección en `#modalNuevoMovimiento`.
+    - Botón **"Ficha"** en tarjeta: Despliega el modal de expediente técnico `#modalDetallePiezaColeccion` con fotografía ampliada, datos técnicos completos y trazabilidad histórica de préstamos y transferencias de la pieza.
+
+---
+
+## [Versión 2.0.1] - 2026-11-30
+### 📦 Catálogo Oficial de Colecciones y Combo Box en Préstamos y Transferencias
+- **Poblado e Integración de la Tabla `colecciones` en Base de Datos**:
+  - Implementación exhaustiva del catálogo oficial especificado en el documento técnico institucional `boveda/Colecciones (1).docx`, registrando exactamente las 29 colecciones normativas en la tabla `colecciones` (IDs 1 al 29 correspondientes al documento oficial):
+    - 1. *Arqueológico*, 2. *Arte Moderno*, 3. *Historia Natural* (que comprende las ramas de *Osteología*, *Rocas y minerales* y *Taxidermia*).
+    - 4. *Numismática*, 5. *Objeto Histórico*.
+    - *Siglos Históricos*: 6. *Siglo XV*, 7. *Siglo XVI*, 8. *Siglo XVII*, 9. *Siglo XVIII*, 10. *Siglo XIX*, 11. *Siglo XX*.
+    - *Periodos y Épocas*: 12. *Época Moderna*, 13. *Virreinal*, 14. *Época Arcaica*, 15. *Época Azteca*, 16. *Época Clásica*, 17. *Época Colonial*, 18. *Época Postclásica*.
+    - *Tipologías y Fondos Especializados*: 19. *Textiles*, 20. *Juguetes*, 21. *Maquetas*, 22. *Manualidades*, 23. *Máscaras*, 24. *Nacimientos*, 25. *Libros*, 26. *Papelería*, 27. *Cartonería*, 28. *Alfarería*, 29. *Documentos*.
+  - Actualización del registro inicial `id_coleccion = 1` a *Arqueológico*, preservando la integridad referencial y las claves foráneas existentes.
+  - Conversión del juego de caracteres y colación de la tabla `colecciones` a `utf8mb4_unicode_ci`.
+- **Actualización de `PrestamosModel::getColeccionesDisponibles()` y Estructura por Secciones**:
+  - Reestructuración de la consulta y agrupamiento en `app/models/prestamosModel.php`:
+    - **Sección `Colecciones` (`<optgroup>`)**: 28 colecciones patrimoniales ordenadas alfabéticamente con ordenamiento cronológico ascendente estricto de siglos (*Siglo XV* $\rightarrow$ *Siglo XVI* $\rightarrow$ *Siglo XVII* $\rightarrow$ *Siglo XVIII* $\rightarrow$ *Siglo XIX* $\rightarrow$ *Siglo XX*).
+    - **Sección `Historia Natural` (`<optgroup>`)**: Despliegue en bloque independiente de la colección de *Historia Natural* junto con sus disciplinas taxonómicas (*Osteología*, *Rocas y minerales* y *Taxidermia*).
+    - **Supresión de *"Acervo General"***: Eliminación definitiva de rótulos genéricos del desplegable.
+    - Se eliminó la importación de texto libre no normalizado de las tablas de inventario (`acervo_general` y `acervo_arqueologico`), erradicando cadenas informales o erróneas en el desplegable.
+    - Soporte en frontend para vinculación automática inteligente en `prestamos.js` (incluyendo variantes como *Taxidermias* $\rightarrow$ *Taxidermia*).
+- **Mantenimiento y Administración Centralizada**:
+  - Habilitada la administración completa de las colecciones a través del módulo de Catálogos Maestros (`/admin/catalogos?cat=colecciones`), con soporte para altas, modificaciones de nombre, desactivación lógica y auditoría de uso relacional (`contarUsoRelacional`).
+  - Total compatibilidad con el frontend interactivo en `prestamosView.php` y `prestamos.js` (`#select_coleccion`, badge `#badge-coleccion-recuperada` y opción `-- Otra colección (especificar) --`).
+- **Bloqueo Inmutable del Lugar de Reincorporación en Devoluciones**:
+  - En el modal de devolución de préstamos (`modalDevolucionPrestamo`), el campo de lugar de reincorporación (`lugar_devolucion`, `#dev_lugar_reinstalacion`) se configuró en modo de solo lectura bloqueado (`readonly`, `cursor: not-allowed`), precargando automáticamente la sede de origen de la pieza.
+  - Blindaje integral en frontend (`prestamos.js` y `prestamos_transferencias.js`) y en backend (`adminController.php:post_devolver_prestamo`), forzando que la obra reingrese forzosamente a su recinto de custodia original para impedir desvíos o reubicaciones no autorizadas.
+- **Sincronización Automática de Colección en Fichas de Acervo (`actualizarColeccionPieza`)**:
+  - Al registrar o dictaminar la aceptación de un préstamo o transferencia donde se elija una colección del combo box, el sistema ejecuta `PrestamosModel::actualizarColeccionPieza($tipoAcervo, $idPieza, $coleccion)`.
+  - Actualiza en tiempo real la columna `coleccion` en la tabla física de la pieza (`acervo_general`, `acervo_arqueologico` o `acervo_numismatica`).
+  - Se incorporó la columna `coleccion varchar(255)` a la tabla `acervo_numismatica`, garantizando paridad estructural en los tres fondos del acervo cultural.
+
+---
+
 ## [Versión 2.0.0] - 2026-11-26
 ### 📥 Importador Masivo de Acervo por Excel (.xlsx) y CSV (.csv)
 - **Nuevo Módulo de Importación Masiva (`admin/importar`)**:

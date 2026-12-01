@@ -211,6 +211,34 @@ sequenceDiagram
 - **Parámetros Query**: `tipo_acervo`, `id_pieza`.
 - **Respuesta**: Resuelve el museo institucional o dependencia donde se encuentra físicamente la obra basándose en su catálogo y movimientos históricos.
 
+### 4.7. Resumen Consolidado de Colecciones y Recuento de Piezas
+- **Ruta**: `GET /admin/get_resumen_colecciones_piezas`
+- **Permisos Requeridos**: Acceso a préstamos (`user_can_access_prestamos()`).
+- **Respuesta 200 JSON**:
+  - `totales`: `total_piezas`, `total_general`, `total_arqueologico`, `total_numismatica`, `total_colecciones`.
+  - `secciones`: Listados estructurados en `Colecciones`, `Historia Natural` y `Otras Colecciones`, con desglose por acervo (`total`, `general`, `arqueologico`, `numismatica`).
+
+### 4.8. Exploración Paginada de Piezas por Colección
+- **Ruta**: `GET /admin/get_piezas_coleccion_data`
+- **Parámetros Query**:
+  - `coleccion`: Nombre de la colección (string obligatorio).
+  - `tipo_acervo`: `todos`, `general`, `arqueologico` o `numismatica`.
+  - `search`: Término de búsqueda por título, código interno o ubicación.
+  - `page`: Número de página (entero, default: 1).
+  - `per_page`: Registros por página (entero, default: 12).
+- **Respuesta 200 JSON**:
+  - `total`, `page`, `per_page`, `total_pages`.
+  - `piezas`: Array de registros con `id_pieza`, `tipo_acervo`, `codigo_interno`, `no_inventario`, `titulo`, `coleccion`, `ubicacion_fisica`, `estado_conservacion`, `fotografia_url` y `origen_detectado`.
+
+### 4.9. Consulta de Ficha Técnica Extendida y Trazabilidad Histórica
+- **Ruta**: `GET /admin/get_detalle_pieza_acervo`
+- **Parámetros Query**:
+  - `tipo_acervo`: `general`, `arqueologico` o `numismatica`.
+  - `id_pieza`: Identificador numérico de la pieza.
+- **Respuesta 200 JSON**:
+  - `data`: Ficha técnica completa de la pieza según su catálogo físico.
+  - `historial`: Lista de los últimos movimientos de la obra en `prestamos_transferencias` (folio, tipo, fechas, origen, destino y estatus).
+
 ---
 
 ## 5. Endpoints de Sesión y Seguridad

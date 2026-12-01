@@ -116,3 +116,30 @@ stateDiagram-v2
 El folio sigue una estructura única institucional autogenerada:
 - Préstamos: `PRE-YYYY-XXXX` (ej. `PRE-2026-0001`)
 - Transferencias: `TRA-YYYY-XXXX` (ej. `TRA-2026-0001`)
+
+---
+
+## 4. Actualización Automática de Colección en la Ficha Técnica de la Pieza
+
+Cuando se registra o acepta un movimiento (préstamo o transferencia) y se selecciona una colección del combo box:
+- El sistema ejecuta `PrestamosModel::actualizarColeccionPieza($tipoAcervo, $idPieza, $coleccion)`.
+- Se actualiza directamente la columna `coleccion` en la tabla física de la pieza (`acervo_general`, `acervo_arqueologico` o `acervo_numismatica`).
+- Como resultado, la pieza queda clasificada bajo su nueva colección en la base de datos y en todas las consultas futuras del acervo cultural.
+
+---
+
+## 5. Métodos de Agregación y Exploración de Colecciones y Piezas
+
+Para alimentar el nuevo apartado de exploración de colecciones dentro del módulo de Préstamos y Transferencias, el modelo `PrestamosModel` implementa:
+
+1. `PrestamosModel::getResumenColeccionesConPiezas()`:
+   - Ejecuta una consulta agregada (`UNION ALL` consolidado con `GROUP BY col_nombre`) sobre las tablas `acervo_general`, `acervo_arqueologico` y `acervo_numismatica`.
+   - Mapea de forma dinámica y semántica las etiquetas textuales a las colecciones oficiales del catálogo en base de datos (`colecciones`).
+   - Devuelve las métricas consolidadas (`total_piezas`, `total_general`, `total_arqueologico`, `total_numismatica`, `total_colecciones`) y las colecciones organizadas por secciones: `Colecciones`, `Historia Natural` y `Otras Colecciones`.
+
+2. `PrestamosModel::getCondicionesColeccionSql($coleccion)`:
+   - Provee las condiciones SQL personalizadas por catálogo para resolver con fidelidad las piezas asociadas a cada colección (considerando coincidencias exactas, prefijos cronológicos como `Siglo XX`, `s. XX`, disciplinas de historia natural, etc.).
+
+3. `PrestamosModel::getPiezasPorColeccion($coleccion, $tipoAcervo, $search, $page, $perPage)`:
+   - Construye la consulta unificada con paginación (`LIMIT`/`OFFSET`), filtrado por catálogo específico y búsqueda en tiempo real por código interno, número de inventario, título o ubicación física.
+   - Enriquecimiento automático de cada registro con su URL de fotografía (`fotografia_url`) y origen institucional resuelto (`origen_detectado`).

@@ -21,11 +21,26 @@ $(document).ready(function () {
     piezaSeleccionada: null
   };
 
+  const estadoColecciones = {
+    cargado: false,
+    cargando: false,
+    resumen: null,
+    categoriaFiltro: 'todas',
+    terminoColeccion: '',
+    coleccionSeleccionada: null,
+    tipoAcervoFiltro: 'todos',
+    terminoPiezas: '',
+    paginaActual: 1,
+    limitePorPagina: 12,
+    piezasTimer: null
+  };
+
   // =========================================================================
   // INICIALIZACIÓN
   // =========================================================================
   cargarMovimientos();
   configurarEventos();
+  cargarResumenColecciones(); // Carga previa en segundo plano para poblar indicadores globales
 
   // =========================================================================
   // CONFIGURACIÓN DE EVENTOS
@@ -257,6 +272,58 @@ $(document).ready(function () {
       if ($('#modalDetalleMovimiento').hasClass('show')) {
         $('body').addClass('modal-open');
       }
+    });
+
+    // Pestaña Explorador de Colecciones y Piezas
+    $('#tab-btn-colecciones').on('shown.bs.tab', function () {
+      if (!estadoColecciones.cargado) {
+        cargarResumenColecciones();
+      }
+    });
+
+    // Filtros de categoría rápida de colecciones
+    $(document).on('click', '.btn-cat-coleccion', function () {
+      $('.btn-cat-coleccion').removeClass('active btn-primary btn-success btn-secondary').addClass('btn-outline-primary');
+      const cat = $(this).data('categoria');
+      $(this).addClass('active').removeClass('btn-outline-primary');
+      if (cat === 'Historia Natural') $(this).addClass('btn-success');
+      else if (cat === 'Otras Colecciones') $(this).addClass('btn-secondary');
+      else $(this).addClass('btn-primary');
+
+      estadoColecciones.categoriaFiltro = cat;
+      renderizarListaColecciones();
+    });
+
+    // Búsqueda en vivo de colección
+    $('#input-buscar-colecciones').on('input', function () {
+      estadoColecciones.terminoColeccion = $(this).val().trim();
+      renderizarListaColecciones();
+    });
+
+    // Filtro por catálogo de acervo en piezas de la colección
+    $('#select-filtro-acervo-coleccion').on('change', function () {
+      estadoColecciones.tipoAcervoFiltro = $(this).val();
+      estadoColecciones.paginaActual = 1;
+      cargarPiezasColeccion();
+    });
+
+    // Búsqueda en piezas de la colección con debounce
+    $('#input-buscar-piezas-coleccion').on('input', function () {
+      clearTimeout(estadoColecciones.piezasTimer);
+      const val = $(this).val().trim();
+      estadoColecciones.piezasTimer = setTimeout(function () {
+        estadoColecciones.terminoPiezas = val;
+        estadoColecciones.paginaActual = 1;
+        cargarPiezasColeccion();
+      }, 350);
+    });
+
+    // Limpiar búsqueda en piezas
+    $('#btn-limpiar-busqueda-piezas').on('click', function () {
+      $('#input-buscar-piezas-coleccion').val('');
+      estadoColecciones.terminoPiezas = '';
+      estadoColecciones.paginaActual = 1;
+      cargarPiezasColeccion();
     });
   }
 
@@ -831,7 +898,10 @@ $(document).ready(function () {
     let coleccionEncontrada = false;
     $('#select_coleccion option').each(function () {
       const optVal = ($(this).val() || '').trim();
-      if (optVal && optVal.toLowerCase() === coleccionTexto.toLowerCase()) {
+      if (!optVal || optVal === '__otra__') return;
+      const optLower = optVal.toLowerCase();
+      const colLower = coleccionTexto.toLowerCase();
+      if (optLower === colLower || (colLower === 'taxidermias' && optLower === 'taxidermia')) {
         $('#select_coleccion').val(optVal);
         coleccionEncontrada = true;
         return false;
@@ -1158,7 +1228,7 @@ $(document).ready(function () {
           $('#dev_lugar_destino').text(m.lugar_destino);
           $('#dev_fecha_salida').text(formatearFecha(m.fecha_salida));
           $('#dev_fecha_real').val(obtenerFechaHoy());
-          $('#dev_lugar_reinstalacion').val(m.lugar_origen); // Sugiere volver a su origen original
+          $('#dev_lugar_reinstalacion').val(m.lugar_origen || '').prop('readonly', true); // Bloqueado: regresa a su origen
           $('#modalDevolucionPrestamo').modal('show');
         } else {
           toastr.error('No se pudo obtener información del préstamo.');
@@ -1171,16 +1241,17 @@ $(document).ready(function () {
     const lugar = $('#dev_lugar_reinstalacion').val().trim();
     const condiciones = $('#dev_condiciones').val().trim();
 
-    if (!lugar || !condiciones) {
+    if (!condiciones) {
       Swal.fire({
         icon: 'warning',
-        title: 'Campos requeridos',
-        text: 'El lugar de reincorporación y la descripción de condiciones físicas al recibir son obligatorios.'
+        title: 'Condiciones requeridas',
+        text: 'La descripción de las condiciones físicas al recibir la pieza devuelta es obligatoria.'
       });
       return;
     }
 
     const formData = new FormData($('#formDevolverPrestamo')[0]);
+    formData.set('lugar_devolucion', lugar);
     const $btn = $('#btn-confirmar-devolucion');
     $btn.prop('disabled', true).html("<i class='bx bx-loader-alt bx-spin me-1'></i> Registrando...");
 
@@ -1640,6 +1711,566 @@ $(document).ready(function () {
       $('#visor-container-no-preview').removeClass('d-none');
       $('#visor-no-preview-filename').text(filename);
     }
+  }
+
+  // =========================================================================
+  // EXPLORADOR DE COLECCIONES Y PIEZAS REGISTRADAS
+  // =========================================================================
+  function normalizarTexto(str) {
+    if (!str) return '';
+    return str
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+  }
+
+  function cargarResumenColecciones(forzar) {
+    if (estadoColecciones.cargando) return;
+    if (estadoColecciones.cargado && !forzar) return;
+
+    estadoColecciones.cargando = true;
+    $('#loading-colecciones-master').removeClass('d-none');
+    $('#lista-colecciones-master').empty();
+
+    $.ajax({
+      url: 'admin/get_resumen_colecciones_piezas',
+      method: 'GET',
+      dataType: 'json',
+      success: function (res) {
+        estadoColecciones.cargando = false;
+        $('#loading-colecciones-master').addClass('d-none');
+
+        if (res.status === 200 && res.data) {
+          estadoColecciones.cargado = true;
+          estadoColecciones.resumen = res.data;
+
+          const totales = res.data.totales || {};
+          $('#stat-col-activas').text(totales.total_colecciones || 0);
+          $('#stat-col-piezas-total').text((totales.total_piezas || 0).toLocaleString());
+          $('#stat-col-piezas-gen').text((totales.total_general || 0).toLocaleString());
+          $('#stat-col-piezas-arq-num').text(((totales.total_arqueologico || 0) + (totales.total_numismatica || 0)).toLocaleString());
+          $('#badge-total-piezas-tab').text((totales.total_piezas || 0).toLocaleString());
+
+          renderizarListaColecciones();
+
+          // Seleccionar por defecto la primera colección con piezas
+          if (!estadoColecciones.coleccionSeleccionada) {
+            let primeraConPiezas = null;
+            const secciones = res.data.secciones || {};
+            const todas = [
+              ...(secciones['Colecciones'] || []),
+              ...(secciones['Historia Natural'] || []),
+              ...(secciones['Otras Colecciones'] || [])
+            ];
+            for (let i = 0; i < todas.length; i++) {
+              if (todas[i].total > 0) {
+                primeraConPiezas = todas[i];
+                break;
+              }
+            }
+            if (primeraConPiezas) {
+              seleccionarColeccion(primeraConPiezas);
+            }
+          }
+        } else {
+          toastr.error(res.msg || 'Error al obtener el catálogo de colecciones');
+        }
+      },
+      error: function () {
+        estadoColecciones.cargando = false;
+        $('#loading-colecciones-master').addClass('d-none');
+      }
+    });
+  }
+
+  function renderizarListaColecciones() {
+    if (!estadoColecciones.resumen) return;
+
+    const $lista = $('#lista-colecciones-master');
+    $lista.empty();
+
+    const secciones = estadoColecciones.resumen.secciones || {};
+    let coleccionesAFiltrar = [];
+
+    if (estadoColecciones.categoriaFiltro === 'todas') {
+      coleccionesAFiltrar = [
+        ...(secciones['Colecciones'] || []),
+        ...(secciones['Historia Natural'] || []),
+        ...(secciones['Otras Colecciones'] || [])
+      ];
+    } else {
+      coleccionesAFiltrar = secciones[estadoColecciones.categoriaFiltro] || [];
+    }
+
+    const term = normalizarTexto(estadoColecciones.terminoColeccion);
+    const filtradas = coleccionesAFiltrar.filter(function (col) {
+      if (!term) return true;
+      return normalizarTexto(col.nombre).includes(term);
+    });
+
+    $('#badge-total-colecciones-lista').text(filtradas.length);
+
+    if (filtradas.length === 0) {
+      $lista.html(`
+        <div class="text-center py-4 text-muted small">
+          <i class='bx bx-search fs-3 opacity-50 mb-1'></i>
+          <div>No se encontraron colecciones</div>
+        </div>
+      `);
+      return;
+    }
+
+    filtradas.forEach(function (col) {
+      const esActiva = estadoColecciones.coleccionSeleccionada && estadoColecciones.coleccionSeleccionada.nombre === col.nombre;
+      
+      let icono = 'bx-collection';
+      let badgeCatColor = 'bg-primary';
+      if (col.categoria === 'Historia Natural') {
+        icono = 'bx-leaf';
+        badgeCatColor = 'bg-success';
+      } else if (col.categoria === 'Otras Colecciones') {
+        icono = 'bx-archive';
+        badgeCatColor = 'bg-secondary';
+      }
+
+      const itemHtml = `
+        <a href="javascript:void(0)" class="list-group-item list-group-item-action py-2 px-3 border-start-0 border-end-0 item-coleccion-lista ${esActiva ? 'active border-primary' : ''}" data-col-nombre="${escapeHtml(col.nombre)}" style="${esActiva ? 'background-color: #f0f7ff; border-left: 4px solid #0d6efd !important;' : ''}">
+          <div class="d-flex w-100 justify-content-between align-items-center">
+            <div class="d-flex align-items-center">
+              <i class='bx ${icono} me-2 ${esActiva ? 'text-primary font-weight-bold' : 'text-muted'}' style="font-size: 1.15rem;"></i>
+              <span class="font-weight-bold text-truncate ${esActiva ? 'text-primary' : 'text-dark'}" style="max-width: 175px;" title="${escapeHtml(col.nombre)}">
+                ${escapeHtml(col.nombre)}
+              </span>
+            </div>
+            <span class="badge ${col.total > 0 ? (esActiva ? 'bg-primary' : 'bg-light text-dark border') : 'bg-light text-muted border'} rounded-pill font-weight-bold">
+              ${col.total.toLocaleString()}
+            </span>
+          </div>
+          <div class="d-flex justify-content-between align-items-center mt-1" style="font-size: 0.73rem;">
+            <span class="text-muted">${escapeHtml(col.categoria)}</span>
+            <span class="text-muted">
+              ${col.general > 0 ? `Gen: ${col.general.toLocaleString()} ` : ''}
+              ${col.arqueologico > 0 ? `Arq: ${col.arqueologico.toLocaleString()} ` : ''}
+              ${col.numismatica > 0 ? `Num: ${col.numismatica.toLocaleString()}` : ''}
+            </span>
+          </div>
+        </a>
+      `;
+
+      const $item = $(itemHtml);
+      $item.on('click', function (e) {
+        e.preventDefault();
+        seleccionarColeccion(col);
+      });
+
+      $lista.append($item);
+    });
+  }
+
+  function seleccionarColeccion(col) {
+    estadoColecciones.coleccionSeleccionada = col;
+    estadoColecciones.paginaActual = 1;
+    estadoColecciones.terminoPiezas = '';
+    estadoColecciones.tipoAcervoFiltro = 'todos';
+
+    $('#input-buscar-piezas-coleccion').val('');
+    $('#select-filtro-acervo-coleccion').val('todos');
+
+    // Actualizar encabezado del detalle
+    $('#vista-col-nombre').text(col.nombre);
+    $('#vista-col-badge-cat').text(col.categoria);
+    if (col.categoria === 'Historia Natural') {
+      $('#vista-col-badge-cat').removeClass('bg-primary bg-secondary').addClass('bg-success');
+    } else if (col.categoria === 'Otras Colecciones') {
+      $('#vista-col-badge-cat').removeClass('bg-primary bg-success').addClass('bg-secondary');
+    } else {
+      $('#vista-col-badge-cat').removeClass('bg-success bg-secondary').addClass('bg-primary');
+    }
+
+    $('#vista-col-badge-total').text(`${col.total.toLocaleString()} piezas`);
+
+    const desglose = [];
+    if (col.general > 0) desglose.push(`Acervo General: ${col.general.toLocaleString()}`);
+    if (col.arqueologico > 0) desglose.push(`Arqueológico: ${col.arqueologico.toLocaleString()}`);
+    if (col.numismatica > 0) desglose.push(`Numismática: ${col.numismatica.toLocaleString()}`);
+    const desgloseTexto = desglose.length > 0 ? desglose.join(' | ') : 'Sin piezas registradas en los catálogos.';
+    $('#vista-col-descripcion').text(desgloseTexto);
+
+    // Actualizar resaltado en la lista
+    renderizarListaColecciones();
+
+    // Cargar piezas
+    cargarPiezasColeccion();
+  }
+
+  function cargarPiezasColeccion() {
+    if (!estadoColecciones.coleccionSeleccionada) return;
+
+    const colNombre = estadoColecciones.coleccionSeleccionada.nombre;
+    $('#loading-piezas-coleccion').removeClass('d-none');
+    $('#grid-piezas-coleccion').empty().addClass('d-none');
+    $('#empty-piezas-coleccion').addClass('d-none');
+
+    $.ajax({
+      url: 'admin/get_piezas_coleccion_data',
+      method: 'GET',
+      data: {
+        coleccion: colNombre,
+        tipo_acervo: estadoColecciones.tipoAcervoFiltro,
+        search: estadoColecciones.terminoPiezas,
+        page: estadoColecciones.paginaActual,
+        per_page: estadoColecciones.limitePorPagina
+      },
+      dataType: 'json',
+      success: function (res) {
+        $('#loading-piezas-coleccion').addClass('d-none');
+
+        if (res.status === 200 && res.data) {
+          const result = res.data;
+          renderizarGridPiezas(result.piezas || []);
+          renderizarPaginacionPiezas(result.total, result.page, result.per_page, result.total_pages);
+        } else {
+          $('#empty-piezas-coleccion').removeClass('d-none');
+          toastr.error(res.msg || 'Error al obtener piezas de la colección');
+        }
+      },
+      error: function () {
+        $('#loading-piezas-coleccion').addClass('d-none');
+        $('#empty-piezas-coleccion').removeClass('d-none');
+        toastr.error('Error al comunicar con el servidor para consultar piezas.');
+      }
+    });
+  }
+
+  function renderizarGridPiezas(piezas) {
+    const $grid = $('#grid-piezas-coleccion');
+    $grid.empty();
+
+    if (!piezas || piezas.length === 0) {
+      $('#empty-piezas-coleccion').removeClass('d-none');
+      $grid.addClass('d-none');
+      return;
+    }
+
+    $grid.removeClass('d-none');
+
+    piezas.forEach(function (p) {
+      let badgeCat = '<span class="badge bg-primary">General</span>';
+      if (p.tipo_acervo === 'arqueologico') badgeCat = '<span class="badge bg-warning text-dark">Arqueológico</span>';
+      else if (p.tipo_acervo === 'numismatica') badgeCat = '<span class="badge bg-info text-dark">Numismática</span>';
+
+      const fotoUrl = p.fotografia_url ? p.fotografia_url : 'assets/img/placeholder.png';
+      const tituloPieza = p.titulo || 'Sin título registrado';
+      const codigoInterno = p.codigo_interno || 'S/C';
+      const noInventario = p.no_inventario ? `Inv: ${p.no_inventario}` : '';
+      const ubicacion = p.ubicacion_fisica || 'Ubicación no especificada';
+      const estadoCons = p.estado_conservacion || 'No especificado';
+
+      const cardHtml = `
+        <div class="col-xl-4 col-md-6">
+          <div class="card h-100 border-0 shadow-sm card-pieza-coleccion bg-white" style="transition: transform 0.2s, box-shadow 0.2s;">
+            <!-- Cabecera de foto -->
+            <div class="position-relative bg-light rounded-top overflow-hidden" style="height: 160px; display: flex; align-items: center; justify-content: center;">
+              <img src="${fotoUrl}" alt="${escapeHtml(tituloPieza)}" class="w-100 h-100" style="object-fit: cover;" onerror="this.onerror=null; this.src='assets/img/placeholder.png';">
+              <div class="position-absolute top-0 start-0 m-2 d-flex gap-1 flex-wrap">
+                ${badgeCat}
+              </div>
+              <div class="position-absolute bottom-0 end-0 m-2">
+                <span class="badge bg-dark bg-opacity-75 text-white" style="font-size: 0.7rem;">
+                  <i class='bx bx-check-shield text-success me-1'></i>${escapeHtml(estadoCons)}
+                </span>
+              </div>
+            </div>
+
+            <!-- Cuerpo de tarjeta -->
+            <div class="card-body p-3 d-flex flex-column justify-content-between">
+              <div>
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="badge bg-light text-primary border font-weight-bold" style="font-size: 0.75rem;">
+                    ${escapeHtml(codigoInterno)}
+                  </span>
+                  ${noInventario ? `<span class="badge bg-light text-muted border" style="font-size: 0.7rem;">${escapeHtml(noInventario)}</span>` : ''}
+                </div>
+                <h6 class="font-weight-bold text-gray-800 mb-2 text-truncate-2" style="font-size: 0.9rem; min-height: 2.4rem; line-height: 1.2;" title="${escapeHtml(tituloPieza)}">
+                  ${escapeHtml(tituloPieza)}
+                </h6>
+                <div class="small text-muted mb-2 d-flex align-items-center">
+                  <i class='bx bx-map-pin text-danger me-1 flex-shrink-0'></i>
+                  <span class="text-truncate" title="${escapeHtml(ubicacion)}">${escapeHtml(ubicacion)}</span>
+                </div>
+              </div>
+
+              <!-- Acciones de la pieza -->
+              <div class="pt-2 border-top d-flex gap-1 justify-content-between mt-auto">
+                <button type="button" class="btn btn-outline-secondary btn-xs btn-ver-ficha-pieza flex-fill" data-tipo-acervo="${p.tipo_acervo}" data-id-pieza="${p.id_pieza}">
+                  <i class='bx bx-file-blank me-1'></i> Ficha
+                </button>
+                <button type="button" class="btn btn-outline-primary btn-xs btn-prestar-desde-grid flex-fill font-weight-bold">
+                  <i class='bx bx-transfer-alt me-1'></i> Prestar / Transferir
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const $card = $(cardHtml);
+
+      // Evento Ficha
+      $card.find('.btn-ver-ficha-pieza').on('click', function () {
+        abrirModalFichaTecnica(p.tipo_acervo, p.id_pieza);
+      });
+
+      // Evento Prestar
+      $card.find('.btn-prestar-desde-grid').on('click', function () {
+        iniciarMovimientoConPieza(p);
+      });
+
+      $grid.append($card);
+    });
+  }
+
+  function renderizarPaginacionPiezas(total, page, perPage, totalPages) {
+    const $container = $('#paginacion-piezas-coleccion');
+    $container.empty();
+
+    if (total === 0) {
+      $('#info-paginacion-piezas').text('Mostrando 0 piezas');
+      return;
+    }
+
+    const start = (page - 1) * perPage + 1;
+    const end = Math.min(page * perPage, total);
+    $('#info-paginacion-piezas').text(`Mostrando ${start} a ${end} de ${total.toLocaleString()} piezas`);
+
+    if (totalPages <= 1) return;
+
+    // Botón Anterior
+    const $prev = $(`
+      <li class="page-item ${page <= 1 ? 'disabled' : ''}">
+        <a class="page-link" href="javascript:void(0)" aria-label="Anterior">&laquo;</a>
+      </li>
+    `);
+    if (page > 1) {
+      $prev.on('click', function () {
+        estadoColecciones.paginaActual = page - 1;
+        cargarPiezasColeccion();
+      });
+    }
+    $container.append($prev);
+
+    // Páginas numéricas con ventana flotante
+    const maxBtns = 5;
+    let startPage = Math.max(1, page - Math.floor(maxBtns / 2));
+    let endPage = Math.min(totalPages, startPage + maxBtns - 1);
+    if (endPage - startPage < maxBtns - 1) {
+      startPage = Math.max(1, endPage - maxBtns + 1);
+    }
+
+    if (startPage > 1) {
+      const $first = $('<li class="page-item"><a class="page-link" href="javascript:void(0)">1</a></li>');
+      $first.on('click', function () {
+        estadoColecciones.paginaActual = 1;
+        cargarPiezasColeccion();
+      });
+      $container.append($first);
+      if (startPage > 2) {
+        $container.append('<li class="page-item disabled"><span class="page-link">...</span></li>');
+      }
+    }
+
+    for (let p = startPage; p <= endPage; p++) {
+      const $pItem = $(`
+        <li class="page-item ${p === page ? 'active' : ''}">
+          <a class="page-link" href="javascript:void(0)">${p}</a>
+        </li>
+      `);
+      if (p !== page) {
+        $pItem.on('click', (function (num) {
+          return function () {
+            estadoColecciones.paginaActual = num;
+            cargarPiezasColeccion();
+          };
+        })(p));
+      }
+      $container.append($pItem);
+    }
+
+    if (endPage < totalPages) {
+      if (endPage < totalPages - 1) {
+        $container.append('<li class="page-item disabled"><span class="page-link">...</span></li>');
+      }
+      const $last = $(`<li class="page-item"><a class="page-link" href="javascript:void(0)">${totalPages}</a></li>`);
+      $last.on('click', function () {
+        estadoColecciones.paginaActual = totalPages;
+        cargarPiezasColeccion();
+      });
+      $container.append($last);
+    }
+
+    // Botón Siguiente
+    const $next = $(`
+      <li class="page-item ${page >= totalPages ? 'disabled' : ''}">
+        <a class="page-link" href="javascript:void(0)" aria-label="Siguiente">&raquo;</a>
+      </li>
+    `);
+    if (page < totalPages) {
+      $next.on('click', function () {
+        estadoColecciones.paginaActual = page + 1;
+        cargarPiezasColeccion();
+      });
+    }
+    $container.append($next);
+  }
+
+  function iniciarMovimientoConPieza(p) {
+    // 1. Cambiar a la pestaña de movimientos
+    const tabMovTrigger = document.querySelector('#tab-btn-movimientos');
+    if (tabMovTrigger) {
+      const tab = new bootstrap.Tab(tabMovTrigger);
+      tab.show();
+    }
+
+    // 2. Abrir modal de nuevo movimiento
+    abrirModalNuevoMovimiento();
+
+    // 3. Seleccionar la pieza directamente
+    setTimeout(function () {
+      seleccionarPieza(p);
+      toastr.info(`Pieza "${p.titulo || p.codigo_interno}" lista para registrar movimiento.`);
+    }, 250);
+  }
+
+  function abrirModalFichaTecnica(tipoAcervo, idPieza) {
+    const $modal = $('#modalDetallePiezaColeccion');
+    $modal.modal('show');
+    $('#modal-detalle-pieza-loading').removeClass('d-none');
+    $('#modal-detalle-pieza-content').addClass('d-none');
+
+    $.ajax({
+      url: 'admin/get_detalle_pieza_acervo',
+      method: 'GET',
+      data: { tipo_acervo: tipoAcervo, id_pieza: idPieza },
+      dataType: 'json',
+      success: function (res) {
+        $('#modal-detalle-pieza-loading').addClass('d-none');
+
+        if (res.status === 200 && res.data) {
+          const p = res.data;
+          const hist = res.historial || [];
+
+          $('#modal-detalle-pieza-content').removeClass('d-none');
+
+          // Fotografía
+          if (p.fotografia_url) {
+            $('#ficha-pieza-img').attr('src', p.fotografia_url).removeClass('d-none');
+            $('#ficha-pieza-img-fallback').addClass('d-none');
+            $('#btn-ficha-descargar-img').attr('href', p.fotografia_url).removeClass('d-none');
+          } else {
+            $('#ficha-pieza-img').addClass('d-none');
+            $('#ficha-pieza-img-fallback').removeClass('d-none');
+            $('#btn-ficha-descargar-img').addClass('d-none');
+          }
+
+          // Textos
+          $('#ficha-pieza-titulo').text(p.titulo || p.nombre_titulo_pieza || p.denominacion || 'Sin título');
+          $('#ficha-pieza-codigo').text(p.codigo_interno || 'S/C');
+          $('#ficha-pieza-inventario').text(p.no_inventario || p.no_inventario_scyt || 'S/N');
+          $('#ficha-pieza-coleccion').text(p.coleccion || 'No asignada');
+          $('#ficha-pieza-ubicacion').text(p.ubicacion_fisica || 'No especificada');
+          $('#ficha-pieza-badge-estado').text(p.estado_conservacion || 'Sin dictamen');
+
+          let catText = 'Acervo General';
+          let catClass = 'bg-primary';
+          if (tipoAcervo === 'arqueologico') {
+            catText = 'Acervo Arqueológico';
+            catClass = 'bg-warning text-dark';
+          } else if (tipoAcervo === 'numismatica') {
+            catText = 'Acervo Numismática';
+            catClass = 'bg-info text-dark';
+          }
+          $('#ficha-pieza-badge-catalogo').text(catText).attr('class', `badge ${catClass} px-2 py-1`);
+
+          // Filas condicionales
+          const autor = p.autor || p.creador || '';
+          if (autor) {
+            $('#ficha-pieza-autor').text(autor);
+            $('#ficha-row-autor').removeClass('d-none');
+          } else {
+            $('#ficha-row-autor').addClass('d-none');
+          }
+
+          const cultura = p.cultura_periodo || p.epoca || p.cultura || '';
+          if (cultura) {
+            $('#ficha-pieza-cultura').text(cultura);
+            $('#ficha-row-cultura').removeClass('d-none');
+          } else {
+            $('#ficha-row-cultura').addClass('d-none');
+          }
+
+          const materia = p.materia_soporte || p.tecnica || p.material || '';
+          if (materia) {
+            $('#ficha-pieza-materia').text(materia);
+            $('#ficha-row-materia').removeClass('d-none');
+          } else {
+            $('#ficha-row-materia').addClass('d-none');
+          }
+
+          const medidas = p.medidas || p.dimensiones || (p.alto && p.ancho ? `${p.alto} x ${p.ancho} cm` : '');
+          if (medidas) {
+            $('#ficha-pieza-medidas').text(medidas);
+            $('#ficha-row-medidas').removeClass('d-none');
+          } else {
+            $('#ficha-row-medidas').addClass('d-none');
+          }
+
+          const desc = p.descripcion || p.observaciones || p.tema || 'Sin observaciones adicionales registradas.';
+          $('#ficha-pieza-descripcion').text(desc);
+
+          // Historial
+          $('#ficha-historial-conteo').text(`${hist.length} movimiento(s)`);
+          const $tbodyHist = $('#ficha-historial-tbody');
+          $tbodyHist.empty();
+
+          if (hist.length > 0) {
+            $('#ficha-historial-empty').addClass('d-none');
+            hist.forEach(function (m) {
+              let estatusBadge = `<span class="badge bg-secondary">${escapeHtml(m.estatus)}</span>`;
+              if (m.estatus === 'activo') estatusBadge = '<span class="badge bg-info text-white">Activo</span>';
+              else if (m.estatus === 'devuelto') estatusBadge = '<span class="badge bg-success">Devuelto</span>';
+              else if (m.estatus === 'completada') estatusBadge = '<span class="badge bg-primary">Completada</span>';
+              else if (m.estatus === 'pendiente_aprobacion') estatusBadge = '<span class="badge bg-warning text-dark">Pendiente</span>';
+
+              const rowHtml = `
+                <tr>
+                  <td class="ps-3 font-weight-bold text-primary">${escapeHtml(m.folio)}</td>
+                  <td><span class="badge bg-light text-dark border">${escapeHtml(m.tipo_movimiento)}</span></td>
+                  <td>${escapeHtml(m.lugar_origen || '-')} ➔ ${escapeHtml(m.lugar_destino || '-')}</td>
+                  <td>${formatearFecha(m.fecha_salida)}</td>
+                  <td class="text-center">${estatusBadge}</td>
+                </tr>
+              `;
+              $tbodyHist.append(rowHtml);
+            });
+          } else {
+            $('#ficha-historial-empty').removeClass('d-none');
+          }
+
+          // Guardar referencia en el botón para iniciar movimiento
+          $('#btn-ficha-iniciar-movimiento').off('click').on('click', function () {
+            $modal.modal('hide');
+            iniciarMovimientoConPieza(p);
+          });
+        } else {
+          toastr.error(res.msg || 'Error al obtener la ficha técnica');
+        }
+      },
+      error: function () {
+        $('#modal-detalle-pieza-loading').addClass('d-none');
+        toastr.error('Error al comunicar con el servidor para consultar ficha técnica.');
+      }
+    });
   }
 
   // =========================================================================

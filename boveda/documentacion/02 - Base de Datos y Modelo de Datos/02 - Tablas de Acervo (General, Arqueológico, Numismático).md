@@ -96,6 +96,7 @@ Gestiona piezas monetarias históricas, condecoraciones y medallas conmemorativa
 | `cm` | `varchar(255)` | Dimensiones en centímetros para piezas bidimensionales (billetes, documentos fiduciarios, filatelia). |
 | `medidas` | `varchar(1000)` | Medidas tridimensionales detalladas (diámetro, grosor, peso para monedas, medallas, condecoraciones). |
 | `dimensiones` | `varchar(255)` | Campo histórico sincronizado con la dimensión activa para compatibilidad de reportes. |
+| `coleccion` | `varchar(255)` | Colección institucional a la que pertenece la pieza, sincronizable automáticamente desde el módulo de Préstamos y Transferencias. |
 | `descripcion_cara_a` | `varchar(255)` | **Anverso**: Escudo de armas, efigie del monarca o gobernante, leyendas. |
 | `descripcion_cara_b` | `varchar(255)` | **Reverso**: Columnas de Hércules, cruz de Jerusalén, alegoría histórica. |
 

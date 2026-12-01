@@ -188,6 +188,27 @@ if (empty($listaColecciones) && class_exists('PrestamosModel')) {
     </div>
   </div>
 
+  <!-- Navegación por Pestañas del Módulo -->
+  <ul class="nav nav-pills mb-4 gap-2 bg-white p-2 rounded shadow-sm border" id="pills-prestamos-tabs" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button class="nav-link active font-weight-bold px-3 py-2 d-flex align-items-center" id="tab-btn-movimientos" data-bs-toggle="pill" data-bs-target="#panel-movimientos" type="button" role="tab" aria-controls="panel-movimientos" aria-selected="true">
+        <i class='bx bx-transfer-alt fs-5 me-2'></i> Movimientos de Préstamos y Transferencias
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link font-weight-bold px-3 py-2 d-flex align-items-center" id="tab-btn-colecciones" data-bs-toggle="pill" data-bs-target="#panel-colecciones-piezas" type="button" role="tab" aria-controls="panel-colecciones-piezas" aria-selected="false">
+        <i class='bx bx-collection fs-5 me-2'></i> Colecciones y Piezas del Acervo
+        <span class="badge bg-primary text-white rounded-pill ms-2" id="badge-total-piezas-tab">...</span>
+      </button>
+    </li>
+  </ul>
+
+  <div class="tab-content" id="prestamosTabContent">
+    <!-- ========================================================================= -->
+    <!-- PANEL 1: MOVIMIENTOS DE PRÉSTAMOS Y TRANSFERENCIAS                       -->
+    <!-- ========================================================================= -->
+    <div class="tab-pane fade show active" id="panel-movimientos" role="tabpanel" aria-labelledby="tab-btn-movimientos">
+
   <!-- Indicadores Clave (KPIs) con Semáforo Institucional -->
   <div class="row g-2 mb-4">
     <!-- KPI 1: Total Movimientos -->
@@ -449,6 +470,202 @@ if (empty($listaColecciones) && class_exists('PrestamosModel')) {
     </div>
   </div>
 
+    </div> <!-- Fin #panel-movimientos -->
+
+    <!-- ========================================================================= -->
+    <!-- PANEL 2: EXPLORADOR DE COLECCIONES Y PIEZAS REGISTRADAS                   -->
+    <!-- ========================================================================= -->
+    <div class="tab-pane fade" id="panel-colecciones-piezas" role="tabpanel" aria-labelledby="tab-btn-colecciones">
+      
+      <!-- Tarjeta de Estadísticas Globales de Colecciones -->
+      <div class="row g-2 mb-3" id="banner-stats-colecciones">
+        <div class="col-xl-3 col-sm-6">
+          <div class="card border-0 shadow-sm bg-white p-3 h-100">
+            <div class="d-flex align-items-center">
+              <div class="rounded-circle p-3 me-3 d-flex align-items-center justify-content-center" style="width: 48px; height: 48px; background-color: #e7f1ff;">
+                <i class='bx bx-collection fs-4 text-primary'></i>
+              </div>
+              <div>
+                <div class="text-xs text-uppercase font-weight-bold text-muted">Colecciones Activas</div>
+                <div class="h4 mb-0 font-weight-bold text-dark" id="stat-col-activas">0</div>
+                <small class="text-muted">Con piezas registradas</small>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-xl-3 col-sm-6">
+          <div class="card border-0 shadow-sm bg-white p-3 h-100">
+            <div class="d-flex align-items-center">
+              <div class="rounded-circle p-3 me-3 d-flex align-items-center justify-content-center" style="width: 48px; height: 48px; background-color: #e8f5e9;">
+                <i class='bx bx-cube-alt fs-4 text-success'></i>
+              </div>
+              <div>
+                <div class="text-xs text-uppercase font-weight-bold text-muted">Total Piezas Patrimoniales</div>
+                <div class="h4 mb-0 font-weight-bold text-success" id="stat-col-piezas-total">0</div>
+                <small class="text-muted">En todo el repositorio</small>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-xl-3 col-sm-6">
+          <div class="card border-0 shadow-sm bg-white p-3 h-100">
+            <div class="d-flex align-items-center">
+              <div class="rounded-circle p-3 me-3 d-flex align-items-center justify-content-center" style="width: 48px; height: 48px; background-color: #ede7f6;">
+                <i class='bx bx-book-bookmark fs-4' style="color: #673ab7;"></i>
+              </div>
+              <div>
+                <div class="text-xs text-uppercase font-weight-bold text-muted">Acervo General</div>
+                <div class="h4 mb-0 font-weight-bold" style="color: #673ab7;" id="stat-col-piezas-gen">0</div>
+                <small class="text-muted">Arte, historia, libros, etc.</small>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-xl-3 col-sm-6">
+          <div class="card border-0 shadow-sm bg-white p-3 h-100">
+            <div class="d-flex align-items-center">
+              <div class="rounded-circle p-3 me-3 d-flex align-items-center justify-content-center" style="width: 48px; height: 48px; background-color: #fff3e0;">
+                <i class='bx bx-coin-stack fs-4' style="color: #e65100;"></i>
+              </div>
+              <div>
+                <div class="text-xs text-uppercase font-weight-bold text-muted">Arqueología y Numismática</div>
+                <div class="h4 mb-0 font-weight-bold" style="color: #e65100;" id="stat-col-piezas-arq-num">0</div>
+                <small class="text-muted">Piezas especializadas</small>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-3">
+        <!-- PANEL IZQUIERDO: Directorio de Colecciones -->
+        <div class="col-xl-4 col-lg-5">
+          <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-white py-3 border-bottom">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <h6 class="m-0 font-weight-bold text-gray-800">
+                  <i class='bx bx-library text-primary me-1'></i> Catálogo de Colecciones
+                </h6>
+                <span class="badge bg-secondary rounded-pill" id="badge-total-colecciones-lista">0</span>
+              </div>
+              <!-- Búsqueda rápida de colección -->
+              <div class="input-group input-group-sm mb-2">
+                <span class="input-group-text bg-light border-end-0"><i class='bx bx-search text-muted'></i></span>
+                <input type="text" id="input-buscar-colecciones" class="form-control bg-light border-start-0" placeholder="Buscar colección...">
+              </div>
+              <!-- Filtros de categoría rápida -->
+              <div class="d-flex gap-1 flex-wrap" id="filtros-categoria-colecciones">
+                <button type="button" class="btn btn-xs btn-primary active btn-cat-coleccion" data-categoria="todas">
+                  Todas
+                </button>
+                <button type="button" class="btn btn-xs btn-outline-primary btn-cat-coleccion" data-categoria="Colecciones">
+                  Colecciones
+                </button>
+                <button type="button" class="btn btn-xs btn-outline-success btn-cat-coleccion" data-categoria="Historia Natural">
+                  Historia Natural
+                </button>
+                <button type="button" class="btn btn-xs btn-outline-secondary btn-cat-coleccion" data-categoria="Otras Colecciones">
+                  Otras
+                </button>
+              </div>
+            </div>
+            <div class="card-body p-0">
+              <!-- Spinner colecciones -->
+              <div id="loading-colecciones-master" class="text-center py-5">
+                <div class="spinner-border text-primary spinner-border-sm" role="status"></div>
+                <div class="text-muted small mt-2">Cargando catálogo de colecciones...</div>
+              </div>
+              <!-- Lista interactiva de colecciones -->
+              <div id="lista-colecciones-master" class="list-group list-group-flush" style="max-height: 640px; overflow-y: auto;">
+                <!-- Se puebla dinámicamente -->
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PANEL DERECHO: Detalle de la Colección y Catálogo de Piezas -->
+        <div class="col-xl-8 col-lg-7">
+          <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-white py-3 border-bottom">
+              <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2">
+                <div>
+                  <div class="d-flex align-items-center gap-2">
+                    <h5 class="mb-0 font-weight-bold text-gray-800" id="vista-col-nombre">Seleccione una colección</h5>
+                    <span class="badge bg-primary" id="vista-col-badge-cat">Colecciones</span>
+                  </div>
+                  <div class="small text-muted mt-1" id="vista-col-descripcion">
+                    Haga clic en una colección del listado izquierdo para explorar las piezas culturales registradas.
+                  </div>
+                </div>
+                <div class="d-flex align-items-center gap-2" id="vista-col-conteo-contenedor">
+                  <span class="badge bg-success-subtle text-success border border-success px-3 py-2 fs-6 font-weight-bold rounded-pill" id="vista-col-badge-total">
+                    0 piezas
+                  </span>
+                </div>
+              </div>
+
+              <!-- Filtros de la Colección (Tipo de Acervo + Búsqueda) -->
+              <div class="row g-2 mt-3 pt-2 border-top align-items-center">
+                <div class="col-sm-5">
+                  <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-light"><i class='bx bx-filter'></i> Catálogo:</span>
+                    <select id="select-filtro-acervo-coleccion" class="form-select">
+                      <option value="todos">Todos los catálogos</option>
+                      <option value="general">Acervo General</option>
+                      <option value="arqueologico">Acervo Arqueológico</option>
+                      <option value="numismatica">Acervo Numismática</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="col-sm-7">
+                  <div class="input-group input-group-sm">
+                    <input type="text" id="input-buscar-piezas-coleccion" class="form-control" placeholder="Buscar por título, código o ubicación...">
+                    <button type="button" class="btn btn-outline-secondary" id="btn-limpiar-busqueda-piezas" title="Limpiar búsqueda">
+                      <i class='bx bx-x'></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card-body p-3 bg-light" style="min-height: 480px;">
+              <!-- Spinner cargando piezas -->
+              <div id="loading-piezas-coleccion" class="text-center py-5 d-none">
+                <div class="spinner-border text-primary" role="status" style="width: 2.5rem; height: 2.5rem;"></div>
+                <div class="text-muted small mt-2">Cargando piezas de la colección...</div>
+              </div>
+
+              <!-- Estado sin piezas / no encontradas -->
+              <div id="empty-piezas-coleccion" class="text-center py-5 d-none">
+                <i class='bx bx-layer-minus text-muted' style="font-size: 3.5rem; opacity: 0.5;"></i>
+                <h6 class="font-weight-bold text-gray-700 mt-2">No se encontraron piezas registradas</h6>
+                <p class="text-muted small mb-0">Esta colección no tiene piezas que coincidan con los filtros seleccionados.</p>
+              </div>
+
+              <!-- Grilla interactiva de piezas -->
+              <div class="row g-3" id="grid-piezas-coleccion">
+                <!-- Se pueblan las tarjetas dinámicamente -->
+              </div>
+            </div>
+
+            <!-- Paginador de piezas -->
+            <div class="card-footer bg-white border-top d-flex flex-column flex-sm-row justify-content-between align-items-center py-2 px-3">
+              <div class="small text-muted mb-2 mb-sm-0" id="info-paginacion-piezas">
+                Mostrando 0 a 0 de 0 piezas
+              </div>
+              <nav aria-label="Paginación de piezas">
+                <ul class="pagination pagination-sm mb-0 justify-content-center" id="paginacion-piezas-coleccion">
+                  <!-- Botones dinámicos de paginación -->
+                </ul>
+              </nav>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div> <!-- Fin #panel-colecciones-piezas -->
+  </div> <!-- Fin #prestamosTabContent -->
+
 </div>
 
 <!-- ========================================================================= -->
@@ -588,10 +805,20 @@ if (empty($listaColecciones) && class_exists('PrestamosModel')) {
                 <select class="form-select form-select-sm" name="coleccion" id="select_coleccion" required>
                   <option value="">-- Seleccionar colección --</option>
                   <?php if (!empty($listaColecciones)): ?>
-                    <?php foreach ($listaColecciones as $col): ?>
-                      <option value="<?php echo htmlspecialchars($col); ?>">
-                        <?php echo htmlspecialchars($col); ?>
-                      </option>
+                    <?php foreach ($listaColecciones as $grupo => $items): ?>
+                      <?php if (is_array($items)): ?>
+                        <optgroup label="<?php echo htmlspecialchars($grupo); ?>">
+                          <?php foreach ($items as $col): ?>
+                            <option value="<?php echo htmlspecialchars($col); ?>">
+                              <?php echo htmlspecialchars($col); ?>
+                            </option>
+                          <?php endforeach; ?>
+                        </optgroup>
+                      <?php else: ?>
+                        <option value="<?php echo htmlspecialchars($items); ?>">
+                          <?php echo htmlspecialchars($items); ?>
+                        </option>
+                      <?php endif; ?>
                     <?php endforeach; ?>
                   <?php endif; ?>
                   <option value="__otra__">-- Otra colección (especificar) --</option>
@@ -885,11 +1112,19 @@ if (empty($listaColecciones) && class_exists('PrestamosModel')) {
 
             <!-- Lugar de Reincorporación / Retorno -->
             <div class="col-md-6">
-              <label class="form-label small font-weight-bold text-gray-800">
-                Lugar / Sala de Reincorporación <span class="text-danger">*</span>
+              <label class="form-label small font-weight-bold text-gray-800 d-flex justify-content-between align-items-center mb-1">
+                <span><i class='bx bx-lock-alt text-secondary me-1'></i> Lugar de Reincorporación <span class="text-danger">*</span></span>
+                <span class="badge bg-light text-secondary border py-1 px-2 font-weight-normal" style="font-size: 0.7rem;">
+                  <i class='bx bx-pin me-1 text-primary'></i>Sede fija de origen
+                </span>
               </label>
-              <input type="text" class="form-control form-control-sm" name="lugar_devolucion" id="dev_lugar_reinstalacion" placeholder="Ej. Bóveda central, Sala 1..." required>
-              <small class="text-muted" style="font-size: 0.72rem;">Sede donde se resguardará de nuevo la pieza.</small>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light text-muted border-end-0"><i class='bx bx-building-house'></i></span>
+                <input type="text" class="form-control form-control-sm bg-light text-dark font-weight-bold border-start-0" name="lugar_devolucion" id="dev_lugar_reinstalacion" placeholder="Sede de origen" readonly required style="cursor: not-allowed;" title="Lugar bloqueado: la pieza debe regresar a su sede de origen">
+              </div>
+              <small class="text-muted d-block mt-1" style="font-size: 0.72rem;">
+                <i class='bx bx-info-circle me-1 text-info'></i>La pieza se reincorpora automáticamente a su recinto de custodia original.
+              </small>
             </div>
 
             <!-- Condiciones en que se recibe -->
@@ -1169,8 +1404,153 @@ if (empty($listaColecciones) && class_exists('PrestamosModel')) {
           <a href="#" id="btn-abrir-nueva-pestana" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary btn-sm">
             <i class='bx bx-link-external me-1'></i> Abrir en Pestaña Nueva
           </a>
-          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+          <button type="button" class="btn-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
         </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL: FICHA TÉCNICA Y ANTECEDENTES DE LA PIEZA CULTURAL                  -->
+<!-- ========================================================================= -->
+<div class="modal fade" id="modalDetallePiezaColeccion" tabindex="-1" aria-labelledby="modalDetallePiezaColeccionLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable" style="max-width: 90%;">
+    <div class="modal-content shadow-lg border-0">
+      <div class="modal-header bg-dark text-white py-3 px-4 d-flex align-items-center justify-content-between">
+        <h5 class="modal-title font-weight-bold d-flex align-items-center gap-2 mb-0" id="modalDetallePiezaColeccionLabel">
+          <i class='bx bx-info-circle text-info fs-4'></i>
+          <span>Ficha Técnica y Expediente de Pieza Cultural</span>
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+
+      <div class="modal-body p-4 bg-light" style="max-height: calc(100vh - 180px); overflow-y: auto;">
+        <!-- Indicador de Carga -->
+        <div id="modal-detalle-pieza-loading" class="text-center py-5">
+          <div class="spinner-border text-primary" role="status" style="width: 3rem; height: 3rem;"></div>
+          <div class="text-gray-800 font-weight-bold mt-2">Cargando expediente técnico...</div>
+        </div>
+
+        <div id="modal-detalle-pieza-content" class="d-none">
+          <div class="row g-4 mb-4">
+            <!-- Columna Izquierda: Fotografía -->
+            <div class="col-lg-5 col-md-6 text-center">
+              <div class="card border-0 shadow-sm p-2 bg-white">
+                <div class="position-relative d-inline-block w-100" style="min-height: 280px; max-height: 380px; background-color: #f8f9fa; border-radius: 6px; overflow: hidden; display: flex; align-items: center; justify-content: center;">
+                  <img id="ficha-pieza-img" src="" alt="Fotografía de la pieza" class="img-fluid rounded" style="max-height: 370px; object-fit: contain;">
+                  <div id="ficha-pieza-img-fallback" class="d-none text-muted py-5">
+                    <i class='bx bx-image' style="font-size: 5rem; opacity: 0.4;"></i>
+                    <div class="small mt-1">Sin fotografía registrada</div>
+                  </div>
+                </div>
+                <div class="mt-2 d-flex justify-content-center gap-2">
+                  <a href="#" id="btn-ficha-descargar-img" target="_blank" class="btn btn-outline-secondary btn-sm" download>
+                    <i class='bx bx-download me-1'></i> Descargar Imagen
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            <!-- Columna Derecha: Metadatos Oficiales -->
+            <div class="col-lg-7 col-md-6">
+              <div class="card border-0 shadow-sm p-3 bg-white h-100">
+                <div class="d-flex align-items-start justify-content-between mb-2">
+                  <span class="badge bg-primary px-2 py-1" id="ficha-pieza-badge-catalogo">Acervo General</span>
+                  <span class="badge bg-secondary px-2 py-1" id="ficha-pieza-badge-estado">Buen estado</span>
+                </div>
+                <h4 class="font-weight-bold text-gray-900 mb-2" id="ficha-pieza-titulo">-</h4>
+
+                <div class="table-responsive">
+                  <table class="table table-sm table-striped align-middle mb-0" style="font-size: 0.9rem;">
+                    <tbody>
+                      <tr>
+                        <th class="text-muted" style="width: 38%;">Código Interno:</th>
+                        <td class="font-weight-bold text-primary" id="ficha-pieza-codigo">-</td>
+                      </tr>
+                      <tr>
+                        <th class="text-muted">No. de Inventario:</th>
+                        <td class="font-weight-bold" id="ficha-pieza-inventario">-</td>
+                      </tr>
+                      <tr>
+                        <th class="text-muted">Colección:</th>
+                        <td><span class="badge bg-info text-dark" id="ficha-pieza-coleccion">-</span></td>
+                      </tr>
+                      <tr>
+                        <th class="text-muted">Ubicación Física Actual:</th>
+                        <td class="font-weight-bold" id="ficha-pieza-ubicacion">-</td>
+                      </tr>
+                      <tr id="ficha-row-autor">
+                        <th class="text-muted">Autor / Creador:</th>
+                        <td id="ficha-pieza-autor">-</td>
+                      </tr>
+                      <tr id="ficha-row-cultura">
+                        <th class="text-muted">Cultura / Época:</th>
+                        <td id="ficha-pieza-cultura">-</td>
+                      </tr>
+                      <tr id="ficha-row-materia">
+                        <th class="text-muted">Materia / Técnica:</th>
+                        <td id="ficha-pieza-materia">-</td>
+                      </tr>
+                      <tr id="ficha-row-medidas">
+                        <th class="text-muted">Medidas / Dimensiones:</th>
+                        <td id="ficha-pieza-medidas">-</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <div class="mt-3">
+                  <div class="text-xs font-weight-bold text-muted text-uppercase mb-1">Descripción / Observaciones:</div>
+                  <div class="p-2 bg-light rounded text-muted small" style="max-height: 110px; overflow-y: auto;" id="ficha-pieza-descripcion">
+                    Sin observaciones adicionales registradas.
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Historial de Movimientos de la Pieza -->
+          <div class="card border-0 shadow-sm bg-white">
+            <div class="card-header bg-white py-2 px-3 border-bottom d-flex align-items-center justify-content-between">
+              <h6 class="m-0 font-weight-bold text-gray-800">
+                <i class='bx bx-history text-primary me-1'></i> Historial de Préstamos y Transferencias de esta Pieza
+              </h6>
+              <span class="badge bg-light text-dark border" id="ficha-historial-conteo">0 movimientos</span>
+            </div>
+            <div class="card-body p-0">
+              <div class="table-responsive">
+                <table class="table table-hover table-sm align-middle mb-0" style="font-size: 0.85rem;">
+                  <thead class="table-light text-muted">
+                    <tr>
+                      <th class="ps-3">Folio</th>
+                      <th>Tipo</th>
+                      <th>Origen ➔ Destino</th>
+                      <th>Fechas</th>
+                      <th class="text-center">Estatus</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ficha-historial-tbody">
+                    <!-- Dinámico -->
+                  </tbody>
+                </table>
+              </div>
+              <div id="ficha-historial-empty" class="text-center py-4 d-none text-muted small">
+                <i class='bx bx-file-blank fs-3 opacity-50 mb-1'></i>
+                <div>Esta pieza no tiene antecedentes de préstamos o transferencias registrados en el sistema.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer bg-white py-3 px-4 d-flex justify-content-between align-items-center">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">
+          Cerrar
+        </button>
+        <button type="button" class="btn btn-primary btn-sm font-weight-bold shadow-sm" id="btn-ficha-iniciar-movimiento">
+          <i class='bx bx-transfer-alt me-1'></i> Prestar / Transferir esta Pieza
+        </button>
       </div>
     </div>
   </div>

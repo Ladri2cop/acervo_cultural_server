@@ -41,8 +41,25 @@
    - **Administradores (`id_role = 2`)**: Únicamente pueden visualizar, consultar y gestionar los préstamos y transferencias donde el museo que tienen asignado participe como **origen** o como **destino**. Tanto la tabla de movimientos como los indicadores KPIs se filtran en tiempo real para reflejar exclusivamente la estadística de su recinto. Intentos de acceso directo a expedientes de otros recintos son bloqueados con código de seguridad 403.
    - **Super Administradores (`id_role = 1`)**: Mantienen jurisdicción global, pudiendo auditar y gestionar el 100% de los movimientos y KPIs de toda la red estatal de museos.
 
-6. **Combo Box de Colecciones con Recuperación Automática en Modal de Movimiento**:
-   - El campo de colección en el modal de registro de movimiento se sustituyó por un **combo box dinámico** que agrupa y normaliza las 317 colecciones registradas en la plataforma (`PrestamosModel::getColeccionesDisponibles()`).
+6. **Combo Box de Colecciones con Catálogo Oficial y Recuperación Automática en Modal de Movimiento**:
+   - El campo de colección en el modal de registro de movimiento opera mediante un **combo box estructurado en secciones (`<optgroup>`)** vía `PrestamosModel::getColeccionesDisponibles()`:
+     - **Sección `Colecciones`**: 28 colecciones patrimoniales ordenadas alfabéticamente con siglos en orden cronológico ascendente (*Siglo XV* a *Siglo XX*).
+     - **Sección `Historia Natural`**: Agrupa en bloque independiente *Historia Natural*, *Osteología*, *Rocas y minerales* y *Taxidermia*.
+     - Se eliminó del desplegable la opción *"Acervo General"*.
    - Al seleccionar la pieza del catálogo a prestar o transferir, el sistema recupera y selecciona automáticamente la colección que ya tenía la obra en su ficha técnica, visualizándose con el badge *Colección recuperada*.
-   - Si la pieza cuenta con una colección histórica no listada, se agrega como opción al combo box de forma automática.
-   - Permite al usuario cambiarla libremente o seleccionar `-- Otra colección (especificar) --` para capturar una denominación personalizada.
+   - Si la pieza cuenta con una colección histórica no listada, el frontend la agrega dinámicamente como opción `[Nombre] (de la pieza)`.
+   - Permite al usuario cambiarla libremente o seleccionar `-- Otra colección (especificar) --` para capturar una denominación personalizada en `#input_otra_coleccion`.
+
+7. **Bloqueo Inmutable del Lugar de Reincorporación en Devolución**:
+   - En el modal de devolución (`modalDevolucionPrestamo`), el campo de lugar de reincorporación (`lugar_devolucion`, `#dev_lugar_reinstalacion`) permanece bloqueado en modo solo lectura (`readonly`, `cursor: not-allowed`), precargando automáticamente la sede de origen de la pieza para asegurar normativamente que la obra retorne con exactitud a su recinto de custodia original.
+
+8. **Actualización Automática de Colección en Ficha de la Pieza**:
+   - Al registrar o aceptar un préstamo o transferencia donde se elige una colección del combo box, el sistema invoca de forma automática `PrestamosModel::actualizarColeccionPieza()`, actualizando en tiempo real la columna `coleccion` en la tabla física de la pieza (`acervo_general`, `acervo_arqueologico` o `acervo_numismatica`).
+
+9. **Explorador Maestro-Detalle de Colecciones y Piezas Registradas**:
+   - Navegación por pestañas en el módulo: **Movimientos de Préstamos y Transferencias** y **Colecciones y Piezas del Acervo** (con contador en vivo de 39,520 piezas registradas).
+   - **Indicadores Globales**: Colecciones activas con acervo, Total de piezas, Desglose de Acervo General y Arqueología/Numismática.
+   - **Panel Izquierdo (Directorio de Colecciones)**: Buscador en tiempo real, filtros por categoría (*Todas*, *Colecciones*, *Historia Natural*, *Otras Colecciones*), insignias con recuento de piezas y desglose analítico (`Gen`, `Arq`, `Num`).
+   - **Panel Derecho (Detalle y Grilla de Piezas)**: Detalle de la colección activa, filtro por catálogo (*Todos*, *General*, *Arqueológico*, *Numismática*), buscador por título/código/ubicación con debounce y grilla de tarjetas con fotografías, códigos internos, números de inventario, ubicación física actual y estado de conservación.
+   - **Acción "Prestar / Transferir" en Pieza**: Cambia automáticamente a la pestaña de movimientos, abre el modal de registro y precarga con exactitud la pieza, su fotografía, origen detectado y colección.
+   - **Acción "Ver Ficha" en Pieza**: Abre el modal interactivo `#modalDetallePiezaColeccion` con fotografía ampliada, ficha técnica completa y tabla de trazabilidad histórica de préstamos y transferencias.

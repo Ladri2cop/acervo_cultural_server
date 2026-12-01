@@ -4535,6 +4535,11 @@ class adminController extends Controller implements ControllerInterface
         exit;
       }
 
+      // Si se seleccionó una colección del combo box, actualizar en la base de datos la colección de la pieza
+      if (!empty($coleccion)) {
+        PrestamosModel::actualizarColeccionPieza($tipoAcervo, $idPieza, $coleccion);
+      }
+
       // Nota institucional: La pieza no se reubica físicamente hasta que sea aceptada por el destino
 
       // Auditoría
@@ -4627,6 +4632,9 @@ class adminController extends Controller implements ControllerInterface
         $nuevaUbicacion = sprintf('En préstamo en: %s (Folio: %s)', $mov['lugar_destino'], $mov['folio']);
       }
       PrestamosModel::actualizarUbicacionPieza($mov['tipo_acervo'], $mov['id_pieza'], $nuevaUbicacion);
+      if (!empty($mov['coleccion'])) {
+        PrestamosModel::actualizarColeccionPieza($mov['tipo_acervo'], $mov['id_pieza'], $mov['coleccion']);
+      }
 
       $obsFinal = $mov['observaciones'] ?? '';
       if (!empty($observaciones)) {
@@ -4808,9 +4816,8 @@ class adminController extends Controller implements ControllerInterface
         exit;
       }
 
-      if (empty($lugarDevolucion)) {
-        $lugarDevolucion = $mov['lugar_origen'];
-      }
+      // El lugar de reincorporación es inmutable y corresponde forzosamente a la sede de origen de la pieza
+      $lugarDevolucion = !empty($mov['lugar_origen']) ? $mov['lugar_origen'] : (!empty($lugarDevolucion) ? $lugarDevolucion : 'Sede de Origen');
 
       $idUser = (int)(get_user('id') ?: (isset($_SESSION['user']['id']) ? $_SESSION['user']['id'] : 1));
 
@@ -5011,6 +5018,136 @@ class adminController extends Controller implements ControllerInterface
       echo json_encode([
         'status' => 500,
         'msg' => 'Error al cancelar movimiento: ' . $e->getMessage()
+      ]);
+    }
+    exit;
+  }
+
+  /**
+   * Endpoint AJAX para obtener el resumen consolidado de colecciones y recuento de piezas
+   */
+  public function get_resumen_colecciones_piezas()
+  {
+    if (!user_can_access_prestamos()) {
+      header('Content-Type: application/json');
+      echo json_encode(['status' => 403, 'msg' => 'Acceso denegado']);
+      exit;
+    }
+
+    try {
+      $data = PrestamosModel::getResumenColeccionesConPiezas();
+      header('Content-Type: application/json');
+      echo json_encode([
+        'status' => 200,
+        'data'   => $data
+      ]);
+    } catch (Throwable $e) {
+      header('Content-Type: application/json');
+      echo json_encode([
+        'status' => 500,
+        'msg'    => 'Error al obtener el resumen de colecciones: ' . $e->getMessage()
+      ]);
+    }
+    exit;
+  }
+
+  /**
+   * Endpoint AJAX para obtener las piezas paginadas de una colección seleccionada
+   */
+  public function get_piezas_coleccion_data()
+  {
+    if (!user_can_access_prestamos()) {
+      header('Content-Type: application/json');
+      echo json_encode(['status' => 403, 'msg' => 'Acceso denegado']);
+      exit;
+    }
+
+    try {
+      $coleccion = isset($_REQUEST['coleccion']) ? trim((string)$_REQUEST['coleccion']) : '';
+      $tipoAcervo = isset($_REQUEST['tipo_acervo']) ? trim((string)$_REQUEST['tipo_acervo']) : 'todos';
+      $search = isset($_REQUEST['search']) ? trim((string)$_REQUEST['search']) : '';
+      $page = isset($_REQUEST['page']) ? (int)$_REQUEST['page'] : 1;
+      $perPage = isset($_REQUEST['per_page']) ? (int)$_REQUEST['per_page'] : 12;
+
+      if ($coleccion === '') {
+        header('Content-Type: application/json');
+        echo json_encode(['status' => 400, 'msg' => 'Colección no especificada']);
+        exit;
+      }
+
+      $result = PrestamosModel::getPiezasPorColeccion($coleccion, $tipoAcervo, $search, $page, $perPage);
+
+      header('Content-Type: application/json');
+      echo json_encode([
+        'status'    => 200,
+        'coleccion' => $coleccion,
+        'data'      => $result
+      ]);
+    } catch (Throwable $e) {
+      header('Content-Type: application/json');
+      echo json_encode([
+        'status' => 500,
+        'msg'    => 'Error al cargar piezas de la colección: ' . $e->getMessage()
+      ]);
+    }
+    exit;
+  }
+
+  /**
+   * Endpoint AJAX para consultar la ficha técnica y antecedentes de una pieza cultural
+   */
+  public function get_detalle_pieza_acervo()
+  {
+    if (!user_can_access_prestamos()) {
+      header('Content-Type: application/json');
+      echo json_encode(['status' => 403, 'msg' => 'Acceso denegado']);
+      exit;
+    }
+
+    try {
+      $tipoAcervo = isset($_REQUEST['tipo_acervo']) ? trim((string)$_REQUEST['tipo_acervo']) : '';
+      $idPieza = isset($_REQUEST['id_pieza']) ? (int)$_REQUEST['id_pieza'] : 0;
+
+      if (empty($tipoAcervo) || $idPieza <= 0) {
+        header('Content-Type: application/json');
+        echo json_encode(['status' => 400, 'msg' => 'Parámetros insuficientes']);
+        exit;
+      }
+
+      $pieza = PrestamosModel::obtenerDetallePieza($tipoAcervo, $idPieza);
+      if (!$pieza) {
+        header('Content-Type: application/json');
+        echo json_encode(['status' => 404, 'msg' => 'Pieza no encontrada en el catálogo']);
+        exit;
+      }
+
+      $pieza['fotografia_url'] = !empty($pieza['fotografia']) ? 'assets/uploads/' . $pieza['fotografia'] : '';
+      $pieza['origen_detectado'] = PrestamosModel::resolverOrigenPieza($pieza['ubicacion_fisica'] ?? '', $tipoAcervo, $idPieza);
+
+      // Consultar historial de movimientos en prestamos_transferencias
+      $db = Db::connect();
+      $stmtHist = $db->prepare("
+        SELECT id_movimiento, folio, tipo_movimiento, fecha_salida, fecha_devolucion_estimada, 
+               lugar_origen, lugar_destino, estatus, motivo
+        FROM prestamos_transferencias
+        WHERE tipo_acervo = :t AND id_pieza = :id
+        ORDER BY id_movimiento DESC
+        LIMIT 10
+      ");
+      $stmtHist->execute(['t' => $tipoAcervo, 'id' => $idPieza]);
+      $historial = $stmtHist->fetchAll(PDO::FETCH_ASSOC);
+
+      header('Content-Type: application/json');
+      echo json_encode([
+        'status'    => 200,
+        'data'      => $pieza,
+        'historial' => $historial
+      ]);
+    } catch (Throwable $e) {
+      header('Content-Type: application/json');
+      echo json_encode([
+        'status' => 500,
+        'msg'    => 'Error al obtener ficha de la pieza: ' . $e->getMessage()
       ]);
     }
     exit;

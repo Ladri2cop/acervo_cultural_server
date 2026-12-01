@@ -219,11 +219,42 @@ Normalizado a los 3 valores oficiales de la Subdirección de Acervo Cultural:
 ---
 
 ### 2.6. Colecciones Patrimoniales (`colecciones`)
-Fondos y agrupaciones temáticas utilizadas en el módulo de [[05 - Gestión de Préstamos y Transferencias]]:
-* Colección Numismática Mexiquense
-* Fondo Arte Virreinal
-* Fondo Arqueológico Teotihuacano
-* Colección Culturas Populares del Altiplano
+Catálogo maestro institucional implementado conforme a la relación oficial de 29 colecciones del acervo cultural (`boveda/Colecciones (1).docx`), administrable desde `/admin/catalogos?cat=colecciones` y vinculado directamente al combo box interactivo del módulo de [[05 - Gestión de Préstamos y Transferencias]]:
+1. **Arqueológico**
+2. **Arte Moderno**
+3. **Historia Natural** (comprende las disciplinas y áreas de *Osteología*, *Rocas y minerales* y *Taxidermia*)
+4. **Numismática**
+5. **Objeto Histórico**
+6. **Siglo XV**
+7. **Siglo XVI**
+8. **Siglo XVII**
+9. **Siglo XVIII**
+10. **Siglo XIX**
+11. **Siglo XX**
+12. **Época Moderna**
+13. **Virreinal**
+14. **Época Arcaica**
+15. **Época Azteca**
+16. **Época Clásica**
+17. **Época Colonial**
+18. **Época Postclásica**
+19. **Textiles**
+20. **Juguetes**
+21. **Maquetas**
+22. **Manualidades**
+23. **Máscaras**
+24. **Nacimientos**
+25. **Libros**
+26. **Papelería**
+27. **Cartonería**
+28. **Alfarería**
+29. **Documentos**
+
+#### Estructura en el Combo Box de Movimientos:
+Para optimizar la usabilidad en préstamos y transferencias:
+* **Sección `Colecciones` (`<optgroup>`):** Las 28 colecciones patrimoniales ordenadas alfabéticamente, con los siglos organizados en orden cronológico ascendente estricto (*Siglo XV* $\rightarrow$ *Siglo XVI* $\rightarrow$ *Siglo XVII* $\rightarrow$ *Siglo XVIII* $\rightarrow$ *Siglo XIX* $\rightarrow$ *Siglo XX*).
+* **Sección `Historia Natural` (`<optgroup>`):** Agrupa en una sección independiente la colección madre (*Historia Natural*) junto con sus especialidades operativas (*Osteología*, *Rocas y minerales* y *Taxidermia*).
+* **Exclusión de Rótulos de Módulo:** Se excluyó completamente *"Acervo General"* de las opciones del desplegable.
 
 ---
 

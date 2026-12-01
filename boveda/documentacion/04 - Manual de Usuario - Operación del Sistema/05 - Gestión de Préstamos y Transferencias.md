@@ -49,10 +49,14 @@ flowchart TD
 ### Campos Obligatorios y Documentación:
 - **Tipo de Movimiento**: *Préstamo Temporal* (requiere fecha estimada de retorno) o *Transferencia Definitiva*.
 - **Pieza a Movilizar**: Buscador interactivo por código interno o título. Solo se despliegan obras en estatus de revisión **Aprobado**.
-- **Colección a la que pertenece la pieza (Combo Box Dinámico)**:
-  - Ya no es un campo de texto rígido; se despliega un **combo box precargado** con las colecciones del catálogo institucional.
-  - **Recuperación Automática**: Al seleccionar la pieza, el sistema detecta y selecciona automáticamente la colección que la obra ya tenía asignada, mostrando la insignia azul *Colección recuperada*.
-  - **Flexibilidad de Registro**: El usuario puede mantener la colección recuperada, elegir cualquier otra del catálogo desplegable, o seleccionar `-- Otra colección (especificar) --` para escribir una colección inédita en el campo emergente.
+- **Colección a la que pertenece la pieza (Combo Box Dinámico Organizado por Secciones)**:
+  - Se despliega un **combo box estructurado en secciones (`<optgroup>`)** sincronizado desde la tabla `colecciones` vía `PrestamosModel::getColeccionesDisponibles()`:
+    - **`Colecciones`**: 28 colecciones patrimoniales ordenadas alfabéticamente (*Alfarería* a *Virreinal*), con los siglos clasificados en riguroso orden cronológico ascendente (*Siglo XV* $\rightarrow$ *Siglo XVI* $\rightarrow$ *Siglo XVII* $\rightarrow$ *Siglo XVIII* $\rightarrow$ *Siglo XIX* $\rightarrow$ *Siglo XX*).
+    - **`Historia Natural`**: Sección dedicada que despliega la colección general de *Historia Natural* junto con sus áreas de especialidad (*Osteología*, *Rocas y minerales* y *Taxidermia*).
+    - Se eliminó cualquier etiqueta de módulo como *"Acervo General"*.
+  - **Recuperación Automática**: Al seleccionar una pieza en el buscador, el sistema detecta y selecciona automáticamente la colección que la obra ya tenía asignada en su acervo de origen, mostrando la insignia azul *Colección recuperada*.
+  - **Flexibilidad de Registro**: El usuario puede mantener la colección recuperada, elegir cualquier otra opción del catálogo oficial, o seleccionar `-- Otra colección (especificar) --` para escribir una colección no catalogada en el campo emergente `#input_otra_coleccion`.
+  - **Sincronización Automática en Base de Datos**: Al registrar o autorizar el movimiento con la colección seleccionada del combo box, el sistema actualiza de inmediato la columna `coleccion` en la ficha de la pieza (`acervo_general`, `acervo_arqueologico` o `acervo_numismatica`), asegurando su clasificación definitiva en el catálogo patrimonial.
 - **Sede de Origen**: Recinto actual y funcionario que entrega. Se autocompleta con el recinto de la pieza.
 - **Sede de Destino**: Museo o recinto que recibirá la obra. Al elegir un museo registrado, el sistema asocia automáticamente la entidad receptora.
 - **Fechas**: Fecha de salida y fecha estimada de devolución (para préstamos).
@@ -90,8 +94,10 @@ Cuando el museo receptor recibe la notificación de un movimiento pendiente:
 Para préstamos temporales activos que regresan a su sede original:
 
 1. En la tabla de movimientos, despliega el menú de acciones y selecciona **"Registrar Devolución"**.
-2. Captura la **Fecha Real de Devolución**, el **Lugar de Reincorporación** (sala o bodega) y las **Condiciones Físicas al Recibir** (verificando que no existan deterioros durante la estancia externa).
-3. Al confirmar, el estatus pasa a **"Devuelto"** (badge verde) y la obra se reincorpora a su sala original.
+2. Captura la **Fecha Real de Devolución** y las **Condiciones Físicas al Recibir** (verificando que no existan deterioros durante la estancia externa).
+   > [!IMPORTANT]
+   > El **Lugar de Reincorporación** permanece **bloqueado de forma fija e inmutable** con la sede de origen de la pieza (`readonly`), impidiendo cualquier desvío y garantizando normativamente que la obra retorne con exactitud a su recinto de custodia original.
+3. Al confirmar, el estatus pasa a **"Devuelto"** (badge verde) y la obra se reincorpora físicamente a su recinto de origen.
 
 ---
 
@@ -149,3 +155,71 @@ Encima de la tabla histórica se encuentran las píldoras de acceso rápido sinc
 - `En Riesgo (Ambos)`
 - `Devueltos`
 - `Transferencias`
+
+---
+
+## 8. Explorador de Colecciones y Piezas del Acervo (Pestaña Interactiva)
+
+Dentro del módulo `/admin/prestamos_transferencias`, la plataforma incorpora una pestaña interactiva para explorar directamente el catálogo patrimonial:
+
+```mermaid
+flowchart LR
+    Tabs["Pestañas del Módulo"] --> T1["Movimientos de Préstamos y Transferencias"]
+    Tabs --> T2["Colecciones y Piezas del Acervo"]
+    T2 --> Master["Panel Izquierdo: Directorio de Colecciones"]
+    T2 --> Detail["Panel Derecho: Grilla de Piezas Culturales"]
+    Detail --> Act1["Prestar / Transferir -> Abre Modal con Pieza Precargada"]
+    Detail --> Act2["Ver Ficha -> Abre Modal de Ficha Técnica e Historial"]
+```
+
+### 8.1. Navegación por Pestañas del Módulo
+- **Pestaña 1 - Movimientos de Préstamos y Transferencias**: Contiene los indicadores KPI, semáforo de vencimientos, filtros rápidos y la tabla histórica de movimientos institucionales.
+- **Pestaña 2 - Colecciones y Piezas del Acervo**: Integra un explorador maestro-detalle que permite consultar en vivo las 39,520 piezas registradas en el acervo institucional agrupadas por su colección asignada. Dispone de un contador en tiempo real en la propia pestaña (`badge-total-piezas-tab`).
+
+### 8.2. Estadísticas Globales de Colecciones
+En la parte superior del explorador se visualizan cuatro tarjetas de métricas analíticas:
+1. **Colecciones Activas**: Cantidad de colecciones con bienes registrados en el repositorio.
+2. **Total Piezas Patrimoniales**: Volumen total de piezas culturales disponibles en la base de datos (39,520).
+3. **Acervo General**: Recuento de piezas de arte, historia, mobiliario, libros, textiles, etc. (19,240).
+4. **Arqueología y Numismática**: Recuento consolidado de bienes arqueológicos (11,314) y piezas numismáticas (8,966).
+
+### 8.3. Directorio de Colecciones (Panel Izquierdo)
+- **Búsqueda Dinámica**: Campo de texto para filtrar colecciones en tiempo real sin recargar la página.
+- **Píldoras de Categoría**:
+  - `Todas`: Muestra el catálogo consolidado completo.
+  - `Colecciones`: Las 28 colecciones patrimoniales oficiales (ordenadas alfabéticamente y con siglos en secuencia cronológica ascendente XV a XX).
+  - `Historia Natural`: Agrupa en bloque independiente *Historia Natural*, *Osteología*, *Rocas y minerales* y *Taxidermia*.
+  - `Otras Colecciones`: Colecciones adicionales registradas en los catálogos del acervo (*Charrería*, *Antigüedades*, *Siglo XXI*, *Utensilios Domésticos*, etc.).
+- **Insignias y Desglose**: Cada colección muestra su volumen total de piezas y el desglose rápido por catálogo (`Gen`, `Arq`, `Num`).
+- **Selección Interactiva**: Al pulsar sobre cualquier colección, se activa visualmente con borde primario y carga inmediatamente sus piezas en el panel derecho.
+
+### 8.4. Catálogo y Grilla de Piezas (Panel Derecho)
+- **Cabecera de la Colección**: Muestra el nombre de la colección, su categoría oficial, el número total de obras y el desglose analítico.
+- **Filtros Especializados**:
+  - **Selector de Catálogo**: Permite limitar la vista a *Todos los catálogos*, *Acervo General*, *Acervo Arqueológico* o *Acervo Numismática*.
+  - **Buscador de Piezas**: Entrada con *debounce* para localizar piezas por título, código interno o ubicación física actual, con botón para limpiar la búsqueda.
+- **Tarjetas de Bienes Culturales**:
+  - **Fotografía**: Vista previa de la pieza con respaldo automático de marcador visual en caso de no contar con foto.
+  - **Etiquetas**: Catálogo de origen (*General*, *Arqueológico*, *Numismático*) y estado de conservación (*Buen estado*, *Regular*, etc.).
+  - **Metadatos**: Código interno destacado, número de inventario oficial, título completo de la obra y ubicación física actual.
+  - **Botón "Ficha"**: Abre el modal interactivo de ficha técnica completa.
+  - **Botón "Prestar / Transferir"**: Conmuta automáticamente a la pestaña de movimientos, despliega el modal de registro y preselecciona la pieza con su origen, fotografía y colección correspondiente.
+- **Paginación Inteligente**: Barra de navegación inferior que pagina las obras (12 por página) con indicadores de avance y botones numéricos.
+
+### 8.5. Expediente y Ficha Técnica de la Pieza (`modalDetallePiezaColeccion`)
+Al pulsar sobre el botón **"Ficha"** en cualquier tarjeta:
+1. **Fotografía en Alta Resolución**: Despliega la fotografía ampliada con botón para descarga directa.
+2. **Ficha Técnica Oficial**:
+   - Título y denominación formal.
+   - Código interno institucional y número de inventario oficial.
+   - Colección asignada y estado de conservación.
+   - Ubicación física actual y sede de resguardo.
+   - Autor o creador (cuando aplique).
+   - Cultura o época histórica (cuando aplique).
+   - Materia, soporte o técnica empleada.
+   - Medidas o dimensiones registradas.
+   - Descripción y observaciones institucionales.
+3. **Historial de Movimientos de la Pieza**:
+   - Tabla cronológica con los últimos movimientos registrados para esa pieza en particular (folios, tipo de movimiento, origen ➔ destino, fechas de salida y estatus).
+4. **Acción Directa de Préstamo**:
+   - Incluye el botón **"Prestar / Transferir esta Pieza"**, permitiendo iniciar de inmediato el trámite de traslado desde el propio expediente técnico.
