@@ -2,7 +2,7 @@
 title: Sistema de Roles y Permisos (RBAC)
 type: technical
 project: Sistema de Gestión de Acervo Cultural
-date: 2026-11-05
+date: 2026-12-01
 tags:
   - rbac
   - seguridad
@@ -75,7 +75,7 @@ erDiagram
 
 ## 3. Matriz Oficial de Permisos (`bee_permisos`)
 
-El sistema cuenta con un catálogo de **26 permisos granulares**, clasificados temáticamente en 7 áreas funcionales para facilitar su asignación y auditoría:
+El sistema cuenta con un catálogo de **27 permisos granulares**, clasificados temáticamente en 8 áreas funcionales para facilitar su asignación y auditoría:
 
 | Categoría | ID | Permiso (`slug`) | Nombre Oficial | Super Admin | Admin | Capturista | Lector |
 | :--- | :---: | :--- | :--- | :---: | :---: | :---: | :---: |
@@ -138,6 +138,8 @@ function user_can_view_mis_registros(): bool;
 
 // Módulo de Préstamos y Transferencias
 function user_can_access_prestamos(): bool;
+function user_can_view_movimientos_prestamos(): bool;
+function user_can_view_colecciones_prestamos(): bool;
 function user_can_register_prestamos(): bool;
 function user_can_dictate_prestamos(): bool;
 function user_can_dictate_movement($movimiento): bool; // Valida además sede destino

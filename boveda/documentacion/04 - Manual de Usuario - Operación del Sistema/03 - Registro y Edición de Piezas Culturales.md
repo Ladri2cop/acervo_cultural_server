@@ -2,7 +2,7 @@
 title: Registro y Edición de Piezas Culturales
 type: user-guide
 project: Sistema de Gestión de Acervo Cultural
-date: 2026-11-05
+date: 2026-12-01
 tags:
   - registro
   - edicion
@@ -71,8 +71,10 @@ Para evitar confusiones en la captura, se dispone de botones de selección dimen
   - Formato sugerido: Detallar cotas completas (ejemplo: `Alto: 45 cm, Ancho: 30 cm, Profundidad: 25 cm, Peso: 12 kg`).
 
 > [!IMPORTANT]
-> **Simplificación del Formulario**:
-> Conforme a la normativa técnica institucional, se retiraron los campos en desuso `Materia` y `Colección`. Toda la información referente a la constitución física se registra en el campo estandarizado **Material**.
+> **Simplificación y Homologación de Formularios (v2.0.3)**:
+> - Conforme a la normativa técnica institucional, se retiraron los campos en desuso `Materia` y `Colección` en **Acervo General**, **Acervo Numismático** y **Acervo Arqueológico** (dejando los tres acervos homologados). Toda la información referente a la constitución física se registra en el campo estandarizado **Material**.
+> - En **Acervo Numismático** se incorporó el campo **Técnica de Manufactura** (`tecnica`) en Registro, Edición, Detalle ("Ver") y Ficha Técnica PDF.
+> - Los formularios de **Registrar**, **Editar** y el modal **Ver Pieza** siguen exactamente el mismo **orden ergonómico por bloques temáticos** (*1. Identificación y Control*, *2. Autoría / Procedencia y Cronología*, *3. Características Físicas y Técnicas*, *4. Dimensiones*, *5. Ubicación y Conservación*, *6. Descripción y Observaciones*, *7. Registro Fotográfico*), y el modal *Ver Pieza* incluye acceso directo al visor de **Ficha Técnica PDF**.
 
 ### 2.3. Ubicación: Física vs. Topográfica
 - **Ubicación Física (Inmueble / Museo)**:

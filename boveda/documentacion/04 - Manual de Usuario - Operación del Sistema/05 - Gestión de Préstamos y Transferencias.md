@@ -2,7 +2,7 @@
 title: Gestión de Préstamos y Transferencias
 type: user-guide
 project: Sistema de Gestión de Acervo Cultural
-date: 2026-11-23
+date: 2026-12-01
 tags:
   - prestamos
   - transferencias
@@ -172,9 +172,9 @@ flowchart LR
     Detail --> Act2["Ver Ficha -> Abre Modal de Ficha Técnica e Historial"]
 ```
 
-### 8.1. Navegación por Pestañas del Módulo
-- **Pestaña 1 - Movimientos de Préstamos y Transferencias**: Contiene los indicadores KPI, semáforo de vencimientos, filtros rápidos y la tabla histórica de movimientos institucionales.
-- **Pestaña 2 - Colecciones y Piezas del Acervo**: Integra un explorador maestro-detalle que permite consultar en vivo las 39,520 piezas registradas en el acervo institucional agrupadas por su colección asignada. Dispone de un contador en tiempo real en la propia pestaña (`badge-total-piezas-tab`).
+### 8.1. Navegación por Pestañas del Módulo y Permiso RBAC
+- **Pestaña 1 - Movimientos de Préstamos y Transferencias**: Contiene los indicadores KPI, semáforo de vencimientos, filtros rápidos y la tabla histórica de movimientos institucionales (controlada por `ver_prestamos_transferencias`).
+- **Pestaña 2 - Colecciones y Piezas del Acervo**: Integra un explorador maestro-detalle que permite consultar en vivo las 39,520 piezas registradas en el acervo institucional agrupadas por su colección asignada (controlada de manera granular por el permiso `ver_colecciones_prestamos`). Dispone de un contador en tiempo real en la propia pestaña (`badge-total-piezas-tab`).
 
 ### 8.2. Estadísticas Globales de Colecciones
 En la parte superior del explorador se visualizan cuatro tarjetas de métricas analíticas:
@@ -194,7 +194,8 @@ En la parte superior del explorador se visualizan cuatro tarjetas de métricas a
 - **Selección Interactiva**: Al pulsar sobre cualquier colección, se activa visualmente con borde primario y carga inmediatamente sus piezas en el panel derecho.
 
 ### 8.4. Catálogo y Grilla de Piezas (Panel Derecho)
-- **Cabecera de la Colección**: Muestra el nombre de la colección, su categoría oficial, el número total de obras y el desglose analítico.
+- **Búsqueda Global Sin Seleccionar Colección**: No es obligatorio elegir primero una colección en el panel izquierdo. El usuario puede escribir directamente en el buscador de piezas o elegir un catálogo (*General*, *Arqueológico* o *Numismática*) para buscar en todo el acervo institucional (`__todas__`) en tiempo real.
+- **Cabecera de la Colección**: Muestra el nombre de la colección activa (o el modo *Búsqueda global en todo el acervo*), su categoría oficial, el número total de obras y el desglose analítico.
 - **Filtros Especializados**:
   - **Selector de Catálogo**: Permite limitar la vista a *Todos los catálogos*, *Acervo General*, *Acervo Arqueológico* o *Acervo Numismática*.
   - **Buscador de Piezas**: Entrada con *debounce* para localizar piezas por título, código interno o ubicación física actual, con botón para limpiar la búsqueda.

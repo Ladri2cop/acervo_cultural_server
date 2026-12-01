@@ -2,7 +2,7 @@
 title: Tablas de Acervo Cultural (General, Arqueológico, Numismático)
 type: database
 project: Sistema de Gestión de Acervo Cultural
-date: 2026-11-05
+date: 2026-12-01
 tags:
   - acervo
   - catalogacion
@@ -79,6 +79,9 @@ Gestiona vestigios cerámicos, líticos, óseos y ornamentales con registro fede
 | `obtencion` | `varchar(255)` | Modo de ingreso (Excavación científica, donación, decomiso). |
 | `numero_pieza_por_lote` | `varchar(255)` | Conteo específico en caso de pertenecer a ofrenda agrupada. |
 
+> [!NOTE]
+> **Homologación de Formularios (v2.0.3)**: El campo `coleccion` fue retirado de las vistas de Registro, Edición y Detalle ("Ver") de **Acervo Arqueológico** (homologado con General y Numismático), preservando intactos los valores históricos en base de datos y su sincronización controlada desde Préstamos y Transferencias.
+
 ---
 
 ## 3. Tabla `acervo_numismatica` (Monedas, Medallas y Billetes)
@@ -93,6 +96,7 @@ Gestiona piezas monetarias históricas, condecoraciones y medallas conmemorativa
 | `tipo_obra` | `varchar(255)` | Moneda macuquina, moneda de cordoncillo, medalla, billete. |
 | `ensayador` | `varchar(50)` | Letras del ensayador que autorizó la ley del metal (ej. `M`, `F`, `TH`). |
 | `denominacion` | `varchar(255)` | Valor facial histórico (ej. 8 Reales, 1 Peso Fuerte, 4 Maravedíes). |
+| `tecnica` | `varchar(255)` | Técnica de manufactura numismática (*Acuñación y Metalurgia* o *Impresión y Papel*), sincronizada dinámicamente con `material`. |
 | `cm` | `varchar(255)` | Dimensiones en centímetros para piezas bidimensionales (billetes, documentos fiduciarios, filatelia). |
 | `medidas` | `varchar(1000)` | Medidas tridimensionales detalladas (diámetro, grosor, peso para monedas, medallas, condecoraciones). |
 | `dimensiones` | `varchar(255)` | Campo histórico sincronizado con la dimensión activa para compatibilidad de reportes. |

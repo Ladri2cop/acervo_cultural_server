@@ -2,7 +2,7 @@
 title: Bitácora de Versiones y Changelog
 type: reference
 project: Sistema de Gestión de Acervo Cultural
-date: 2026-11-05
+date: 2026-12-01
 tags:
   - changelog
   - versiones
@@ -12,6 +12,33 @@ tags:
 # 📜 Bitácora de Versiones y Changelog
 
 Registro cronológico de lanzamientos, nuevas funcionalidades, parches de seguridad y correcciones de interfaz aplicadas al **Sistema de Gestión de Acervo Cultural**.
+
+---
+
+## [Versión 2.0.3] - 2026-12-01
+### ⚡ Optimización Extrema de PDFs, Visor Modal de Ficha Técnica, Orden Ergonómico y Paginación Compacta
+- **Reordenamiento Ergonómico Unificado por Bloques (Registrar, Editar, Ver y Ficha Técnica PDF)**:
+  - Reestructuración visual con encabezados de sección (`crearEncabezadoSeccionFormulario`) en los formularios de alta (`adminController.php`), modales de edición (`#modalEditarPieza`, `#modalEditarPiezaArq`, `#modalEditarPiezaNum`), modal de detalle (`#modalVerPieza`) y ficha técnica PDF para los tres acervos (**General**, **Arqueológico** y **Numismático**).
+  - Retiro del campo *Colección* en Registro, Edición y Ver de **Acervo Arqueológico** para homologarlo con General y Numismático sin sobreescribir valores históricos en base de datos.
+  - Incorporación de `#ver-num-tecnica` en la vista de detalle numismática y del botón directo **"Ver Ficha Técnica PDF"** (`#btn-ver-abrir-ficha`) dentro de `#modalVerPieza`.
+- **Visor Modal de Ficha Técnica Oficial (`#modalVisorFichaTecnica`) y Aceleración 45×**:
+  - La Ficha Técnica de cada pieza ahora se abre en un visor modal embebido sin descarga forzada (igual que el visor de oficios en Préstamos y Transferencias), con botones de **Descargar Ficha PDF** y **Abrir en pestaña nueva**.
+  - **Eliminación de doble renderizado (`acervo.js`)**: `abrirVisorFichaTecnica()` descarga el PDF una sola vez mediante `fetch` hacia un `Blob` URL reutilizado por el visor y por el botón de descarga (**0 ms** al hacer clic en descargar).
+  - **Optimización de imágenes y caché en servidor (`adminController.php`, `BeePdf.php`)**:
+    - Creación de `optimizarImagenParaPdf()` (GD) para redimensionar y aplanar a JPEG compacto los logotipos institucionales (p. ej. `cultura_turismo.png` de 3000×3000 px / 1.53 MB) y fotografías de piezas (máx. 720×720 px) con caché en disco (`/tmp/sipac_pdf_cache/img`).
+    - Reducción del tiempo de generación de ficha técnica de **~9.9 s a ~0.22 s** (45× más rápido) y del tamaño del archivo de **~3.1 MB a ~84 KB** (37× más ligero).
+    - Caché en disco de fichas renderizadas (`/tmp/sipac_pdf_cache/fichas`) con invalidación automática ante cualquier edición de la pieza, cambio de foto o fecha, liberación temprana de sesión (`session_write_close()`) y `isRemoteEnabled = false` por defecto en `BeePdf`.
+- **Motor Vectorial de Exportación Masiva a PDF (`BeePdf::renderReporteTabular`)**:
+  - Implementación de generador tabular directo sobre `Dompdf\Cpdf` en tiempo lineal $O(N)$ con tabla precalculada de anchos WinAnsi y codificación `UTF-8` verificada para acentos, eñes y signos institucionales.
+  - Incremento del bloque de exportación de **500 a 10,000 piezas por archivo** (**20× más piezas por parte**):
+    - *Acervo General* (19,240 piezas): de 39 partes ➔ **2 partes** (~1.26 s, 1.72 MB, 24 MB RAM).
+    - *Acervo Arqueológico* (11,315 piezas): de 23 partes ➔ **2 partes** (~0.95 s, 1.29 MB, 28 MB RAM).
+    - *Acervo Numismático* (8,967 piezas): de 18 partes ➔ **1 solo PDF completo** (~0.85 s, 906 KB, 28 MB RAM).
+  - Corrección de columna **Material** en el reporte PDF de Acervo General (leyendo `material` con respaldo a `materia`), caché en disco de reportes (`/tmp/sipac_pdf_cache/reportes`) y nuevo modal en `acervo.js` con descarga directa por parte vía `fetch` + `Blob` sin pestañas en blanco.
+- **Paginación Compacta en Auditoría (`PaginationHandler.php`, `auditoriaView.php`)**:
+  - Se reemplazó el listado exhaustivo de todos los números de página en `/admin/auditoria` por paginación compacta con elipsis (`1 … N-1 N N+1 … Última`), preservando filtros activos y mejorando la usabilidad en historiales extensos.
+- **Búsqueda Global en Explorador de Préstamos y Transferencias**:
+  - Habilitada la búsqueda directa de piezas en todo el acervo (`__todas__`) sin requerir selección previa de colección en el panel izquierdo.
 
 ---
 
