@@ -58,8 +58,13 @@
 
 9. **Explorador Maestro-Detalle de Colecciones y Piezas Registradas**:
    - Navegación por pestañas en el módulo: **Movimientos de Préstamos y Transferencias** y **Colecciones y Piezas del Acervo** (con contador en vivo de 39,520 piezas registradas).
-   - **Indicadores Globales**: Colecciones activas con acervo, Total de piezas, Desglose de Acervo General y Arqueología/Numismática.
+   - **Indicadores Globales**: Total de piezas patrimoniales (39,520), desglose independiente de Acervo General, Arqueología y Numismática.
    - **Panel Izquierdo (Directorio de Colecciones)**: Buscador en tiempo real, filtros por categoría (*Todas*, *Colecciones*, *Historia Natural*, *Otras Colecciones*), insignias con recuento de piezas y desglose analítico (`Gen`, `Arq`, `Num`).
    - **Panel Derecho (Detalle y Grilla de Piezas)**: Detalle de la colección activa, filtro por catálogo (*Todos*, *General*, *Arqueológico*, *Numismática*), buscador por título/código/ubicación con debounce y grilla de tarjetas con fotografías, códigos internos, números de inventario, ubicación física actual y estado de conservación.
    - **Acción "Prestar / Transferir" en Pieza**: Cambia automáticamente a la pestaña de movimientos, abre el modal de registro y precarga con exactitud la pieza, su fotografía, origen detectado y colección.
    - **Acción "Ver Ficha" en Pieza**: Abre el modal interactivo `#modalDetallePiezaColeccion` con fotografía ampliada, ficha técnica completa y tabla de trazabilidad histórica de préstamos y transferencias.
+
+10. **Exclusividad de Préstamo / Bloqueo de Movimientos Simultáneos**:
+   - Una pieza cultural únicamente puede estar en trámite de dictamen (`pendiente_aprobacion`) o en préstamo activo (`activo`) hacia **un solo recinto a la vez**.
+   - **Validación estricta en servidor**: `PrestamosModel::getMovimientoEnCursoPieza()` bloquea con código `409 Conflict` cualquier intento de registrar un movimiento nuevo (en `post_crear_movimiento`) o aceptar un traslado conflictivo (en `post_aceptar_movimiento`) mientras la pieza no sea devuelta, declinada o cancelada.
+   - **Indicadores y bloqueo en interfaz**: Tanto en el buscador del modal de registro, como en las tarjetas del explorador de colecciones y en el modal de ficha técnica, las piezas con movimiento en curso muestran un distintivo visual (*En dictamen* o *En préstamo activo* con folio y destino) y deshabilitan el botón de selección/préstamo hasta que se libere la obra.

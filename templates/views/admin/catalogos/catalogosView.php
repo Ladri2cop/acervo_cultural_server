@@ -186,6 +186,21 @@ function getCategoriaBadgeClass($cat) {
   <div class="row">
     <!-- Navegación de Catálogos (Columna Izquierda) -->
     <div class="col-xl-3 col-lg-4 mb-4">
+      <!-- Tarjeta informativa de integridad -->
+      <div class="card shadow-sm border-0 rounded-lg mb-3 bg-light">
+        <div class="card-body p-3">
+          <div class="d-flex align-items-start">
+            <i class='bx bx-shield-quarter text-primary bx-sm mr-2 mt-1'></i>
+            <div>
+              <h6 class="font-weight-bold text-gray-800 mb-1" style="font-size: 0.85rem;">Borrado Lógico y Preservación</h6>
+              <p class="text-muted small mb-0" style="font-size: 0.78rem;">
+                La eliminación opera mediante baja lógica (estatus 0): ningún registro se elimina físicamente de la base de datos, garantizando la preservación histórica y la integridad relacional de todas las piezas.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div class="card shadow-sm border-0 rounded-lg">
         <div class="card-header py-3 bg-white border-bottom">
           <h6 class="m-0 font-weight-bold text-gray-800 d-flex align-items-center justify-content-between">
@@ -213,21 +228,6 @@ function getCategoriaBadgeClass($cat) {
               <span class="badge badge-pill badge-count"><?php echo $statsCat['activos']; ?></span>
             </a>
           <?php endforeach; ?>
-        </div>
-      </div>
-
-      <!-- Tarjeta informativa de integridad -->
-      <div class="card shadow-sm border-0 rounded-lg mt-3 bg-light">
-        <div class="card-body p-3">
-          <div class="d-flex align-items-start">
-            <i class='bx bx-shield-quarter text-primary bx-sm mr-2 mt-1'></i>
-            <div>
-              <h6 class="font-weight-bold text-gray-800 mb-1" style="font-size: 0.85rem;">Borrado Lógico y Preservación</h6>
-              <p class="text-muted small mb-0" style="font-size: 0.78rem;">
-                La eliminación opera mediante baja lógica (estatus 0): ningún registro se elimina físicamente de la base de datos, garantizando la preservación histórica y la integridad relacional de todas las piezas.
-              </p>
-            </div>
-          </div>
         </div>
       </div>
     </div>
@@ -425,7 +425,7 @@ function getCategoriaBadgeClass($cat) {
             Mostrando <span class="font-weight-bold" id="totalFiltrados"><?php echo count($items); ?></span> registros
           </div>
           <div>
-            SIPAC · Gestión Institucional de Bienes Culturales
+            SIPAC
           </div>
         </div>
 

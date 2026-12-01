@@ -95,6 +95,7 @@ El sistema cuenta con un catálogo de **26 permisos granulares**, clasificados t
 | | `25` | `dictaminar_acervo` | Dictaminar Piezas de Acervo | ✅ | ✅ | ❌ | ❌ |
 | | `26` | `ver_mis_registros` | Visualizar Mis Registros | ✅ | ✅ | ✅ | ❌ |
 | **Préstamos y Transferencias** | `27` | `ver_prestamos_transferencias` | Visualizar Préstamos y Transferencias | ✅ | ✅ | ❌ | ❌ |
+| | `37` | `ver_colecciones_prestamos` | Explorar Colecciones y Piezas | ✅ | ✅ | ❌ | ❌ |
 | | `28` | `registrar_prestamo_transferencia` | Registrar Préstamos y Transferencias | ✅ | ✅ | ❌ | ❌ |
 | | `29` | `dictaminar_prestamo_transferencia` | Dictaminar Movimientos de Obra | ✅ | ✅ | ❌ | ❌ |
 | | `30` | `devolver_prestamo` | Registrar Devolución de Préstamos | ✅ | ✅ | ❌ | ❌ |

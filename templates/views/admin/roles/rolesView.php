@@ -31,7 +31,7 @@ $categorias_definicion = [
     'titulo' => 'Préstamos y Transferencias',
     'icono'  => 'fas fa-exchange-alt text-danger',
     'badge'  => 'bg-danger text-white',
-    'slugs'  => ['ver_prestamos_transferencias', 'registrar_prestamo_transferencia', 'dictaminar_prestamo_transferencia', 'devolver_prestamo', 'cancelar_prestamo_transferencia']
+    'slugs'  => ['ver_prestamos_transferencias', 'ver_colecciones_prestamos', 'registrar_prestamo_transferencia', 'dictaminar_prestamo_transferencia', 'devolver_prestamo', 'cancelar_prestamo_transferencia']
   ],
   'exportaciones' => [
     'titulo' => 'Reportes y Exportación',

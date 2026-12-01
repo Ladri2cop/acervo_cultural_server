@@ -4182,15 +4182,21 @@ class adminController extends Controller implements ControllerInterface
     $this->addToData('is_super_admin', $isSuperAdmin);
     $this->addToData('user_museum_id', $userMuseumId);
     $this->addToData('user_museum_name', $userMuseumName);
+    $this->addToData('can_ver_movimientos', user_can_view_movimientos_prestamos());
+    $this->addToData('can_ver_colecciones', user_can_view_colecciones_prestamos());
+    $this->addToData('can_registrar_prestamos', user_can_register_prestamos());
+    $this->addToData('can_dictaminar_prestamos', user_can_dictate_prestamos());
+    $this->addToData('can_devolver_prestamos', user_can_return_prestamos());
+    $this->addToData('can_cancelar_prestamos', user_can_cancel_prestamos());
     $this->setView('prestamos/prestamos');
     $this->render();
   }
 
   public function get_prestamos_transferencias_data()
   {
-    if (!user_can_access_prestamos()) {
+    if (!user_can_view_movimientos_prestamos()) {
       header('Content-Type: application/json');
-      echo json_encode(['status' => 403, 'msg' => 'Acceso denegado']);
+      echo json_encode(['status' => 403, 'msg' => 'Acceso denegado. No cuenta con permisos para consultar el listado de préstamos y transferencias.']);
       exit;
     }
 
@@ -4231,7 +4237,15 @@ class adminController extends Controller implements ControllerInterface
         'user_context' => [
           'is_super_admin' => $isSuperAdmin,
           'id_museo'       => $userMuseumId,
-          'nombre_museo'   => $userMuseumName
+          'nombre_museo'   => $userMuseumName,
+          'permisos'       => [
+            'ver_movimientos' => user_can_view_movimientos_prestamos(),
+            'ver_colecciones' => user_can_view_colecciones_prestamos(),
+            'registrar'       => user_can_register_prestamos(),
+            'dictaminar'      => user_can_dictate_prestamos(),
+            'devolver'        => user_can_return_prestamos(),
+            'cancelar'        => user_can_cancel_prestamos()
+          ]
         ]
       ]);
     } catch (Throwable $e) {
@@ -4260,9 +4274,9 @@ class adminController extends Controller implements ControllerInterface
 
   public function buscar_piezas_para_movimiento()
   {
-    if (!user_can_access_prestamos()) {
+    if (!user_can_register_prestamos()) {
       header('Content-Type: application/json');
-      echo json_encode(['status' => 403, 'msg' => 'Acceso denegado']);
+      echo json_encode(['status' => 403, 'msg' => 'Acceso denegado. No cuenta con permisos para registrar préstamos o transferencias.']);
       exit;
     }
 
@@ -4290,7 +4304,7 @@ class adminController extends Controller implements ControllerInterface
 
   public function obtener_origen_pieza()
   {
-    if (!is_admin_user()) {
+    if (!user_can_access_prestamos()) {
       header('Content-Type: application/json');
       echo json_encode(['status' => 403, 'msg' => 'Acceso denegado']);
       exit;
@@ -4401,6 +4415,30 @@ class adminController extends Controller implements ControllerInterface
       if (!$pieza) {
         header('Content-Type: application/json');
         echo json_encode(['status' => 404, 'msg' => 'La pieza seleccionada no fue encontrada en el catálogo.']);
+        exit;
+      }
+
+      // Validar que la pieza no tenga un movimiento pendiente de dictamen ni un préstamo activo vigente
+      $movEnCurso = PrestamosModel::getMovimientoEnCursoPieza($tipoAcervo, $idPieza);
+      if ($movEnCurso) {
+        $msgBloqueo = ($movEnCurso['estatus'] === 'pendiente_aprobacion')
+          ? sprintf(
+              'No se puede registrar el movimiento porque la pieza ya tiene un trámite pendiente de dictamen (Folio: %s hacia %s). Debe dictaminarse o cancelarse antes de realizar otro movimiento.',
+              $movEnCurso['folio'],
+              $movEnCurso['lugar_destino']
+            )
+          : sprintf(
+              'No se puede registrar el movimiento porque la pieza ya se encuentra en préstamo activo (Folio: %s en %s). Una pieza solo puede prestarse a un recinto al mismo tiempo y debe registrarse su devolución primero.',
+              $movEnCurso['folio'],
+              $movEnCurso['lugar_destino']
+            );
+
+        header('Content-Type: application/json');
+        echo json_encode([
+          'status' => 409,
+          'msg'    => $msgBloqueo,
+          'movimiento_en_curso' => $movEnCurso
+        ]);
         exit;
       }
 
@@ -4615,6 +4653,21 @@ class adminController extends Controller implements ControllerInterface
       if (!user_can_dictate_movement($mov)) {
         header('Content-Type: application/json');
         echo json_encode(['status' => 403, 'msg' => 'No tiene autorización para dictaminar este movimiento. Solo el administrador asignado al museo de destino o el Super Administrador pueden aceptar el movimiento.']);
+        exit;
+      }
+
+      // Verificar que no exista otro préstamo activo simultáneo para esta misma pieza
+      $otroEnCurso = PrestamosModel::getMovimientoEnCursoPieza($mov['tipo_acervo'], $mov['id_pieza'], $idMovimiento);
+      if ($otroEnCurso && $otroEnCurso['estatus'] === 'activo') {
+        header('Content-Type: application/json');
+        echo json_encode([
+          'status' => 409,
+          'msg' => sprintf(
+            'No es posible aceptar este movimiento porque la pieza ya cuenta con un préstamo activo vigente (Folio: %s en %s). Debe registrarse la devolución previa antes de autorizar un nuevo traslado.',
+            $otroEnCurso['folio'],
+            $otroEnCurso['lugar_destino']
+          )
+        ]);
         exit;
       }
 
@@ -4877,7 +4930,7 @@ class adminController extends Controller implements ControllerInterface
 
   public function get_detalle_movimiento()
   {
-    if (!user_can_access_prestamos()) {
+    if (!user_can_view_movimientos_prestamos()) {
       header('Content-Type: application/json');
       echo json_encode(['status' => 403, 'msg' => 'Acceso denegado']);
       exit;
@@ -5028,9 +5081,9 @@ class adminController extends Controller implements ControllerInterface
    */
   public function get_resumen_colecciones_piezas()
   {
-    if (!user_can_access_prestamos()) {
+    if (!user_can_view_colecciones_prestamos()) {
       header('Content-Type: application/json');
-      echo json_encode(['status' => 403, 'msg' => 'Acceso denegado']);
+      echo json_encode(['status' => 403, 'msg' => 'Acceso denegado. No cuenta con permisos para explorar colecciones y piezas.']);
       exit;
     }
 
@@ -5056,23 +5109,21 @@ class adminController extends Controller implements ControllerInterface
    */
   public function get_piezas_coleccion_data()
   {
-    if (!user_can_access_prestamos()) {
+    if (!user_can_view_colecciones_prestamos()) {
       header('Content-Type: application/json');
-      echo json_encode(['status' => 403, 'msg' => 'Acceso denegado']);
+      echo json_encode(['status' => 403, 'msg' => 'Acceso denegado. No cuenta con permisos para explorar colecciones y piezas.']);
       exit;
     }
 
     try {
-      $coleccion = isset($_REQUEST['coleccion']) ? trim((string)$_REQUEST['coleccion']) : '';
+      $coleccion = isset($_REQUEST['coleccion']) ? trim((string)$_REQUEST['coleccion']) : '__todas__';
       $tipoAcervo = isset($_REQUEST['tipo_acervo']) ? trim((string)$_REQUEST['tipo_acervo']) : 'todos';
       $search = isset($_REQUEST['search']) ? trim((string)$_REQUEST['search']) : '';
       $page = isset($_REQUEST['page']) ? (int)$_REQUEST['page'] : 1;
       $perPage = isset($_REQUEST['per_page']) ? (int)$_REQUEST['per_page'] : 12;
 
       if ($coleccion === '') {
-        header('Content-Type: application/json');
-        echo json_encode(['status' => 400, 'msg' => 'Colección no especificada']);
-        exit;
+        $coleccion = '__todas__';
       }
 
       $result = PrestamosModel::getPiezasPorColeccion($coleccion, $tipoAcervo, $search, $page, $perPage);
@@ -5098,9 +5149,9 @@ class adminController extends Controller implements ControllerInterface
    */
   public function get_detalle_pieza_acervo()
   {
-    if (!user_can_access_prestamos()) {
+    if (!user_can_view_colecciones_prestamos()) {
       header('Content-Type: application/json');
-      echo json_encode(['status' => 403, 'msg' => 'Acceso denegado']);
+      echo json_encode(['status' => 403, 'msg' => 'Acceso denegado. No cuenta con permisos para consultar fichas de colecciones.']);
       exit;
     }
 
@@ -5121,8 +5172,12 @@ class adminController extends Controller implements ControllerInterface
         exit;
       }
 
+      $pieza['tipo_acervo'] = $tipoAcervo;
+      $pieza['id_pieza'] = $idPieza;
       $pieza['fotografia_url'] = !empty($pieza['fotografia']) ? 'assets/uploads/' . $pieza['fotografia'] : '';
       $pieza['origen_detectado'] = PrestamosModel::resolverOrigenPieza($pieza['ubicacion_fisica'] ?? '', $tipoAcervo, $idPieza);
+      $pieza['movimiento_en_curso'] = PrestamosModel::getMovimientoEnCursoPieza($tipoAcervo, $idPieza);
+      $pieza['disponible_para_movimiento'] = ($pieza['movimiento_en_curso'] === null);
 
       // Consultar historial de movimientos en prestamos_transferencias
       $db = Db::connect();

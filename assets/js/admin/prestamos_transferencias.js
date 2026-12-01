@@ -35,12 +35,25 @@ $(document).ready(function () {
     piezasTimer: null
   };
 
+  const permisosUsuario = {
+    verMovimientos: $('#perm_ver_movimientos').val() === '1',
+    verColecciones: $('#perm_ver_colecciones').val() === '1',
+    registrar: $('#perm_registrar_prestamos').val() === '1',
+    dictaminar: $('#perm_dictaminar_prestamos').val() === '1',
+    devolver: $('#perm_devolver_prestamos').val() === '1',
+    cancelar: $('#perm_cancelar_prestamos').val() === '1'
+  };
+
   // =========================================================================
   // INICIALIZACIÓN
   // =========================================================================
-  cargarMovimientos();
   configurarEventos();
-  cargarResumenColecciones(); // Carga previa en segundo plano para poblar indicadores globales
+  if (permisosUsuario.verMovimientos) {
+    cargarMovimientos();
+  }
+  if (permisosUsuario.verColecciones) {
+    cargarResumenColecciones(); // Carga previa en segundo plano para poblar indicadores globales
+  }
 
   // =========================================================================
   // CONFIGURACIÓN DE EVENTOS
@@ -90,7 +103,12 @@ $(document).ready(function () {
     });
 
     $('#btn-refresh-prestamos').on('click', function () {
-      cargarMovimientos();
+      if (permisosUsuario.verMovimientos) {
+        cargarMovimientos();
+      }
+      if (permisosUsuario.verColecciones) {
+        cargarResumenColecciones(true);
+      }
     });
 
     // Click en botón del banner de alerta de vencimientos
@@ -325,6 +343,19 @@ $(document).ready(function () {
       estadoColecciones.paginaActual = 1;
       cargarPiezasColeccion();
     });
+
+    // Quitar filtro de colección (volver a búsqueda global en todas las colecciones)
+    $('#btn-ver-todas-colecciones').on('click', function () {
+      seleccionarColeccion(obtenerObjetoTodasColecciones(), true);
+    });
+
+    // Click en tarjetas KPI del explorador para filtrar globalmente por catálogo
+    $(document).on('click', '.kpi-col-acervo', function () {
+      const acervo = $(this).data('acervo-kpi') || 'todos';
+      estadoColecciones.tipoAcervoFiltro = acervo;
+      $('#select-filtro-acervo-coleccion').val(acervo);
+      seleccionarColeccion(obtenerObjetoTodasColecciones(), true);
+    });
   }
 
   // =========================================================================
@@ -519,7 +550,7 @@ $(document).ready(function () {
         `;
       }
 
-      if (m.estatus === 'pendiente_aprobacion' && m.puede_dictaminar) {
+      if (m.estatus === 'pendiente_aprobacion' && m.puede_dictaminar && permisosUsuario.dictaminar) {
         opcionesDropdown += `
           <li><hr class="dropdown-divider"></li>
           <li>
@@ -535,7 +566,7 @@ $(document).ready(function () {
         `;
       }
 
-      if (esPrestamo && m.estatus === 'activo') {
+      if (esPrestamo && m.estatus === 'activo' && permisosUsuario.devolver) {
         opcionesDropdown += `
           <li>
             <a class="dropdown-item btn-devolver-prestamo text-success" href="javascript:void(0);" data-id="${m.id_movimiento}">
@@ -545,7 +576,7 @@ $(document).ready(function () {
         `;
       }
 
-      if (m.estatus === 'activo' || m.estatus === 'pendiente_aprobacion') {
+      if ((m.estatus === 'activo' || m.estatus === 'pendiente_aprobacion') && permisosUsuario.cancelar) {
         opcionesDropdown += `
           <li><hr class="dropdown-divider"></li>
           <li>
@@ -763,6 +794,10 @@ $(document).ready(function () {
   // MODAL NUEVO MOVIMIENTO
   // =========================================================================
   function abrirModalNuevoMovimiento() {
+    if (!permisosUsuario.registrar) {
+      toastr.warning('No cuenta con permisos para registrar nuevos préstamos o transferencias.');
+      return;
+    }
     $('#formNuevoMovimiento')[0].reset();
     deseleccionarPieza();
     $('#select_tipo_origen').val('museo');
@@ -835,30 +870,61 @@ $(document).ready(function () {
 
     piezas.forEach(function (p) {
       const fotoUrl = p.fotografia_url || 'assets/img/placeholder.png';
+      const movCurso = p.movimiento_en_curso || null;
+      const estaBloqueada = Boolean(movCurso);
+
       const item = document.createElement('a');
       item.href = '#';
-      item.className = 'list-group-item list-group-item-action p-2 d-flex align-items-center';
+      item.className = 'list-group-item list-group-item-action p-2 d-flex align-items-center' + (estaBloqueada ? ' bg-light text-muted' : '');
+      if (estaBloqueada) {
+        item.style.cursor = 'not-allowed';
+        item.style.opacity = '0.88';
+      }
 
       let catBadge = `<span class="badge bg-secondary me-2">General</span>`;
       if (p.tipo_acervo === 'arqueologico') catBadge = `<span class="badge bg-warning text-dark me-2">Arqueológico</span>`;
       if (p.tipo_acervo === 'numismatica') catBadge = `<span class="badge bg-success me-2">Numismático</span>`;
 
+      let estadoBloqueoHtml = '';
+      if (estaBloqueada) {
+        const esPendiente = movCurso.estatus === 'pendiente_aprobacion';
+        const badgeBloq = esPendiente
+          ? `<span class="badge bg-warning text-dark ms-1"><i class='bx bx-time me-1'></i>En dictamen (${escapeHtml(movCurso.folio)})</span>`
+          : `<span class="badge bg-danger text-white ms-1"><i class='bx bx-lock-alt me-1'></i>En préstamo (${escapeHtml(movCurso.folio)})</span>`;
+        const destinoLabel = esPendiente ? 'Destino en trámite' : 'Prestada actualmente en';
+        estadoBloqueoHtml = `
+          <div class="mt-1 d-flex align-items-center flex-wrap gap-1">
+            ${badgeBloq}
+            <span class="text-danger font-weight-bold" style="font-size: 0.72rem;">${destinoLabel}: ${escapeHtml(movCurso.lugar_destino || 'No especificado')}</span>
+          </div>
+        `;
+      }
+
+      const btnHtml = estaBloqueada
+        ? `<button type="button" class="btn btn-secondary btn-sm ms-2 flex-shrink-0" disabled title="${escapeHtml(obtenerMensajeBloqueoMovimiento(movCurso))}"><i class='bx bx-lock-alt me-1'></i>No disponible</button>`
+        : `<button type="button" class="btn btn-outline-primary btn-sm ms-2 flex-shrink-0">Seleccionar</button>`;
+
       item.innerHTML = `
-        <img src="${fotoUrl}" alt="Thumb" class="rounded border me-2" style="width: 40px; height: 40px; object-fit: cover;" onerror="this.src='assets/img/placeholder.png'">
+        <img src="${fotoUrl}" alt="Thumb" class="rounded border me-2" style="width: 40px; height: 40px; object-fit: cover;${estaBloqueada ? ' filter: grayscale(40%);' : ''}" onerror="this.src='assets/img/placeholder.png'">
         <div class="flex-grow-1 overflow-hidden">
-          <div class="d-flex align-items-center mb-1">
+          <div class="d-flex align-items-center mb-1 flex-wrap">
             ${catBadge}
             <strong class="font-monospace text-dark me-2">${escapeHtml(p.codigo_interno || 'S/C')}</strong>
             <small class="text-muted text-truncate">${escapeHtml(p.no_inventario || '')}</small>
           </div>
           <div class="text-dark font-weight-bold text-truncate" style="font-size: 0.85rem;">${escapeHtml(p.titulo || 'Sin título')}</div>
           <div class="text-muted" style="font-size: 0.72rem;"><i class='bx bx-map-pin text-danger'></i> Ubicación: ${escapeHtml(p.ubicacion_fisica || 'No especificada')}</div>
+          ${estadoBloqueoHtml}
         </div>
-        <button type="button" class="btn btn-outline-primary btn-sm ms-2">Seleccionar</button>
+        ${btnHtml}
       `;
 
       $(item).on('click', function (e) {
         e.preventDefault();
+        if (estaBloqueada) {
+          toastr.warning(obtenerMensajeBloqueoMovimiento(movCurso));
+          return;
+        }
         seleccionarPieza(p);
       });
 
@@ -869,6 +935,11 @@ $(document).ready(function () {
   }
 
   function seleccionarPieza(p) {
+    if (p && p.movimiento_en_curso) {
+      toastr.warning(obtenerMensajeBloqueoMovimiento(p.movimiento_en_curso));
+      return;
+    }
+
     estado.piezaSeleccionada = p;
     $('#input_tipo_acervo').val(p.tipo_acervo);
     $('#input_id_pieza').val(p.id_pieza);
@@ -1187,6 +1258,7 @@ $(document).ready(function () {
             confirmButtonColor: '#4e73df'
           });
           cargarMovimientos();
+          refrescarExploradorSiActivo();
         } else {
           Swal.fire({
             icon: 'error',
@@ -1274,6 +1346,7 @@ $(document).ready(function () {
             confirmButtonColor: '#1cc88a'
           });
           cargarMovimientos();
+          refrescarExploradorSiActivo();
         } else {
           Swal.fire({
             icon: 'error',
@@ -1490,6 +1563,7 @@ $(document).ready(function () {
                 confirmButtonColor: '#198754'
               });
               cargarMovimientos();
+              refrescarExploradorSiActivo();
             } else {
               Swal.fire({
                 icon: 'error',
@@ -1565,6 +1639,7 @@ $(document).ready(function () {
                 confirmButtonColor: '#6c757d'
               });
               cargarMovimientos();
+              refrescarExploradorSiActivo();
             } else {
               Swal.fire({
                 icon: 'error',
@@ -1623,6 +1698,7 @@ $(document).ready(function () {
             if (res.status === 200) {
               Swal.fire('Cancelado', res.msg, 'success');
               cargarMovimientos();
+              refrescarExploradorSiActivo();
             } else {
               Swal.fire('Error', res.msg || 'No se pudo cancelar el movimiento.', 'error');
             }
@@ -1746,32 +1822,17 @@ $(document).ready(function () {
           estadoColecciones.resumen = res.data;
 
           const totales = res.data.totales || {};
-          $('#stat-col-activas').text(totales.total_colecciones || 0);
           $('#stat-col-piezas-total').text((totales.total_piezas || 0).toLocaleString());
           $('#stat-col-piezas-gen').text((totales.total_general || 0).toLocaleString());
-          $('#stat-col-piezas-arq-num').text(((totales.total_arqueologico || 0) + (totales.total_numismatica || 0)).toLocaleString());
+          $('#stat-col-piezas-arq').text((totales.total_arqueologico || 0).toLocaleString());
+          $('#stat-col-piezas-num').text((totales.total_numismatica || 0).toLocaleString());
           $('#badge-total-piezas-tab').text((totales.total_piezas || 0).toLocaleString());
 
           renderizarListaColecciones();
 
-          // Seleccionar por defecto la primera colección con piezas
+          // Seleccionar por defecto "Todas las colecciones" para permitir búsqueda libre inmediata
           if (!estadoColecciones.coleccionSeleccionada) {
-            let primeraConPiezas = null;
-            const secciones = res.data.secciones || {};
-            const todas = [
-              ...(secciones['Colecciones'] || []),
-              ...(secciones['Historia Natural'] || []),
-              ...(secciones['Otras Colecciones'] || [])
-            ];
-            for (let i = 0; i < todas.length; i++) {
-              if (todas[i].total > 0) {
-                primeraConPiezas = todas[i];
-                break;
-              }
-            }
-            if (primeraConPiezas) {
-              seleccionarColeccion(primeraConPiezas);
-            }
+            seleccionarColeccion(obtenerObjetoTodasColecciones());
           }
         } else {
           toastr.error(res.msg || 'Error al obtener el catálogo de colecciones');
@@ -1782,6 +1843,19 @@ $(document).ready(function () {
         $('#loading-colecciones-master').addClass('d-none');
       }
     });
+  }
+
+  function obtenerObjetoTodasColecciones() {
+    const totales = (estadoColecciones.resumen && estadoColecciones.resumen.totales) ? estadoColecciones.resumen.totales : {};
+    return {
+      nombre: '__todas__',
+      etiqueta: 'Todas las colecciones',
+      categoria: 'Búsqueda Global',
+      total: totales.total_piezas || 0,
+      general: totales.total_general || 0,
+      arqueologico: totales.total_arqueologico || 0,
+      numismatica: totales.total_numismatica || 0
+    };
   }
 
   function renderizarListaColecciones() {
@@ -1811,7 +1885,39 @@ $(document).ready(function () {
 
     $('#badge-total-colecciones-lista').text(filtradas.length);
 
-    if (filtradas.length === 0) {
+    // Agregar opción fija "Todas las colecciones" al inicio si aplica
+    const colTodas = obtenerObjetoTodasColecciones();
+    const mostrarTodas = !term || normalizarTexto(colTodas.etiqueta).includes(term);
+    if (mostrarTodas) {
+      const esTodasActiva = !estadoColecciones.coleccionSeleccionada || estadoColecciones.coleccionSeleccionada.nombre === '__todas__';
+      const todasHtml = `
+        <a href="javascript:void(0)" class="list-group-item list-group-item-action py-2 px-3 border-start-0 border-end-0 border-bottom item-coleccion-lista ${esTodasActiva ? 'active border-primary' : ''}" data-col-nombre="__todas__" style="${esTodasActiva ? 'background-color: #eef5ff; border-left: 4px solid #0d6efd !important;' : 'background-color: #fcfcfd;'}">
+          <div class="d-flex w-100 justify-content-between align-items-center">
+            <div class="d-flex align-items-center">
+              <i class='bx bx-globe me-2 ${esTodasActiva ? 'text-primary font-weight-bold' : 'text-dark'}' style="font-size: 1.15rem;"></i>
+              <span class="font-weight-bold ${esTodasActiva ? 'text-primary' : 'text-dark'}">
+                Todas las colecciones
+              </span>
+            </div>
+            <span class="badge ${esTodasActiva ? 'bg-primary' : 'bg-dark'} rounded-pill font-weight-bold">
+              ${colTodas.total.toLocaleString()}
+            </span>
+          </div>
+          <div class="d-flex justify-content-between align-items-center mt-1" style="font-size: 0.73rem;">
+            <span class="text-muted">Buscar sin filtrar colección</span>
+            <span class="text-muted">Todo el acervo</span>
+          </div>
+        </a>
+      `;
+      const $itemTodas = $(todasHtml);
+      $itemTodas.on('click', function (e) {
+        e.preventDefault();
+        seleccionarColeccion(colTodas);
+      });
+      $lista.append($itemTodas);
+    }
+
+    if (filtradas.length === 0 && !mostrarTodas) {
       $lista.html(`
         <div class="text-center py-4 text-muted small">
           <i class='bx bx-search fs-3 opacity-50 mb-1'></i>
@@ -1868,27 +1974,40 @@ $(document).ready(function () {
     });
   }
 
-  function seleccionarColeccion(col) {
+  function seleccionarColeccion(col, preservarFiltros) {
     estadoColecciones.coleccionSeleccionada = col;
     estadoColecciones.paginaActual = 1;
-    estadoColecciones.terminoPiezas = '';
-    estadoColecciones.tipoAcervoFiltro = 'todos';
 
-    $('#input-buscar-piezas-coleccion').val('');
-    $('#select-filtro-acervo-coleccion').val('todos');
-
-    // Actualizar encabezado del detalle
-    $('#vista-col-nombre').text(col.nombre);
-    $('#vista-col-badge-cat').text(col.categoria);
-    if (col.categoria === 'Historia Natural') {
-      $('#vista-col-badge-cat').removeClass('bg-primary bg-secondary').addClass('bg-success');
-    } else if (col.categoria === 'Otras Colecciones') {
-      $('#vista-col-badge-cat').removeClass('bg-primary bg-success').addClass('bg-secondary');
-    } else {
-      $('#vista-col-badge-cat').removeClass('bg-success bg-secondary').addClass('bg-primary');
+    if (!preservarFiltros) {
+      estadoColecciones.terminoPiezas = '';
+      estadoColecciones.tipoAcervoFiltro = 'todos';
+      $('#input-buscar-piezas-coleccion').val('');
+      $('#select-filtro-acervo-coleccion').val('todos');
     }
 
-    $('#vista-col-badge-total').text(`${col.total.toLocaleString()} piezas`);
+    const esGlobal = !col || col.nombre === '__todas__';
+    const tituloMostrar = esGlobal ? 'Todas las colecciones' : col.nombre;
+
+    // Actualizar encabezado del detalle
+    $('#vista-col-nombre').text(tituloMostrar);
+    $('#vista-col-badge-cat').text(col.categoria || 'Búsqueda Global');
+    $('#vista-col-badge-cat').removeClass('bg-primary bg-success bg-secondary bg-dark');
+
+    if (esGlobal) {
+      $('#vista-col-badge-cat').addClass('bg-dark');
+      $('#btn-ver-todas-colecciones').addClass('d-none');
+    } else {
+      $('#btn-ver-todas-colecciones').removeClass('d-none');
+      if (col.categoria === 'Historia Natural') {
+        $('#vista-col-badge-cat').addClass('bg-success');
+      } else if (col.categoria === 'Otras Colecciones') {
+        $('#vista-col-badge-cat').addClass('bg-secondary');
+      } else {
+        $('#vista-col-badge-cat').addClass('bg-primary');
+      }
+    }
+
+    $('#vista-col-badge-total').text(`${(col.total || 0).toLocaleString()} piezas`);
 
     const desglose = [];
     if (col.general > 0) desglose.push(`Acervo General: ${col.general.toLocaleString()}`);
@@ -1905,9 +2024,11 @@ $(document).ready(function () {
   }
 
   function cargarPiezasColeccion() {
-    if (!estadoColecciones.coleccionSeleccionada) return;
+    if (!estadoColecciones.coleccionSeleccionada) {
+      estadoColecciones.coleccionSeleccionada = obtenerObjetoTodasColecciones();
+    }
 
-    const colNombre = estadoColecciones.coleccionSeleccionada.nombre;
+    const colNombre = estadoColecciones.coleccionSeleccionada.nombre || '__todas__';
     $('#loading-piezas-coleccion').removeClass('d-none');
     $('#grid-piezas-coleccion').empty().addClass('d-none');
     $('#empty-piezas-coleccion').addClass('d-none');
@@ -1928,6 +2049,7 @@ $(document).ready(function () {
 
         if (res.status === 200 && res.data) {
           const result = res.data;
+          $('#vista-col-badge-total').text(`${(result.total || 0).toLocaleString()} piezas`);
           renderizarGridPiezas(result.piezas || []);
           renderizarPaginacionPiezas(result.total, result.page, result.per_page, result.total_pages);
         } else {
@@ -1966,6 +2088,36 @@ $(document).ready(function () {
       const noInventario = p.no_inventario ? `Inv: ${p.no_inventario}` : '';
       const ubicacion = p.ubicacion_fisica || 'Ubicación no especificada';
       const estadoCons = p.estado_conservacion || 'No especificado';
+      const movCurso = p.movimiento_en_curso || null;
+      const estaBloqueada = Boolean(movCurso);
+      const esPendiente = estaBloqueada && movCurso.estatus === 'pendiente_aprobacion';
+
+      let badgeBloqueoTop = '';
+      let alertaMovHtml = '';
+      let btnPrestarHtml = permisosUsuario.registrar ? `
+        <button type="button" class="btn btn-outline-primary btn-xs btn-prestar-desde-grid flex-fill font-weight-bold">
+          <i class='bx bx-transfer-alt me-1'></i> Prestar / Transferir
+        </button>
+      ` : '';
+
+      if (estaBloqueada) {
+        badgeBloqueoTop = esPendiente
+          ? `<div class="position-absolute top-0 end-0 m-2"><span class="badge bg-warning text-dark shadow-sm"><i class='bx bx-time me-1'></i>En dictamen</span></div>`
+          : `<div class="position-absolute top-0 end-0 m-2"><span class="badge bg-danger text-white shadow-sm"><i class='bx bx-lock-alt me-1'></i>En préstamo</span></div>`;
+
+        const textoEstado = esPendiente ? 'Trámite en dictamen' : 'Préstamo activo';
+        alertaMovHtml = `
+          <div class="alert ${esPendiente ? 'alert-warning' : 'alert-danger'} py-1 px-2 mb-2 small" style="font-size: 0.72rem; line-height: 1.25;">
+            <i class='bx ${esPendiente ? 'bx-time' : 'bx-lock-alt'} me-1'></i><strong>${textoEstado} (${escapeHtml(movCurso.folio)}):</strong> ${escapeHtml(movCurso.lugar_destino || '')}
+          </div>
+        `;
+
+        btnPrestarHtml = permisosUsuario.registrar ? `
+          <button type="button" class="btn btn-secondary btn-xs flex-fill font-weight-bold" disabled title="${escapeHtml(obtenerMensajeBloqueoMovimiento(movCurso))}">
+            <i class='bx bx-lock-alt me-1'></i> ${esPendiente ? 'En dictamen' : 'En préstamo'}
+          </button>
+        ` : '';
+      }
 
       const cardHtml = `
         <div class="col-xl-4 col-md-6">
@@ -1976,6 +2128,7 @@ $(document).ready(function () {
               <div class="position-absolute top-0 start-0 m-2 d-flex gap-1 flex-wrap">
                 ${badgeCat}
               </div>
+              ${badgeBloqueoTop}
               <div class="position-absolute bottom-0 end-0 m-2">
                 <span class="badge bg-dark bg-opacity-75 text-white" style="font-size: 0.7rem;">
                   <i class='bx bx-check-shield text-success me-1'></i>${escapeHtml(estadoCons)}
@@ -1995,10 +2148,15 @@ $(document).ready(function () {
                 <h6 class="font-weight-bold text-gray-800 mb-2 text-truncate-2" style="font-size: 0.9rem; min-height: 2.4rem; line-height: 1.2;" title="${escapeHtml(tituloPieza)}">
                   ${escapeHtml(tituloPieza)}
                 </h6>
-                <div class="small text-muted mb-2 d-flex align-items-center">
+                <div class="small text-muted mb-1 d-flex align-items-center">
                   <i class='bx bx-map-pin text-danger me-1 flex-shrink-0'></i>
                   <span class="text-truncate" title="${escapeHtml(ubicacion)}">${escapeHtml(ubicacion)}</span>
                 </div>
+                <div class="small text-muted mb-2 d-flex align-items-center">
+                  <i class='bx bx-collection text-primary me-1 flex-shrink-0'></i>
+                  <span class="text-truncate" title="${escapeHtml(p.coleccion || 'Sin colección')}">${escapeHtml(p.coleccion || 'Sin colección')}</span>
+                </div>
+                ${alertaMovHtml}
               </div>
 
               <!-- Acciones de la pieza -->
@@ -2006,9 +2164,7 @@ $(document).ready(function () {
                 <button type="button" class="btn btn-outline-secondary btn-xs btn-ver-ficha-pieza flex-fill" data-tipo-acervo="${p.tipo_acervo}" data-id-pieza="${p.id_pieza}">
                   <i class='bx bx-file-blank me-1'></i> Ficha
                 </button>
-                <button type="button" class="btn btn-outline-primary btn-xs btn-prestar-desde-grid flex-fill font-weight-bold">
-                  <i class='bx bx-transfer-alt me-1'></i> Prestar / Transferir
-                </button>
+                ${btnPrestarHtml}
               </div>
             </div>
           </div>
@@ -2023,9 +2179,11 @@ $(document).ready(function () {
       });
 
       // Evento Prestar
-      $card.find('.btn-prestar-desde-grid').on('click', function () {
-        iniciarMovimientoConPieza(p);
-      });
+      if (!estaBloqueada) {
+        $card.find('.btn-prestar-desde-grid').on('click', function () {
+          iniciarMovimientoConPieza(p);
+        });
+      }
 
       $grid.append($card);
     });
@@ -2124,7 +2282,30 @@ $(document).ready(function () {
     $container.append($next);
   }
 
+  function refrescarExploradorSiActivo() {
+    if (estadoColecciones.cargado && estadoColecciones.coleccionSeleccionada) {
+      cargarPiezasColeccion();
+    }
+  }
+
+  function obtenerMensajeBloqueoMovimiento(mov) {
+    if (!mov) return '';
+    if (mov.estatus === 'pendiente_aprobacion') {
+      return `Pieza en trámite de dictamen (Folio: ${mov.folio} hacia ${mov.lugar_destino}). Debe dictaminarse o cancelarse antes de registrar otro movimiento.`;
+    }
+    return `Pieza actualmente en préstamo activo (Folio: ${mov.folio} en ${mov.lugar_destino}). Una pieza solo puede prestarse a un recinto al mismo tiempo.`;
+  }
+
   function iniciarMovimientoConPieza(p) {
+    if (!permisosUsuario.registrar) {
+      toastr.warning('No cuenta con permisos para registrar préstamos o transferencias.');
+      return;
+    }
+    if (p && p.movimiento_en_curso) {
+      toastr.warning(obtenerMensajeBloqueoMovimiento(p.movimiento_en_curso));
+      return;
+    }
+
     // 1. Cambiar a la pestaña de movimientos
     const tabMovTrigger = document.querySelector('#tab-btn-movimientos');
     if (tabMovTrigger) {
@@ -2257,11 +2438,34 @@ $(document).ready(function () {
             $('#ficha-historial-empty').removeClass('d-none');
           }
 
-          // Guardar referencia en el botón para iniciar movimiento
-          $('#btn-ficha-iniciar-movimiento').off('click').on('click', function () {
-            $modal.modal('hide');
-            iniciarMovimientoConPieza(p);
-          });
+          // Guardar referencia en el botón para iniciar movimiento (o bloquear si ya tiene movimiento en curso)
+          const $btnIniciar = $('#btn-ficha-iniciar-movimiento');
+          $btnIniciar.off('click');
+
+          if (p.movimiento_en_curso) {
+            const esPend = p.movimiento_en_curso.estatus === 'pendiente_aprobacion';
+            $btnIniciar
+              .prop('disabled', true)
+              .removeClass('btn-primary')
+              .addClass(esPend ? 'btn-warning text-dark' : 'btn-secondary')
+              .attr('title', obtenerMensajeBloqueoMovimiento(p.movimiento_en_curso))
+              .html(
+                esPend
+                  ? `<i class='bx bx-time me-1'></i> En dictamen (${escapeHtml(p.movimiento_en_curso.folio)})`
+                  : `<i class='bx bx-lock-alt me-1'></i> En préstamo activo (${escapeHtml(p.movimiento_en_curso.folio)})`
+              );
+          } else {
+            $btnIniciar
+              .prop('disabled', false)
+              .removeClass('btn-secondary btn-warning text-dark')
+              .addClass('btn-primary')
+              .removeAttr('title')
+              .html(`<i class='bx bx-transfer-alt me-1'></i> Prestar / Transferir esta Pieza`)
+              .on('click', function () {
+                $modal.modal('hide');
+                iniciarMovimientoConPieza(p);
+              });
+          }
         } else {
           toastr.error(res.msg || 'Error al obtener la ficha técnica');
         }

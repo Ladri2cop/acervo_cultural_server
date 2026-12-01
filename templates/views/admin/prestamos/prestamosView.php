@@ -14,6 +14,14 @@ $listaColecciones = !empty($d->colecciones) ? $d->colecciones : (!empty($data['c
 if (empty($listaColecciones) && class_exists('PrestamosModel')) {
   $listaColecciones = PrestamosModel::getColeccionesDisponibles();
 }
+
+// Permisos granulares del usuario en el módulo de Préstamos y Transferencias
+$canVerMovimientos     = isset($d->can_ver_movimientos) ? (bool)$d->can_ver_movimientos : (function_exists('user_can_view_movimientos_prestamos') ? user_can_view_movimientos_prestamos() : true);
+$canVerColecciones     = isset($d->can_ver_colecciones) ? (bool)$d->can_ver_colecciones : (function_exists('user_can_view_colecciones_prestamos') ? user_can_view_colecciones_prestamos() : true);
+$canRegistrarPrestamos = isset($d->can_registrar_prestamos) ? (bool)$d->can_registrar_prestamos : (function_exists('user_can_register_prestamos') ? user_can_register_prestamos() : false);
+$canDictaminarPrestamos= isset($d->can_dictaminar_prestamos) ? (bool)$d->can_dictaminar_prestamos : (function_exists('user_can_dictate_prestamos') ? user_can_dictate_prestamos() : false);
+$canDevolverPrestamos  = isset($d->can_devolver_prestamos) ? (bool)$d->can_devolver_prestamos : (function_exists('user_can_return_prestamos') ? user_can_return_prestamos() : false);
+$canCancelarPrestamos  = isset($d->can_cancelar_prestamos) ? (bool)$d->can_cancelar_prestamos : (function_exists('user_can_cancel_prestamos') ? user_can_cancel_prestamos() : false);
 ?>
 
 <!-- Contenedor Principal: Préstamos y Transferencias -->
@@ -66,9 +74,11 @@ if (empty($listaColecciones) && class_exists('PrestamosModel')) {
       <button type="button" id="btn-refresh-prestamos" class="btn btn-outline-secondary btn-sm shadow-sm">
         <i class='bx bx-refresh'></i> Actualizar
       </button>
+      <?php if ($canRegistrarPrestamos): ?>
       <button type="button" id="btn-nuevo-movimiento" class="btn btn-primary btn-sm shadow-sm">
         <i class='bx bx-plus-circle'></i> Registrar Movimiento
       </button>
+      <?php endif; ?>
     </div>
   </div>
 
@@ -78,10 +88,16 @@ if (empty($listaColecciones) && class_exists('PrestamosModel')) {
     $museoAsignadoId = !empty($d->user_museum_id) ? $d->user_museum_id : (!empty($data['user_museum_id']) ? $data['user_museum_id'] : (function_exists('get_user_museum_id') ? get_user_museum_id() : null));
   ?>
 
-  <!-- Variables de contexto de usuario para JavaScript -->
+  <!-- Variables de contexto y permisos de usuario para JavaScript -->
   <input type="hidden" id="auth_user_is_super_admin" value="<?php echo $esSuperAdmin ? '1' : '0'; ?>">
   <input type="hidden" id="auth_user_museum_id" value="<?php echo htmlspecialchars((string)($museoAsignadoId ?? '')); ?>">
   <input type="hidden" id="auth_user_museum_name" value="<?php echo htmlspecialchars((string)($museoAsignadoNombre ?? '')); ?>">
+  <input type="hidden" id="perm_ver_movimientos" value="<?php echo $canVerMovimientos ? '1' : '0'; ?>">
+  <input type="hidden" id="perm_ver_colecciones" value="<?php echo $canVerColecciones ? '1' : '0'; ?>">
+  <input type="hidden" id="perm_registrar_prestamos" value="<?php echo $canRegistrarPrestamos ? '1' : '0'; ?>">
+  <input type="hidden" id="perm_dictaminar_prestamos" value="<?php echo $canDictaminarPrestamos ? '1' : '0'; ?>">
+  <input type="hidden" id="perm_devolver_prestamos" value="<?php echo $canDevolverPrestamos ? '1' : '0'; ?>">
+  <input type="hidden" id="perm_cancelar_prestamos" value="<?php echo $canCancelarPrestamos ? '1' : '0'; ?>">
 
   <!-- Banner de Jurisdicción y Alcance Territorial -->
   <?php if (!$esSuperAdmin && !empty($museoAsignadoNombre)): ?>
@@ -190,20 +206,25 @@ if (empty($listaColecciones) && class_exists('PrestamosModel')) {
 
   <!-- Navegación por Pestañas del Módulo -->
   <ul class="nav nav-pills mb-4 gap-2 bg-white p-2 rounded shadow-sm border" id="pills-prestamos-tabs" role="tablist">
+    <?php if ($canVerMovimientos): ?>
     <li class="nav-item" role="presentation">
       <button class="nav-link active font-weight-bold px-3 py-2 d-flex align-items-center" id="tab-btn-movimientos" data-bs-toggle="pill" data-bs-target="#panel-movimientos" type="button" role="tab" aria-controls="panel-movimientos" aria-selected="true">
         <i class='bx bx-transfer-alt fs-5 me-2'></i> Movimientos de Préstamos y Transferencias
       </button>
     </li>
+    <?php endif; ?>
+    <?php if ($canVerColecciones): ?>
     <li class="nav-item" role="presentation">
-      <button class="nav-link font-weight-bold px-3 py-2 d-flex align-items-center" id="tab-btn-colecciones" data-bs-toggle="pill" data-bs-target="#panel-colecciones-piezas" type="button" role="tab" aria-controls="panel-colecciones-piezas" aria-selected="false">
+      <button class="nav-link <?php echo !$canVerMovimientos ? 'active' : ''; ?> font-weight-bold px-3 py-2 d-flex align-items-center" id="tab-btn-colecciones" data-bs-toggle="pill" data-bs-target="#panel-colecciones-piezas" type="button" role="tab" aria-controls="panel-colecciones-piezas" aria-selected="<?php echo !$canVerMovimientos ? 'true' : 'false'; ?>">
         <i class='bx bx-collection fs-5 me-2'></i> Colecciones y Piezas del Acervo
         <span class="badge bg-primary text-white rounded-pill ms-2" id="badge-total-piezas-tab">...</span>
       </button>
     </li>
+    <?php endif; ?>
   </ul>
 
   <div class="tab-content" id="prestamosTabContent">
+    <?php if ($canVerMovimientos): ?>
     <!-- ========================================================================= -->
     <!-- PANEL 1: MOVIMIENTOS DE PRÉSTAMOS Y TRANSFERENCIAS                       -->
     <!-- ========================================================================= -->
@@ -443,9 +464,11 @@ if (empty($listaColecciones) && class_exists('PrestamosModel')) {
         </div>
         <h6 class="font-weight-bold text-gray-700">No se encontraron movimientos registrados</h6>
         <p class="text-muted small mb-3">No hay préstamos o transferencias que coincidan con los criterios de búsqueda.</p>
+        <?php if ($canRegistrarPrestamos): ?>
         <button type="button" class="btn btn-primary btn-sm" id="btn-empty-nuevo">
           <i class='bx bx-plus-circle'></i> Registrar Primer Movimiento
         </button>
+        <?php endif; ?>
       </div>
 
       <!-- Spinner de Carga -->
@@ -471,30 +494,18 @@ if (empty($listaColecciones) && class_exists('PrestamosModel')) {
   </div>
 
     </div> <!-- Fin #panel-movimientos -->
+    <?php endif; ?>
 
+    <?php if ($canVerColecciones): ?>
     <!-- ========================================================================= -->
     <!-- PANEL 2: EXPLORADOR DE COLECCIONES Y PIEZAS REGISTRADAS                   -->
     <!-- ========================================================================= -->
-    <div class="tab-pane fade" id="panel-colecciones-piezas" role="tabpanel" aria-labelledby="tab-btn-colecciones">
+    <div class="tab-pane fade <?php echo !$canVerMovimientos ? 'show active' : ''; ?>" id="panel-colecciones-piezas" role="tabpanel" aria-labelledby="tab-btn-colecciones">
       
       <!-- Tarjeta de Estadísticas Globales de Colecciones -->
       <div class="row g-2 mb-3" id="banner-stats-colecciones">
         <div class="col-xl-3 col-sm-6">
-          <div class="card border-0 shadow-sm bg-white p-3 h-100">
-            <div class="d-flex align-items-center">
-              <div class="rounded-circle p-3 me-3 d-flex align-items-center justify-content-center" style="width: 48px; height: 48px; background-color: #e7f1ff;">
-                <i class='bx bx-collection fs-4 text-primary'></i>
-              </div>
-              <div>
-                <div class="text-xs text-uppercase font-weight-bold text-muted">Colecciones Activas</div>
-                <div class="h4 mb-0 font-weight-bold text-dark" id="stat-col-activas">0</div>
-                <small class="text-muted">Con piezas registradas</small>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="col-xl-3 col-sm-6">
-          <div class="card border-0 shadow-sm bg-white p-3 h-100">
+          <div class="card border-0 shadow-sm bg-white p-3 h-100 kpi-col-acervo" data-acervo-kpi="todos" style="cursor: pointer; transition: transform 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='translateY(0)'">
             <div class="d-flex align-items-center">
               <div class="rounded-circle p-3 me-3 d-flex align-items-center justify-content-center" style="width: 48px; height: 48px; background-color: #e8f5e9;">
                 <i class='bx bx-cube-alt fs-4 text-success'></i>
@@ -508,7 +519,7 @@ if (empty($listaColecciones) && class_exists('PrestamosModel')) {
           </div>
         </div>
         <div class="col-xl-3 col-sm-6">
-          <div class="card border-0 shadow-sm bg-white p-3 h-100">
+          <div class="card border-0 shadow-sm bg-white p-3 h-100 kpi-col-acervo" data-acervo-kpi="general" style="cursor: pointer; transition: transform 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='translateY(0)'">
             <div class="d-flex align-items-center">
               <div class="rounded-circle p-3 me-3 d-flex align-items-center justify-content-center" style="width: 48px; height: 48px; background-color: #ede7f6;">
                 <i class='bx bx-book-bookmark fs-4' style="color: #673ab7;"></i>
@@ -522,15 +533,29 @@ if (empty($listaColecciones) && class_exists('PrestamosModel')) {
           </div>
         </div>
         <div class="col-xl-3 col-sm-6">
-          <div class="card border-0 shadow-sm bg-white p-3 h-100">
+          <div class="card border-0 shadow-sm bg-white p-3 h-100 kpi-col-acervo" data-acervo-kpi="arqueologico" style="cursor: pointer; transition: transform 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='translateY(0)'">
             <div class="d-flex align-items-center">
               <div class="rounded-circle p-3 me-3 d-flex align-items-center justify-content-center" style="width: 48px; height: 48px; background-color: #fff3e0;">
-                <i class='bx bx-coin-stack fs-4' style="color: #e65100;"></i>
+                <i class='bx bx-landmark fs-4' style="color: #e65100;"></i>
               </div>
               <div>
-                <div class="text-xs text-uppercase font-weight-bold text-muted">Arqueología y Numismática</div>
-                <div class="h4 mb-0 font-weight-bold" style="color: #e65100;" id="stat-col-piezas-arq-num">0</div>
-                <small class="text-muted">Piezas especializadas</small>
+                <div class="text-xs text-uppercase font-weight-bold text-muted">Arqueología</div>
+                <div class="h4 mb-0 font-weight-bold" style="color: #e65100;" id="stat-col-piezas-arq">0</div>
+                <small class="text-muted">Acervo arqueológico</small>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-xl-3 col-sm-6">
+          <div class="card border-0 shadow-sm bg-white p-3 h-100 kpi-col-acervo" data-acervo-kpi="numismatica" style="cursor: pointer; transition: transform 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='translateY(0)'">
+            <div class="d-flex align-items-center">
+              <div class="rounded-circle p-3 me-3 d-flex align-items-center justify-content-center" style="width: 48px; height: 48px; background-color: #e0f7fa;">
+                <i class='bx bx-coin-stack fs-4' style="color: #00838f;"></i>
+              </div>
+              <div>
+                <div class="text-xs text-uppercase font-weight-bold text-muted">Numismática</div>
+                <div class="h4 mb-0 font-weight-bold" style="color: #00838f;" id="stat-col-piezas-num">0</div>
+                <small class="text-muted">Acervo numismático</small>
               </div>
             </div>
           </div>
@@ -589,12 +614,15 @@ if (empty($listaColecciones) && class_exists('PrestamosModel')) {
             <div class="card-header bg-white py-3 border-bottom">
               <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2">
                 <div>
-                  <div class="d-flex align-items-center gap-2">
-                    <h5 class="mb-0 font-weight-bold text-gray-800" id="vista-col-nombre">Seleccione una colección</h5>
-                    <span class="badge bg-primary" id="vista-col-badge-cat">Colecciones</span>
+                  <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <h5 class="mb-0 font-weight-bold text-gray-800" id="vista-col-nombre">Todas las colecciones</h5>
+                    <span class="badge bg-dark" id="vista-col-badge-cat">Búsqueda Global</span>
+                    <button type="button" class="btn btn-outline-secondary btn-xs d-none" id="btn-ver-todas-colecciones" title="Quitar filtro de colección para buscar en todo el acervo">
+                      <i class='bx bx-globe me-1'></i> Ver todas las colecciones
+                    </button>
                   </div>
                   <div class="small text-muted mt-1" id="vista-col-descripcion">
-                    Haga clic en una colección del listado izquierdo para explorar las piezas culturales registradas.
+                    Busque cualquier pieza del repositorio o seleccione una colección específica del listado izquierdo.
                   </div>
                 </div>
                 <div class="d-flex align-items-center gap-2" id="vista-col-conteo-contenedor">
@@ -619,7 +647,7 @@ if (empty($listaColecciones) && class_exists('PrestamosModel')) {
                 </div>
                 <div class="col-sm-7">
                   <div class="input-group input-group-sm">
-                    <input type="text" id="input-buscar-piezas-coleccion" class="form-control" placeholder="Buscar por título, código o ubicación...">
+                    <input type="text" id="input-buscar-piezas-coleccion" class="form-control" placeholder="Buscar cualquier pieza por título, código, inventario o ubicación...">
                     <button type="button" class="btn btn-outline-secondary" id="btn-limpiar-busqueda-piezas" title="Limpiar búsqueda">
                       <i class='bx bx-x'></i>
                     </button>
@@ -664,6 +692,7 @@ if (empty($listaColecciones) && class_exists('PrestamosModel')) {
       </div>
 
     </div> <!-- Fin #panel-colecciones-piezas -->
+    <?php endif; ?>
   </div> <!-- Fin #prestamosTabContent -->
 
 </div>
@@ -1548,9 +1577,11 @@ if (empty($listaColecciones) && class_exists('PrestamosModel')) {
         <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">
           Cerrar
         </button>
+        <?php if ($canRegistrarPrestamos): ?>
         <button type="button" class="btn btn-primary btn-sm font-weight-bold shadow-sm" id="btn-ficha-iniciar-movimiento">
           <i class='bx bx-transfer-alt me-1'></i> Prestar / Transferir esta Pieza
         </button>
+        <?php endif; ?>
       </div>
     </div>
   </div>

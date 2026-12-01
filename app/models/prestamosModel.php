@@ -460,11 +460,12 @@ class PrestamosModel extends Model
 
         if (!empty($search)) {
             $term = '%' . trim($search) . '%';
-            $where[] = "(u.codigo_interno LIKE :s1 OR u.no_inventario LIKE :s2 OR u.titulo LIKE :s3 OR u.ubicacion_fisica LIKE :s4)";
+            $where[] = "(u.codigo_interno LIKE :s1 OR u.no_inventario LIKE :s2 OR u.titulo LIKE :s3 OR u.ubicacion_fisica LIKE :s4 OR u.coleccion LIKE :s5)";
             $params['s1'] = $term;
             $params['s2'] = $term;
             $params['s3'] = $term;
             $params['s4'] = $term;
+            $params['s5'] = $term;
         }
 
         $whereSql = !empty($where) ? 'WHERE ' . implode(' AND ', $where) : '';
@@ -474,12 +475,82 @@ class PrestamosModel extends Model
         $stmt->execute($params);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
+        $mapaEnCurso = self::getMovimientosEnCursoMapa();
+
         foreach ($rows as &$r) {
             $r['fotografia_url'] = !empty($r['fotografia']) ? 'assets/uploads/' . $r['fotografia'] : '';
             $r['origen_detectado'] = self::resolverOrigenPieza($r['ubicacion_fisica'] ?? '', $r['tipo_acervo'], $r['id_pieza']);
+            $keyMov = $r['tipo_acervo'] . '_' . (int)$r['id_pieza'];
+            $r['movimiento_en_curso'] = $mapaEnCurso[$keyMov] ?? null;
+            $r['disponible_para_movimiento'] = ($r['movimiento_en_curso'] === null);
         }
 
         return $rows;
+    }
+
+    /**
+     * Verifica si una pieza cuenta con un movimiento en curso que bloquea nuevos traslados
+     * (estatus 'pendiente_aprobacion' en dictamen o 'activo' en préstamo vigente).
+     *
+     * @param string   $tipoAcervo
+     * @param int      $idPieza
+     * @param int|null $excludeIdMovimiento ID de movimiento a excluir (útil al dictaminar)
+     * @return array|null
+     */
+    public static function getMovimientoEnCursoPieza($tipoAcervo, $idPieza, $excludeIdMovimiento = null)
+    {
+        $db = Db::connect();
+        $sql = "
+            SELECT id_movimiento, folio, tipo_movimiento, estatus, lugar_origen, lugar_destino,
+                   fecha_salida, fecha_devolucion_estimada
+            FROM prestamos_transferencias
+            WHERE tipo_acervo = :t
+              AND id_pieza = :id
+              AND estatus IN ('pendiente_aprobacion', 'activo')
+        ";
+        $params = [
+            't'  => $tipoAcervo,
+            'id' => (int)$idPieza
+        ];
+
+        if (!empty($excludeIdMovimiento)) {
+            $sql .= " AND id_movimiento != :excl";
+            $params['excl'] = (int)$excludeIdMovimiento;
+        }
+
+        $sql .= " ORDER BY CASE WHEN estatus = 'activo' THEN 0 ELSE 1 END, id_movimiento DESC LIMIT 1";
+
+        $stmt = $db->prepare($sql);
+        $stmt->execute($params);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ?: null;
+    }
+
+    /**
+     * Obtiene un mapa indexado por "{tipo_acervo}_{id_pieza}" con todos los movimientos
+     * actualmente en dictamen ('pendiente_aprobacion') o préstamo activo ('activo').
+     *
+     * @return array
+     */
+    public static function getMovimientosEnCursoMapa()
+    {
+        $db = Db::connect();
+        $stmt = $db->query("
+            SELECT id_movimiento, folio, tipo_movimiento, tipo_acervo, id_pieza, estatus,
+                   lugar_origen, lugar_destino, fecha_salida, fecha_devolucion_estimada
+            FROM prestamos_transferencias
+            WHERE estatus IN ('pendiente_aprobacion', 'activo')
+            ORDER BY CASE WHEN estatus = 'activo' THEN 0 ELSE 1 END, id_movimiento DESC
+        ");
+        $rows = $stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [];
+        $mapa = [];
+        foreach ($rows as $row) {
+            $key = $row['tipo_acervo'] . '_' . (int)$row['id_pieza'];
+            if (!isset($mapa[$key])) {
+                $mapa[$key] = $row;
+            }
+        }
+        return $mapa;
     }
 
     /**
@@ -881,6 +952,13 @@ class PrestamosModel extends Model
     public static function getCondicionesColeccionSql($coleccion)
     {
         $colLower = mb_strtolower(trim((string)$coleccion), 'UTF-8');
+        if ($colLower === '' || $colLower === '__todas__' || $colLower === 'todas') {
+            return [
+                'gen' => '1=1',
+                'arq' => '1=1',
+                'num' => '1=1'
+            ];
+        }
         $safeCol = addslashes(trim((string)$coleccion));
 
         switch ($colLower) {
@@ -1359,11 +1437,12 @@ class PrestamosModel extends Model
 
         if (!empty($search)) {
             $term = '%' . trim($search) . '%';
-            $where[] = "(u.codigo_interno LIKE :s1 OR u.no_inventario LIKE :s2 OR u.titulo LIKE :s3 OR u.ubicacion_fisica LIKE :s4)";
+            $where[] = "(u.codigo_interno LIKE :s1 OR u.no_inventario LIKE :s2 OR u.titulo LIKE :s3 OR u.ubicacion_fisica LIKE :s4 OR u.coleccion LIKE :s5)";
             $params['s1'] = $term;
             $params['s2'] = $term;
             $params['s3'] = $term;
             $params['s4'] = $term;
+            $params['s5'] = $term;
         }
 
         $whereSql = !empty($where) ? 'WHERE ' . implode(' AND ', $where) : '';
@@ -1383,9 +1462,14 @@ class PrestamosModel extends Model
         $stmtData->execute($params);
         $rows = $stmtData->fetchAll(PDO::FETCH_ASSOC);
 
+        $mapaEnCurso = self::getMovimientosEnCursoMapa();
+
         foreach ($rows as &$r) {
             $r['fotografia_url'] = !empty($r['fotografia']) ? 'assets/uploads/' . $r['fotografia'] : '';
             $r['origen_detectado'] = self::resolverOrigenPieza($r['ubicacion_fisica'] ?? '', $r['tipo_acervo'], $r['id_pieza']);
+            $keyMov = $r['tipo_acervo'] . '_' . (int)$r['id_pieza'];
+            $r['movimiento_en_curso'] = $mapaEnCurso[$keyMov] ?? null;
+            $r['disponible_para_movimiento'] = ($r['movimiento_en_curso'] === null);
         }
 
         return [

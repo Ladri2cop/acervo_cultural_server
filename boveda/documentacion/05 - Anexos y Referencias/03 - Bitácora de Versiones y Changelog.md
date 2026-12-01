@@ -30,11 +30,20 @@ Registro cronológico de lanzamientos, nuevas funcionalidades, parches de seguri
   - `get_piezas_coleccion_data()`: Provee las piezas paginadas correspondientes a la colección activa.
   - `get_detalle_pieza_acervo()`: Provee la ficha técnica extendida y el historial de movimientos de cualquier pieza cultural.
 - **Interfaz Maestro-Detalle Interactiva en Frontend (`prestamosView.php`, `prestamos.js` y `prestamos_transferencias.js`)**:
+  - Barra de KPIs globales con métricas separadas para **Total Piezas Patrimoniales**, **Acervo General**, **Arqueología** y **Numismática**.
   - Panel izquierdo con directorio de colecciones, buscador instantáneo, selector de categorías (*Todas*, *Colecciones*, *Historia Natural*, *Otras*) y badges de volumen y desglose analítico.
   - Panel derecho con detalle de la colección seleccionada, filtros por catálogo (*Todos*, *General*, *Arqueológico*, *Numismática*), buscador de piezas con debounce y grilla de tarjetas con fotografías y metadatos.
   - Integración bidireccional directa:
     - Botón **"Prestar / Transferir"** en tarjeta: Cambia automáticamente a la pestaña de movimientos y precarga de inmediato la pieza, fotografía, origen institucional y colección en `#modalNuevoMovimiento`.
     - Botón **"Ficha"** en tarjeta: Despliega el modal de expediente técnico `#modalDetallePiezaColeccion` con fotografía ampliada, datos técnicos completos y trazabilidad histórica de préstamos y transferencias de la pieza.
+- **Bloqueo de Movimientos Simultáneos (Exclusividad por Pieza)**:
+  - Regla de negocio integral en backend (`PrestamosModel::getMovimientoEnCursoPieza`, `getMovimientosEnCursoMapa`, `post_crear_movimiento`, `post_aceptar_movimiento`) y frontend (`prestamos.js` / `prestamos_transferencias.js`).
+  - Impide registrar nuevos préstamos o transferencias sobre una pieza que se encuentre en estado `pendiente_aprobacion` (en dictamen) o `activo` (prestada y pendiente de devolución), garantizando que una obra solo pueda prestarse a un recinto al mismo tiempo.
+  - Despliega insignias de bloqueo (*En dictamen* / *En préstamo* con folio y destino) y deshabilita controles en el buscador del modal, tarjetas de colecciones y ficha técnica.
+- **Permisos Granulares RBAC en Préstamos y Transferencias**:
+  - Se creó el nuevo permiso `ver_colecciones_prestamos` (*Explorar Colecciones y Piezas*, ID `37`) en `bee_permisos`, asignado por defecto a *Super Administrador* y *Administrador* e integrado en la matriz de gestión de roles (`rolesView.php`).
+  - Se añadieron los helpers `user_can_view_movimientos_prestamos()` y `user_can_view_colecciones_prestamos()` en `bee_custom_functions.php`.
+  - Aplicación estricta en backend (`adminController.php`) y frontend (`prestamosView.php`, `prestamos.js` y `prestamos_transferencias.js`) de los 6 permisos del módulo: acceso independiente por pestaña, ocultamiento de botones de registro/préstamo, devolución, dictamen y cancelación según el rol asignado.
 
 ---
 

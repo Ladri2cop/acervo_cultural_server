@@ -178,10 +178,10 @@ flowchart LR
 
 ### 8.2. Estadísticas Globales de Colecciones
 En la parte superior del explorador se visualizan cuatro tarjetas de métricas analíticas:
-1. **Colecciones Activas**: Cantidad de colecciones con bienes registrados en el repositorio.
-2. **Total Piezas Patrimoniales**: Volumen total de piezas culturales disponibles en la base de datos (39,520).
-3. **Acervo General**: Recuento de piezas de arte, historia, mobiliario, libros, textiles, etc. (19,240).
-4. **Arqueología y Numismática**: Recuento consolidado de bienes arqueológicos (11,314) y piezas numismáticas (8,966).
+1. **Total Piezas Patrimoniales**: Volumen total de piezas culturales disponibles en la base de datos (39,520).
+2. **Acervo General**: Recuento de piezas de arte, historia, mobiliario, libros, textiles, etc. (19,240).
+3. **Arqueología**: Recuento individual de bienes del acervo arqueológico (11,314).
+4. **Numismática**: Recuento individual de piezas del acervo numismático (8,966).
 
 ### 8.3. Directorio de Colecciones (Panel Izquierdo)
 - **Búsqueda Dinámica**: Campo de texto para filtrar colecciones en tiempo real sin recargar la página.
@@ -223,3 +223,6 @@ Al pulsar sobre el botón **"Ficha"** en cualquier tarjeta:
    - Tabla cronológica con los últimos movimientos registrados para esa pieza en particular (folios, tipo de movimiento, origen ➔ destino, fechas de salida y estatus).
 4. **Acción Directa de Préstamo**:
    - Incluye el botón **"Prestar / Transferir esta Pieza"**, permitiendo iniciar de inmediato el trámite de traslado desde el propio expediente técnico.
+
+> [!IMPORTANT]
+> **Exclusividad de Préstamo y Bloqueo de Movimientos Simultáneos:** Una pieza cultural únicamente puede prestarse o encontrarse en trámite hacia **un solo recinto a la vez**. Si la obra tiene un movimiento en estado **Pendiente de Aprobación (en dictamen)** o un **Préstamo Activo** vigente, el sistema bloqueará automáticamente nuevos movimientos tanto en el servidor (HTTP `409`) como en la interfaz (buscador del modal, tarjetas de colecciones y ficha técnica), mostrando el folio y recinto actual hasta que la obra sea devuelta, declinada o cancelada.

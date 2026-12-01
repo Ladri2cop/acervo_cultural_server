@@ -514,10 +514,36 @@ function user_can_view_mis_registros(): bool
 function user_can_access_prestamos(): bool
 {
   return user_can('ver_prestamos_transferencias')
+    || user_can('ver_colecciones_prestamos')
     || user_can('registrar_prestamo_transferencia')
     || user_can('dictaminar_prestamo_transferencia')
     || user_can('devolver_prestamo')
     || user_can('cancelar_prestamo_transferencia');
+}
+
+/**
+ * Determina si el usuario en sesión puede visualizar la pestaña y el listado de movimientos
+ *
+ * @return bool
+ */
+function user_can_view_movimientos_prestamos(): bool
+{
+  return user_can('ver_prestamos_transferencias')
+    || user_can('registrar_prestamo_transferencia')
+    || user_can('dictaminar_prestamo_transferencia')
+    || user_can('devolver_prestamo')
+    || user_can('cancelar_prestamo_transferencia');
+}
+
+/**
+ * Determina si el usuario en sesión puede acceder al explorador de colecciones y piezas
+ * dentro del módulo de Préstamos y Transferencias
+ *
+ * @return bool
+ */
+function user_can_view_colecciones_prestamos(): bool
+{
+  return user_can('ver_colecciones_prestamos');
 }
 
 /**
