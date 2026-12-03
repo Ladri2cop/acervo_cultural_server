@@ -1,8 +1,8 @@
 ---
 title: Controladores y Flujo de Peticiones
 type: technical
-project: Sistema de Gestión de Acervo Cultural
-date: 2026-11-05
+project: SIPAC - Sistema de Inventario Para el Acervo Cultural
+date: 2026-12-02
 tags:
   - controladores
   - php
@@ -104,8 +104,10 @@ graph TD
   - El campo `ubicacion_topografica` se almacena independientemente como coordenadas internas de vitrina o estante.
 - **Carga de Archivo Fotográfico**:
   - Valida extensiones (`jpg`, `jpeg`, `png`, `webp`).
-  - Genera un nombre criptográfico único con `uniqid()` para evitar colisiones.
-  - Mueve el binario a `assets/uploads/acervo/` y persiste la ruta relativa en la base de datos.
+  - Genera un nombre único (`pieza_<hash>_<ts>.<ext>`) para evitar colisiones.
+  - Almacena el archivo en `assets/uploads/` (`UPLOADS`) y persiste el nombre de archivo en la base de datos.
+- **Orden Ergonómico de Campos (`obtenerCamposAcervo*`)**:
+  - `get_formulario_tipo()` construye formularios agrupados con `crearEncabezadoSeccionFormulario()` homologados con los modales de edición y vista detalle (sin campo *Colección* en Arqueológico y con campo *Técnica* en Numismático).
 - **Auditoría Automática**:
   - Inserta el registro inicial con `estatus_revision = 'pendiente'`.
   - Genera una entrada en la tabla `auditoria` con el payload JSON de la nueva pieza.
@@ -121,20 +123,26 @@ graph TD
 - **`rechazar_pieza()`**:
   - Fija `estatus_revision = 'rechazado'`, documentando la causa de no idoneidad patrimonial en `observacion_revision`.
 
-### 3.4. Préstamos y Transferencias
+### 3.4. Préstamos, Transferencias y Explorador de Colecciones
 - **`buscar_piezas_para_movimiento()`**:
-  - Endpoint AJAX con respuesta JSON que devuelve las piezas aprobadas del acervo solicitado coincidentes con el término ingresado para poblar el autocompletado en el modal de movimiento.
+  - Endpoint AJAX JSON que devuelve piezas en estatus `aprobado` coincidentes con el término ingresado, enriquecidas con su estado de bloqueo (`movimiento_activo`) si tienen un préstamo activo o un dictamen pendiente.
 - **`post_crear_movimiento()`**:
-  - Genera el folio correlativo único `MOV-YYYY-XXXX`.
-  - Valida si la pieza seleccionada no tiene un préstamo activo previo.
-  - Inserta el registro en `prestamos_transferencias` y registra auditoría.
-- **`post_devolver_prestamo()`**:
-  - Marca el movimiento como `devuelto`.
-  - Registra la inspección física de retorno y la marca temporal `fecha_devolucion_real`.
-- **`post_cancelar_movimiento()`**:
-  - Permite al administrador anular un préstamo o transferencia no concretada con registro de causa.
+  - Genera el folio correlativo único `PRE-YYYY-XXXX` (préstamo) o `TRA-YYYY-XXXX` (transferencia).
+  - Bloquea movimientos simultáneos (HTTP `409 Conflict`) si la pieza tiene un movimiento `activo` o `pendiente_aprobacion`.
+  - Exige oficio digital adjunto (`assets/uploads/oficios_movimientos/`), sincroniza la `coleccion` en la ficha de la pieza y registra auditoría.
+- **`post_aceptar_movimiento()` y `post_declinar_movimiento()`**:
+  - Dictamen reservado a la sede receptora (`id_museo_destino`) o Super Administrador. Aceptar traslada la ubicación física; declinar exige `motivo_declinacion`.
+- **`post_devolver_prestamo()` y `post_cancelar_movimiento()`**:
+  - Retorno forzoso al recinto de origen (`lugar_devolucion` bloqueado) o anulación justificada con trazabilidad forense.
+- **`get_resumen_colecciones_piezas()`, `get_piezas_coleccion_data()` y `get_detalle_pieza_acervo()`**:
+  - Alimentan la pestaña *Colecciones y Piezas del Acervo* (protegida por `ver_colecciones_prestamos`), incluyendo búsqueda global sin colección previa (`__todas__`).
 
-### 3.5. Gestión Centralizada de Catálogos Maestros (`catalogos`, `post_guardar_catalogo`, etc.)
+### 3.5. Fichas Técnicas, Exportaciones e Importación Masiva
+- **`ficha_tecnica()`**: Genera la cédula oficial PDF (`?id=...&tipo_acervo=...&download=0|1`), libera sesión (`session_write_close()`), optimiza imágenes con `optimizarImagenParaPdf()` (GD + caché `/tmp/sipac_pdf_cache/img`) y cachea los PDFs resultantes (`/tmp/sipac_pdf_cache/fichas`).
+- **`exportar_pdf()` y `exportar_excel()`**: Exportación masiva con soporte de filtros; `exportar_pdf()` usa `BeePdf::renderReporteTabular()` (`Dompdf\Cpdf` directo) en bloques de **10,000 piezas** con caché en disco (`/tmp/sipac_pdf_cache/reportes`) y consulta previa `count_only=1`.
+- **`importar()`, `descargar_plantilla_importacion()` y `post_importar_acervo()`**: Orquestan la ingesta masiva atómica con `AcervoImportador` (protegida por `importar_acervo`).
+
+### 3.6. Gestión Centralizada de Catálogos Maestros (`catalogos`, `post_guardar_catalogo`, etc.)
 Protegido por el permiso RBAC `gestion_catalogos` (ID 35) mediante `$this->check_user_permission('gestion_catalogos')`:
 - **`catalogos(?string $slug = null)`**:
   - Despacha la vista principal `/admin/catalogos`. Si no se pasa `$slug`, toma por defecto `museos`.

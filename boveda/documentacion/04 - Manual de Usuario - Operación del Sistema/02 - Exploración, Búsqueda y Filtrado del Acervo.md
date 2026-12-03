@@ -1,8 +1,8 @@
 ---
 title: Exploración, Búsqueda y Filtrado del Acervo
 type: user-guide
-project: Sistema de Gestión de Acervo Cultural
-date: 2026-11-05
+project: SIPAC - Sistema de Inventario Para el Acervo Cultural
+date: 2026-12-02
 tags:
   - catalogo
   - busqueda
@@ -76,13 +76,15 @@ En la última columna de cada fila encontrarás el botón desplegable **"Accione
 ```mermaid
 graph TD
     Btn["Botón Acciones (...)"] --> Op1["Ver Expediente Completo (Ícono Ojo)"]
+    Btn --> OpFicha["Ver Ficha Técnica PDF (Visor Modal)"]
     Btn --> Op2["Editar Pieza (Ícono Lápiz)"]
     Btn --> Op3["Eliminar Pieza (Ícono Papelera)"]
 ```
 
-1. 👁️ **Ver Expediente Completo**: Abre una ventana modal con la cédula técnica detallada, historial de conservación, observaciones de revisión e imagen en alta definición.
-2. ✏️ **Editar Pieza**: Abre el formulario de actualización de datos. (Solo disponible para Administradores, o para Capturistas si la pieza requiere correcciones).
-3. 🗑️ **Eliminar Pieza**: Solicita una confirmación interactiva mediante SweetAlert2 para dar de baja lógica el registro. (Restringido a Administradores).
+1. 👁️ **Ver Expediente Completo**: Abre el modal homologado con el mismo orden ergonómico de bloques que Registro y Edición, incluyendo botón directo **"Ver Ficha Técnica PDF"**.
+2. 📄 **Ficha Técnica Oficial (PDF)**: Despliega la cédula museográfica en un **visor modal interactivo** (`#modalVisorFichaTecnica`) con carga única en memoria (`Blob`) para descarga instantánea sin doble generación.
+3. ✏️ **Editar Pieza**: Abre el formulario de actualización de datos con filtrado dinámico Técnica ↔ Material. (Disponible según permisos RBAC o para Capturistas si la pieza requiere correcciones).
+4. 🗑️ **Eliminar Pieza**: Solicita confirmación interactiva mediante SweetAlert2 para dar de baja lógica el registro. (Restringido según permisos RBAC).
 
 > [!NOTE]
 > El menú de acciones cuenta con posicionamiento matemático avanzado (`Popper fixed`), lo que garantiza que nunca se corte con los bordes de la tabla ni genere barras de desplazamiento indeseadas.
@@ -92,8 +94,8 @@ graph TD
 ## 5. Exportación de Datos
 
 En la esquina superior derecha del catálogo dispones de dos opciones de salida:
-- 📊 **Exportar a Excel**: Descarga una hoja de cálculo estructurada con las piezas filtradas en pantalla para auditorías e informes de gestión.
-- 📄 **Exportar a PDF**: Genera un documento con membrete y sellos oficiales de la Secretaría de Cultura y Turismo, ideal para actas de entrega-recepción.
+- 📊 **Exportar a Excel**: Descarga una hoja de cálculo `.xlsx` estructurada con las piezas filtradas en pantalla para auditorías e informes de gestión.
+- 📄 **Exportar a PDF**: Genera reportes institucionales con motor vectorial rápido en bloques de hasta **10,000 registros por archivo** (~1 s por parte), descargables directamente desde el modal sin pestañas en blanco.
 
 ---
 

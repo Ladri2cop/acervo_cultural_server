@@ -1,8 +1,8 @@
 ---
 title: Stack Tecnológico y Dependencias
 type: technical
-project: Sistema de Gestión de Acervo Cultural
-date: 2026-11-05
+project: SIPAC - Sistema de Inventario Para el Acervo Cultural
+date: 2026-12-02
 tags:
   - stack
   - dependencias
@@ -23,7 +23,7 @@ Este documento especifica las tecnologías, librerías, estándares de codificac
 | :--- | :--- | :--- |
 | **Sistema Operativo** | Linux (Ubuntu Server / Debian) | Entorno base de ejecución del servidor web y base de datos. |
 | **Servidor Web** | Apache HTTP Server 2.4+ | Gestión de tráfico HTTP/HTTPS, enrutamiento con módulo `mod_rewrite`. |
-| **Lenguaje Backend** | PHP 8.1+ / 8.2+ | Lógica de negocio, controladores MVC, procesamiento de imágenes. |
+| **Lenguaje Backend** | PHP 8.3+ (servidor actual: PHP 8.3.6) | Lógica de negocio, controladores MVC, procesamiento GD de imágenes y generación de PDFs/Excel. |
 | **Motor de Base de Datos** | MySQL 8.0+ / MariaDB 10.6+ | Base de datos relacional con soporte transaccional InnoDB y UTF-8 completo (`utf8mb4`). |
 | **Driver de Datos** | PHP Data Objects (PDO) | Capa de abstracción y ejecución de sentencias preparadas contra inyección SQL. |
 | **Manejo de Sesiones** | PHP Native Sessions | Almacenamiento seguro del contexto de usuario con cookies protegidas. |
@@ -60,23 +60,40 @@ graph TD
 4. **Popper.js**: Motor de posicionamiento matemático para los menús desplegables (`.btn__actions`), configurado en modo `strategy: fixed` para evitar recortes dentro de contenedores con scroll (`.table-responsive`).
 5. **DataTables**: Plugin de paginación, ordenamiento multinivel y búsqueda instantánea en tablas de catálogo y revisión.
 6. **Select2**: Combos de selección enriquecidos con búsqueda en tiempo real, utilizados en la asignación de museos y selección de piezas para préstamos.
-7. **SweetAlert2**: Notificaciones de retroalimentación elegantes, alertas de confirmación destructiva y ventanas modales de captura de observaciones.
+7. **SweetAlert2 y Toastr**: Alertas modales interactivas, confirmaciones destructivas, formularios de observaciones de dictamen y notificaciones flotantes no intrusivas.
+8. **Chart.js (`assets/js/admin/Chart.min.js`)**: Gráficas analíticas en tiempo real del Dashboard (tendencia mensual de capturas y distribución patrimonial por acervo).
 
 ---
 
-## 3. Extensiones y Librerías Auxiliares de PHP
+## 3. Dependencias Backend (Composer — `app/composer.json`)
 
-Para el procesamiento de archivos y reportes, el servidor requiere los siguientes módulos activos en `php.ini`:
+| Paquete | Versión | Uso en SIPAC |
+| :--- | :---: | :--- |
+| `dompdf/dompdf` | `^2.0` | Generación de Fichas Técnicas PDF (`Dompdf`) y exportación tabular masiva vectorial de 10,000 piezas por bloque (`Dompdf\Cpdf` directo). |
+| `phpoffice/phpspreadsheet` | `^5.10` | Exportación a Excel (`.xlsx`) y motor de importación masiva (`AcervoImportador`) con listas desplegables nativas (`DataValidation`). |
+| `openspout/openspout` | `^5.3` | Lectura/escritura ligera de hojas de cálculo de alto volumen. |
+| `verot/class.upload.php` | `^2.0` | Utilidades de carga y procesamiento de archivos. |
+| `phpmailer/phpmailer` | `^6.1` | Envío SMTP de correos electrónicos del sistema. |
+| `endroid/qr-code` | `^4.8` | Generación de códigos QR institucionales. |
+| `twig/twig` | `^3.0` | Motor de plantillas opcional soportado por Bee Framework. |
+| `vlucas/phpdotenv` | `^5.6` | Gestión de variables de entorno. |
+| `cocur/slugify` | `^4.4` | Normalización de slugs de roles, permisos y recursos. |
+
+---
+
+## 4. Extensiones y Librerías Auxiliares de PHP
+
+Para el procesamiento de archivos, imágenes optimizadas y reportes, el servidor requiere los siguientes módulos activos en `php.ini`:
 
 - **`pdo_mysql`**: Comunicación con el servidor de base de datos MySQL/MariaDB.
-- **`gd`** o **`imagick`**: Manipulación de fotografías de acervo, generación de miniaturas y compresión en formato JPEG/PNG/WebP.
-- **`mbstring`**: Manipulación adecuada de cadenas multibyte (acentos, caracteres especiales en títulos y descripciones).
+- **`gd`**: Redimensionamiento y compresión JPEG de logotipos y fotografías de piezas para PDFs rápidos (`optimizarImagenParaPdf`), así como soporte de imágenes en `assets/uploads/`.
+- **`mbstring`** e **`iconv`**: Manipulación de cadenas multibyte UTF-8 y conversión segura WinAnsi/Windows-1252 para fuentes nativas PDF (`Helvetica`).
 - **`json`**: Serialización y deserialización de datos para la API AJAX y los campos `datos_antes` y `datos_despues` de auditoría.
-- **`fileinfo`**: Validación rigurosa del tipo MIME de las fotografías subidas por los capturistas.
+- **`fileinfo`** y **`zip` / `xml`**: Validación del tipo MIME en cargas de archivos y lectura/generación de libros OpenXML (`.xlsx`).
 
 ---
 
-## 4. Requisitos de Configuración (`php.ini`)
+## 5. Requisitos de Configuración (`php.ini`)
 
 Para permitir la carga de fotografías de alta resolución correspondientes a las obras patrimoniales:
 
@@ -92,7 +109,7 @@ date.timezone = "America/Mexico_City"
 
 ---
 
-## 5. Referencias Cruzadas
+## 6. Referencias Cruzadas
 - Conoce la disposición de archivos en: [[04 - Estructura de Directorios del Proyecto]]
 - Consulta la interacción del frontend en: [[05 - Componentes Frontend, Estilos CSS y JavaScript]]
 - Revisa las pautas de despliegue en: [[06 - Despliegue, Servidor y Mantenimiento]]

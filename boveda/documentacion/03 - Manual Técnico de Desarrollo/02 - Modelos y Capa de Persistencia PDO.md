@@ -1,8 +1,8 @@
 ---
 title: Modelos y Capa de Persistencia PDO
 type: technical
-project: Sistema de Gestión de Acervo Cultural
-date: 2026-11-05
+project: SIPAC - Sistema de Inventario Para el Acervo Cultural
+date: 2026-12-02
 tags:
   - modelos
   - pdo
@@ -83,9 +83,12 @@ classDiagram
     class prestamosModel {
         +table: string = "prestamos_transferencias"
         +pk: string = "id_movimiento"
-        +generar_folio()
-        +get_movimientos_activos()
-        +registrar_devolucion(id, datos)
+        +generarFolio(tipo)
+        +getMovimientoEnCursoPieza(tipo, id)
+        +getMovimientosEnCursoMapa(piezas)
+        +getResumenColeccionesConPiezas()
+        +getPiezasPorColeccion(...)
+        +actualizarColeccionPieza(tipo, id, col)
     }
 
     class userModel {
@@ -154,19 +157,19 @@ try {
   }
 
   // 1. Insertar el movimiento en prestamos_transferencias
-  $sqlMov = "INSERT INTO prestamos_transferencias (folio_movimiento, tipo_movimiento, ...) VALUES (...)";
+  $sqlMov = "INSERT INTO prestamos_transferencias (folio, tipo_movimiento, ...) VALUES (...)";
   $stmtMov = $db->prepare($sqlMov);
   $stmtMov->execute($paramsMov);
 
-  // 2. Si es transferencia definitiva, actualizar la ubicación de la pieza
-  if ($tipoMovimiento === 'transferencia_definitiva') {
+  // 2. Al aceptar una transferencia definitiva, actualizar la ubicación de la pieza
+  if ($tipoMovimiento === 'transferencia') {
     $sqlPieza = "UPDATE acervo_general SET ubicacion_fisica = :nuevo_destino WHERE id_acervo_general = :id";
     $stmtPieza = $db->prepare($sqlPieza);
     $stmtPieza->execute(['nuevo_destino' => $lugarDestino, 'id' => $idPieza]);
   }
 
-  // 3. Registrar auditoría forense (no interfiere con la transacción principal)
-  $this->registrar_auditoria('prestamos_transferencias', 'alta', $idMovimiento, null, $datosNuevos);
+  // 3. Registrar auditoría forense (helper global que respeta transacciones activas)
+  registrar_auditoria('MOVIMIENTO_REGISTRO', 'prestamos_transferencias', $idMovimiento, 'Registro de movimiento', null, $datosNuevos);
 
   // Confirmar la transacción si sigue activa
   if ($db->inTransaction()) {

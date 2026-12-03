@@ -1,8 +1,8 @@
 ---
 title: Diccionario de Datos Completo
 type: reference
-project: Sistema de Gestión de Acervo Cultural
-date: 2026-11-05
+project: SIPAC - Sistema de Inventario Para el Acervo Cultural
+date: 2026-12-02
 tags:
   - diccionario-datos
   - base-de-datos
@@ -22,7 +22,7 @@ Almacena el inventario de artes plásticas, visuales y bienes artísticos mueble
 | Nombre de Campo | Tipo de Dato | Nulo | Default | Clave | Descripción |
 | :--- | :--- | :---: | :---: | :---: | :--- |
 | `id_acervo_general` | `int` | NO | *Auto Inc* | **PRI** | Identificador primario de la pieza. |
-| `id_modulo` | `int` | NO | `1` | MUL | Código de módulo (`1` = Acervo General). |
+| `id_modulo` | `int` | NO | `5` | MUL | Código de módulo (`5` = Acervo General). |
 | `codigo_interno` | `varchar(255)` | SÍ | `NULL` | | Clave única institucional de la pieza. |
 | `no_inventario` | `varchar(255)` | SÍ | `NULL` | | Número oficial de inventario de bienes muebles. |
 | `nombre_titulo_pieza`| `text` | SÍ | `NULL` | | Título oficial de la obra o nombre descriptivo. |
@@ -63,13 +63,13 @@ Inventario de bienes culturales de carácter mesoamericano e histórico registra
 | Nombre de Campo | Tipo de Dato | Nulo | Default | Clave | Descripción |
 | :--- | :--- | :---: | :---: | :---: | :--- |
 | `id_acervo_arq` | `int` | NO | *Auto Inc* | **PRI** | Identificador primario de la pieza arqueológica. |
-| `id_modulo` | `int` | NO | `2` | MUL | Código de módulo (`2` = Arqueológico). |
+| `id_modulo` | `int` | NO | `3` | MUL | Código de módulo (`3` = Arqueológico). |
 | `codigo_interno` | `varchar(255)` | SÍ | `NULL` | | Clave de control institucional. |
 | `no_inventario_scyt`| `varchar(255)` | SÍ | `NULL` | | Folio de inventario Secretaría de Cultura y Turismo. |
 | `no_registro_inah` | `varchar(255)` | SÍ | `NULL` | | Número de registro oficial ante el INAH. |
 | `otros` | `varchar(255)` | SÍ | `NULL` | | Registros o claves accesorias. |
 | `nombre_titulo_pieza`| `varchar(255)`| SÍ | `NULL` | | Nombre o tipología (ej. Cajete trípode policromado). |
-| `fotografia` | `varchar(255)` | SÍ | `NULL` | | Ruta de imagen en `/assets/uploads/acervo/`. |
+| `fotografia` | `varchar(255)` | SÍ | `NULL` | | Nombre de archivo de imagen en `/assets/uploads/`. |
 | `numero_pieza_por_lote`| `varchar(255)`| SÍ | `NULL` | | Consecutivo de pieza si pertenece a ofrenda. |
 | `epoca` | `varchar(255)` | SÍ | `NULL` | | Horizonte cultural (Preclásico, Clásico, Posclásico). |
 | `procedencia` | `varchar(255)` | SÍ | `NULL` | | Sitio arqueológico, municipio o yacimiento de origen. |
@@ -78,7 +78,7 @@ Inventario de bienes culturales de carácter mesoamericano e histórico registra
 | `forma` | `varchar(255)` | SÍ | `NULL` | | Forma estructural o morfológica de la vasija/objeto. |
 | `tecnica_manufactura`| `varchar(255)` | SÍ | `NULL` | | Modelado, vaciado, molde, lasqueado, pulido. |
 | `tecnica_decorativa`| `varchar(255)` | SÍ | `NULL` | | Incisión, pastillaje, pintura al fresco, esgrafiado. |
-| `coleccion` | `varchar(255)` | SÍ | `NULL` | | Colección o proyecto arqueológico de procedencia. |
+| `coleccion` | `varchar(255)` | SÍ | `NULL` | | *(Retirado de formularios de captura/edición/ver; preservado para historial y sincronización desde Préstamos).* |
 | `obtencion` | `varchar(255)` | SÍ | `NULL` | | Excavación arqueológica, donación, aseguramiento. |
 | `ubicacion_fisica` | `varchar(255)` | SÍ | `NULL` | | Museo donde se resguarda físicamente. |
 | `ubicacion_topografica`| `varchar(255)`| SÍ | `NULL` | | Vitrina, estante, sala o bóveda. |
@@ -104,16 +104,20 @@ Inventario de monedas coloniales, conmemorativas, fichas y medallas.
 | Nombre de Campo | Tipo de Dato | Nulo | Default | Clave | Descripción |
 | :--- | :--- | :---: | :---: | :---: | :--- |
 | `id_acervo_numismatica`| `int` | NO | *Auto Inc* | **PRI** | Identificador primario de la pieza numismática. |
-| `id_modulo` | `int` | NO | `3` | MUL | Código de módulo (`3` = Numismática). |
+| `id_modulo` | `int` | NO | `4` | MUL | Código de módulo (`4` = Numismática). |
 | `codigo_interno` | `varchar(255)` | SÍ | `NULL` | | Clave de control institucional. |
 | `no_inventario` | `varchar(255)` | SÍ | `NULL` | | Folio oficial de inventario de bienes muebles. |
-| `fotografia` | `varchar(255)` | SÍ | `NULL` | | Fotografía general de la pieza. |
+| `fotografia` | `varchar(255)` | SÍ | `NULL` | | Nombre de archivo de fotografía en `/assets/uploads/`. |
 | `tipo_obra` | `varchar(255)` | SÍ | `NULL` | | Moneda, medalla conmemorativa, ficha, billete. |
 | `ensayador` | `varchar(50)` | SÍ | `NULL` | | Siglas o nombre del ensayador oficial de la ceca. |
 | `denominacion` | `varchar(255)` | SÍ | `NULL` | | Valor nominal histórico (ej. 8 Reales, 1 Escudo, 1 Peso). |
+| `tecnica` | `varchar(255)` | SÍ | `NULL` | | Técnica de manufactura (*Acuñación y Metalurgia* / *Impresión y Papel*), sincronizada dinámicamente con `material`. |
 | `material` | `varchar(255)` | SÍ | `NULL` | | Oro, plata, cobre, vellón, bronce, papel moneda. |
 | `fecha_epoca` | `varchar(255)` | SÍ | `NULL` | | Año de acuñación o periodo virreinal/republicano. |
-| `dimensiones` | `varchar(255)` | SÍ | `NULL` | | Diámetro en mm y grosor / espesor. |
+| `cm` | `varchar(255)` | SÍ | `NULL` | | Dimensiones bidimensionales (billetes, documentos fiduciarios). |
+| `medidas` | `varchar(1000)` | SÍ | `NULL` | | Medidas tridimensionales (diámetro, grosor, peso). |
+| `dimensiones` | `varchar(255)` | SÍ | `NULL` | | Campo histórico sincronizado con la dimensión activa. |
+| `coleccion` | `varchar(255)` | SÍ | `NULL` | | Colección asignada (sincronizable desde Préstamos y Transferencias). |
 | `ubicacion_fisica` | `varchar(255)` | SÍ | `NULL` | | Museo o sede custodio. |
 | `ubicacion_topografica`| `varchar(255)`| SÍ | `NULL` | | Vitrina, caja numismática, gaveta, nivel. |
 | `estado_conservacion` | `varchar(255)` | SÍ | `NULL` | | Estado: Excelente, Bueno, Regular, Malo, En Restauración. |
@@ -138,30 +142,38 @@ Registro jurídico y de movilidad física de obras del patrimonio.
 | Nombre de Campo | Tipo de Dato | Nulo | Default | Clave | Descripción |
 | :--- | :--- | :---: | :---: | :---: | :--- |
 | `id_movimiento` | `int` | NO | *Auto Inc* | **PRI** | Identificador primario del movimiento. |
-| `folio_movimiento` | `varchar(50)` | NO | *(Ninguno)* | **UNI** | Folio único institucional (ej. `MOV-2026-0001`). |
-| `tipo_movimiento` | `enum(...)` | NO | *(Ninguno)* | | `'prestamo_temporal'`, `'transferencia_definitiva'`. |
+| `folio` | `varchar(50)` | NO | *(Ninguno)* | **UNI** | Folio único institucional (`PRE-YYYY-XXXX` o `TRA-YYYY-XXXX`). |
+| `tipo_movimiento` | `enum(...)` | NO | *(Ninguno)* | | `'prestamo'`, `'transferencia'`. |
 | `tipo_acervo` | `varchar(50)` | NO | *(Ninguno)* | MUL | Discriminador: `'general'`, `'arqueologico'`, `'numismatica'`. |
 | `id_pieza` | `int` | NO | *(Ninguno)* | MUL | ID de la pieza en su respectiva tabla de acervo. |
-| `codigo_interno_pieza`| `varchar(100)`| SÍ | `NULL` | | Código patrimonial estático al momento de mover. |
-| `titulo_pieza` | `varchar(255)` | SÍ | `NULL` | | Título estático de la pieza al momento de mover. |
+| `codigo_interno_pieza`| `varchar(100)`| SÍ | `NULL` | | Código patrimonial al momento del movimiento. |
+| `titulo_pieza` | `varchar(255)` | SÍ | `NULL` | | Título o denominación de la pieza al momento del movimiento. |
+| `coleccion` | `varchar(255)` | SÍ | `NULL` | | Colección patrimonial asignada (sincronizada con la ficha de la pieza). |
 | `tipo_origen` | `varchar(100)` | NO | *(Ninguno)* | | `'institucional'`, `'externo'`. |
 | `lugar_origen` | `varchar(255)` | NO | *(Ninguno)* | | Recinto o museo emisor. |
+| `id_museo_origen` | `int` | SÍ | `NULL` | | ID del museo emisor (si aplica). |
 | `responsable_origen`| `varchar(255)` | SÍ | `NULL` | | Funcionario que entrega la custodia. |
 | `tipo_destino` | `varchar(100)` | NO | *(Ninguno)* | | `'institucional'`, `'externo'`. |
 | `lugar_destino` | `varchar(255)` | NO | *(Ninguno)* | | Recinto, museo o sede receptora. |
+| `id_museo_destino` | `int` | SÍ | `NULL` | MUL | ID del museo receptor facultado para dictaminar. |
 | `responsable_destino`| `varchar(255)` | SÍ | `NULL` | | Funcionario que asume la custodia receptora. |
 | `fecha_salida` | `date` | NO | *(Ninguno)* | MUL | Fecha oficial en que la pieza abandona el recinto. |
 | `fecha_devolucion_estimada`| `date` | SÍ | `NULL` | | Fecha programada de retorno (en préstamos temporales). |
 | `fecha_devolucion_real`| `datetime` | SÍ | `NULL` | | Fecha y hora en que se consuma el retorno físico. |
 | `motivo` | `text` | NO | *(Ninguno)* | | Causa de la movilidad (Exposición, restauración, etc.). |
 | `no_oficio_autorizacion`| `varchar(150)`| SÍ | `NULL` | | Número de oficio de autorización de la Secretaría. |
+| `archivo_oficio` | `varchar(255)` | SÍ | `NULL` | | Archivo digital del oficio en `assets/uploads/oficios_movimientos/`. |
 | `condiciones_entrega`| `text` | SÍ | `NULL` | | Dictamen de estado físico de la obra al salir. |
 | `condiciones_devolucion`| `text` | SÍ | `NULL` | | Dictamen de estado físico de la obra al reingresar. |
-| `lugar_devolucion` | `varchar(255)` | SÍ | `NULL` | | Recinto o bóveda donde se recibe la obra de regreso. |
+| `lugar_devolucion` | `varchar(255)` | SÍ | `NULL` | | Sede de reincorporación fija (bloqueada al origen de la pieza). |
 | `observaciones` | `text` | SÍ | `NULL` | | Notas adicionales o justificación de cancelación. |
-| `estatus` | `enum(...)` | NO | `'activo'` | MUL | `'activo'`, `'devuelto'`, `'completada'`, `'cancelado'`. |
+| `estatus` | `enum(...)` | NO | `'pendiente_aprobacion'` | MUL | `'pendiente_aprobacion'`, `'activo'`, `'devuelto'`, `'completada'`, `'declinado'`, `'cancelado'`. |
 | `id_usuario_registro`| `int` | NO | *(Ninguno)* | | ID del usuario que dio de alta el movimiento. |
 | `id_usuario_devolucion`| `int` | SÍ | `NULL` | | ID del usuario que registró la devolución física. |
+| `id_usuario_dictamen` | `int` | SÍ | `NULL` | | ID del administrador receptor o Super Admin que aceptó o declinó. |
+| `fecha_dictamen` | `datetime` | SÍ | `NULL` | | Fecha y hora del dictamen de aceptación o rechazo. |
+| `motivo_declinacion` | `text` | SÍ | `NULL` | | Justificación obligatoria cuando el estatus pasa a `'declinado'`. |
+| `observaciones_dictamen` | `text` | SÍ | `NULL` | | Observaciones registradas durante la recepción. |
 | `created_at` | `timestamp` | SÍ | `CURRENT_TIMESTAMP` | | Fecha de creación del registro. |
 | `updated_at` | `timestamp` | SÍ | `NULL` | | Marca de última actualización. |
 
@@ -192,14 +204,16 @@ Bitácora forense e inmutable de eventos en la plataforma.
 
 ### 6.1. `bee_roles`
 - `id` (`int`, PK, Auto Inc)
-- `nombre` (`varchar(100)`): Nombre legible (Super Administrador, Administrador, Capturista, Lector General).
-- `slug` (`varchar(100)`): Identificador clave (`super-administrador`, `administrador`, `capturista`, `lector-general`).
+- `nombre` (`varchar(100)`): Nombre oficial (8 roles actuales: *Super Administrador*, *Administrador*, *Capturista/Lector Acervo General*, *Capturista/Lector Acervo Arqueológico*, *Capturista/Lector Acervo Numismático*).
+- `slug` (`varchar(100)`): Identificador clave (`super-administrador`, `administrador`, `capturista-acervo-general`, `lector-acervo-general`, `capturista-acervo-arqueologico`, `lector-acervo-arqueologico`, `capturista-acervo-numismatico`, `lector-acervo-numismatico`).
 - `creado` (`datetime`): Fecha de creación del rol.
+- `created_by` (`int`, MUL, SÍ): ID del usuario creador del rol.
+- `id_museo` (`int`, MUL, SÍ): Recinto asociado si aplica.
 
 ### 6.2. `bee_permisos`
-- `id` (`int`, PK, Auto Inc)
+- `id` (`int`, PK, Auto Inc): 29 permisos oficiales (IDs `1` y `10`–`37`).
 - `nombre` (`varchar(100)`): Nombre descriptivo de la acción.
-- `slug` (`varchar(100)`): Identificador programmatico (`ver_acervo_general`, `registrar_acervo_general`, etc.).
+- `slug` (`varchar(100)`): Identificador programático (`ver_acervo_general`, `ver_colecciones_prestamos`, `importar_acervo`, etc.).
 - `descripcion` (`varchar(255)`): Explicación del privilegio.
 - `creado` (`datetime`): Fecha de alta del permiso.
 
@@ -210,13 +224,14 @@ Bitácora forense e inmutable de eventos en la plataforma.
 
 ### 6.4. `bee_users`
 - `id` (`int`, PK, Auto Inc)
-- `nombre` (`varchar(255)`): Nombre completo del funcionario.
-- `usuario` (`varchar(255)`): Nombre de usuario único para inicio de sesión.
-- `password` (`varchar(255)`): Hash seguro de contraseña (`password_hash` con algoritmo bcrypt).
-- `email` (`varchar(255)`): Correo institucional.
 - `id_role` (`int`, FK a `bee_roles.id`): Rol asignado.
-- `status` (`tinyint(1)`): `1` Activo, `0` Suspendido.
-- `creado` (`datetime`): Fecha de alta.
+- `id_museo` (`int`, FK a `museos.id_museo`, SÍ): Museo de adscripción del funcionario (heredado automáticamente para usuarios creados por un Administrador).
+- `auth_token` (`varchar(255)`, SÍ): Token de sesión/autenticación.
+- `username` (`varchar(255)`, SÍ): Nombre de usuario único para inicio de sesión.
+- `password` (`varchar(255)`, SÍ): Hash `PASSWORD_BCRYPT` generado sobre `$password . AUTH_SALT`.
+- `email` (`varchar(255)`, SÍ): Correo institucional.
+- `created_at` (`datetime`, SÍ): Fecha de alta.
+- `created_by` (`int`, SÍ): ID del usuario administrador que creó la cuenta.
 
 ---
 

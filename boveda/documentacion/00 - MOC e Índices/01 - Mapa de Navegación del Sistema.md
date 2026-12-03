@@ -1,8 +1,8 @@
 ---
 title: Mapa de Navegación del Sistema
 type: guide
-project: Sistema de Gestión de Acervo Cultural
-date: 2026-11-05
+project: SIPAC - Sistema de Inventario Para el Acervo Cultural
+date: 2026-12-02
 tags:
   - navegacion
   - arquitectura
@@ -85,23 +85,23 @@ A continuación se detalla la correspondencia entre las URIs del sistema, los m�
 
 ## 3. Matriz de Permisos por Rol
 
-El sistema implementa 4 roles predefinidos con diferentes alcances de navegación:
+El sistema implementa **8 roles oficiales** en `bee_roles` (2 roles administrativos transversales y 6 perfiles operativos especializados por fondo del acervo: Capturista y Lector para General, Arqueológico y Numismático), gobernados dinámicamente por **29 permisos granulares** en `bee_permisos`:
 
 ```mermaid
 graph LR
     subgraph Roles
-        SA["Super Administrador"]
-        AD["Administrador"]
-        CP["Capturista"]
-        LG["Lector General"]
+        SA["Super Administrador (29 permisos)"]
+        AD["Administrador (25 permisos)"]
+        CP["Capturistas por Acervo (Gen / Arq / Num)"]
+        LG["Lectores por Acervo (Gen / Arq / Num)"]
     end
 
     subgraph Modulos
-        M_Admin["Gestión del Sistema (Roles, Usuarios, Auditoría)"]
-        M_Rev["Bandeja de Revisión"]
-        M_Mov["Préstamos y Transferencias"]
-        M_Reg["Registro y Edición de Piezas"]
-        M_Con["Consulta y Fichas Técnicas"]
+        M_Admin["Gestión del Sistema (Roles, Usuarios, Auditoría, Catálogos)"]
+        M_Rev["Bandeja de Revisión e Importador Masivo"]
+        M_Mov["Préstamos, Transferencias y Explorador de Colecciones"]
+        M_Reg["Registro y Edición de Piezas del Acervo Asignado"]
+        M_Con["Consulta y Fichas Técnicas PDF"]
     end
 
     SA --> M_Admin
@@ -110,6 +110,7 @@ graph LR
     SA --> M_Reg
     SA --> M_Con
 
+    AD --> M_Admin
     AD --> M_Rev
     AD --> M_Mov
     AD --> M_Reg

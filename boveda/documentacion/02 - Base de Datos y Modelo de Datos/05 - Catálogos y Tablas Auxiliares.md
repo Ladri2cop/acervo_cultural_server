@@ -1,8 +1,8 @@
 ---
 title: Catálogos y Tablas Auxiliares
 type: database
-project: Sistema de Gestión de Acervo Cultural
-date: 2026-11-25
+project: SIPAC - Sistema de Inventario Para el Acervo Cultural
+date: 2026-12-02
 tags:
   - catalogos
   - museos
@@ -219,10 +219,10 @@ Normalizado a los 3 valores oficiales de la Subdirección de Acervo Cultural:
 ---
 
 ### 2.6. Colecciones Patrimoniales (`colecciones`)
-Catálogo maestro institucional implementado conforme a la relación oficial de 29 colecciones del acervo cultural (`boveda/Colecciones (1).docx`), administrable desde `/admin/catalogos?cat=colecciones` y vinculado directamente al combo box interactivo del módulo de [[05 - Gestión de Préstamos y Transferencias]]:
+Catálogo maestro institucional con **32 registros activos** en base de datos (las 29 colecciones base de `boveda/Colecciones (1).docx` más las 3 disciplinas taxonómicas de Historia Natural: *Osteología*, *Rocas y minerales* y *Taxidermia*), administrable desde `/admin/catalogos?cat=colecciones` y vinculado al combo box del módulo de [[05 - Gestión de Préstamos y Transferencias]]:
 1. **Arqueológico**
 2. **Arte Moderno**
-3. **Historia Natural** (comprende las disciplinas y áreas de *Osteología*, *Rocas y minerales* y *Taxidermia*)
+3. **Historia Natural**
 4. **Numismática**
 5. **Objeto Histórico**
 6. **Siglo XV**
@@ -249,6 +249,9 @@ Catálogo maestro institucional implementado conforme a la relación oficial de 
 27. **Cartonería**
 28. **Alfarería**
 29. **Documentos**
+30. **Osteología** *(Sección Historia Natural)*
+31. **Rocas y minerales** *(Sección Historia Natural)*
+32. **Taxidermia** *(Sección Historia Natural)*
 
 #### Estructura en el Combo Box de Movimientos:
 Para optimizar la usabilidad en préstamos y transferencias:

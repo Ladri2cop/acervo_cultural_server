@@ -1,10 +1,10 @@
 ---
 title: 08 - Importador Masivo de Acervo por Excel y CSV
 type: manual-usuario
-project: Sistema de Gestión de Acervo Cultural
+project: SIPAC - Sistema de Inventario Para el Acervo Cultural
 section: Operación del Sistema
-version: 1.5.8-custom
-date: 2026-11-26
+version: 2.0.3
+date: 2026-12-02
 tags:
   - manual-usuario
   - importador-masivo

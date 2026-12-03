@@ -174,14 +174,14 @@ flowchart LR
 
 ### 8.1. Navegación por Pestañas del Módulo y Permiso RBAC
 - **Pestaña 1 - Movimientos de Préstamos y Transferencias**: Contiene los indicadores KPI, semáforo de vencimientos, filtros rápidos y la tabla histórica de movimientos institucionales (controlada por `ver_prestamos_transferencias`).
-- **Pestaña 2 - Colecciones y Piezas del Acervo**: Integra un explorador maestro-detalle que permite consultar en vivo las 39,520 piezas registradas en el acervo institucional agrupadas por su colección asignada (controlada de manera granular por el permiso `ver_colecciones_prestamos`). Dispone de un contador en tiempo real en la propia pestaña (`badge-total-piezas-tab`).
+- **Pestaña 2 - Colecciones y Piezas del Acervo**: Integra un explorador maestro-detalle que permite consultar en vivo las **39,522 piezas** registradas en el acervo institucional agrupadas por su colección asignada (controlada de manera granular por el permiso `ver_colecciones_prestamos`). Dispone de un contador en tiempo real en la propia pestaña (`badge-total-piezas-tab`).
 
 ### 8.2. Estadísticas Globales de Colecciones
 En la parte superior del explorador se visualizan cuatro tarjetas de métricas analíticas:
-1. **Total Piezas Patrimoniales**: Volumen total de piezas culturales disponibles en la base de datos (39,520).
+1. **Total Piezas Patrimoniales**: Volumen total de piezas culturales disponibles en la base de datos (39,522).
 2. **Acervo General**: Recuento de piezas de arte, historia, mobiliario, libros, textiles, etc. (19,240).
-3. **Arqueología**: Recuento individual de bienes del acervo arqueológico (11,314).
-4. **Numismática**: Recuento individual de piezas del acervo numismático (8,966).
+3. **Arqueología**: Recuento individual de bienes del acervo arqueológico (11,315).
+4. **Numismática**: Recuento individual de piezas del acervo numismático (8,967).
 
 ### 8.3. Directorio de Colecciones (Panel Izquierdo)
 - **Búsqueda Dinámica**: Campo de texto para filtrar colecciones en tiempo real sin recargar la página.

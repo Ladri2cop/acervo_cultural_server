@@ -1,8 +1,8 @@
 ---
 title: Visión General y Objetivos del Proyecto
 type: overview
-project: Sistema de Gestión de Acervo Cultural
-date: 2026-11-05
+project: SIPAC - Sistema de Inventario Para el Acervo Cultural
+date: 2026-12-02
 tags:
   - introduccion
   - objetivos
@@ -12,12 +12,12 @@ tags:
 # 🏛️ Visión General y Objetivos del Proyecto
 
 ## 1. Contexto Institucional
-El **Sistema de Gestión de Acervo Cultural** es una plataforma tecnológica institucional desarrollada para la **Secretaría de Cultura y Turismo**. Su propósito primordial es salvaguardar, registrar, clasificar, auditar y controlar el patrimonio material custodiado en los diversos museos, galerías, casas de cultura y recintos históricos bajo su jurisdicción.
+El **Sistema de Inventario Para el Acervo Cultural (SIPAC)** es una plataforma tecnológica institucional desarrollada para la **Secretaría de Cultura y Turismo del Gobierno del Estado de México**. Su propósito primordial es salvaguardar, registrar, clasificar, auditar y controlar el patrimonio material custodiado en los 31 museos, galerías, centros regionales de cultura y recintos históricos bajo su jurisdicción.
 
-El acervo patrimonial del estado abarca miles de bienes clasificados en tres grandes categorías especializadas:
-1. **Acervo General**: Obras de arte plástico y visual (pintura, escultura, grabado, textiles, mobiliario histórico, piezas mixtas).
-2. **Acervo Arqueológico**: Vestigios prehispánicos, piezas cerámicas, líticas y entierros con registro y cotejo de número oficial INAH (Instituto Nacional de Antropología e Historia).
-3. **Acervo Numismático**: Monedas, medallas conmemorativas, fichas de hacienda y papel moneda de trascendencia histórica, catalogadas con precisión por ensayador, ceca, anverso y reverso.
+El acervo patrimonial del estado abarca **39,522 bienes culturales aprobados** clasificados en tres grandes categorías especializadas:
+1. **Acervo General** (19,240 piezas): Obras de arte plástico y visual (pintura, escultura, grabado, textiles, mobiliario histórico, piezas mixtas).
+2. **Acervo Arqueológico** (11,315 piezas): Vestigios prehispánicos, piezas cerámicas, líticas y entierros con registro y cotejo de número oficial INAH (Instituto Nacional de Antropología e Historia).
+3. **Acervo Numismático** (8,967 piezas): Monedas, medallas conmemorativas, fichas de hacienda y papel moneda de trascendencia histórica, catalogadas con precisión por técnica de manufactura, ensayador, ceca, anverso y reverso.
 
 ---
 
@@ -45,34 +45,38 @@ El acervo patrimonial del estado abarca miles de bienes clasificados en tres gra
 
 ```mermaid
 mindmap
-  root((Sistema Acervo Cultural))
+  root((SIPAC - Acervo Cultural))
     Registro y Catalogación
       Acervo General
-        Bidimensional (cm)
-        Tridimensional (medidas)
+        Bidimensional - cm
+        Tridimensional - medidas
         Ubicación física en museos
         Ubicación topográfica
       Acervo Arqueológico
         No. Registro INAH
         Técnicas de manufactura y decoración
       Acervo Numismático
-        Ensayador y denominación
-        Anverso (Cara A) y Reverso (Cara B)
+        Técnica, ensayador y denominación
+        Anverso Cara A y Reverso Cara B
     Revisión de Acervo
       Semáforo de Validación
       Observaciones de corrección
       Historial de versiones
     Movilidad de Acervo
-      Préstamos temporales
-      Transferencias definitivas
-      Devolución e inspección de estado
+      Préstamos temporales y semáforo de plazos
+      Transferencias definitivas y dictamen receptor
+      Explorador interactivo de colecciones y piezas
+      Bloqueo de movimientos simultáneos
+    Catálogos e Ingesta Masiva
+      8 Catálogos Maestros con borrado lógico
+      Importador Masivo Excel y CSV con validaciones
     Auditoría Forense
-      Snapshots JSON
-      Trazabilidad de IPs
+      Snapshots JSON y trazabilidad de IPs
+      Paginación compacta
     Reportes y Salidas
-      Fichas técnicas museográficas
-      Exportación a Excel
-      Exportación a PDF con logotipos oficiales
+      Visor modal de Ficha Técnica PDF
+      Exportación masiva a Excel XLSX
+      Exportación masiva a PDF vectorial - 10,000 piezas por parte
 ```
 
 ---

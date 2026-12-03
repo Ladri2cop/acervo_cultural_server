@@ -1,8 +1,8 @@
 ---
 title: Despliegue, Servidor y Mantenimiento
 type: technical
-project: Sistema de Gestión de Acervo Cultural
-date: 2026-11-05
+project: SIPAC - Sistema de Inventario Para el Acervo Cultural
+date: 2026-12-02
 tags:
   - despliegue
   - apache
@@ -78,15 +78,19 @@ sudo chown -R www-data:www-data /var/www/html/ACERVO_CULTURAL
 find /var/www/html/ACERVO_CULTURAL/ -type d -exec chmod 755 {} \;
 find /var/www/html/ACERVO_CULTURAL/ -type f -exec chmod 644 {} \;
 
-# Directorio de subida de imágenes con permisos de escritura
+# Directorio de subida de imágenes y oficios con permisos de escritura
 chmod -R 775 /var/www/html/ACERVO_CULTURAL/assets/uploads/
 ```
+
+### 2.1. Caché Temporal de PDFs e Imágenes (`/tmp/sipac_pdf_cache/`)
+- El sistema crea y administra automáticamente `/tmp/sipac_pdf_cache/` (`img/`, `fichas/`, `reportes/`) bajo el usuario del servidor web (`www-data`) para acelerar fichas técnicas y reportes masivos.
+- Si se ejecutan pruebas o scripts CLI como otro usuario del sistema, conviene limpiar `/tmp/sipac_pdf_cache` (`sudo rm -rf /tmp/sipac_pdf_cache`) para que Apache lo regenere con propiedad `www-data:www-data`.
 
 ---
 
 ## 3. Parámetros de Entorno PHP (`php.ini`)
 
-Valores recomendados para el entorno de producción en `/etc/php/8.x/apache2/php.ini`:
+Valores recomendados para el entorno de producción en `/etc/php/8.3/apache2/php.ini`:
 
 ```ini
 ; Rendimiento y Capacidad de Carga

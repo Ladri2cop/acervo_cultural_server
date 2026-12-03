@@ -1,8 +1,8 @@
 ---
 title: Componentes Frontend, Estilos CSS y JavaScript
 type: technical
-project: Sistema de Gestión de Acervo Cultural
-date: 2026-11-05
+project: SIPAC - Sistema de Inventario Para el Acervo Cultural
+date: 2026-12-02
 tags:
   - frontend
   - css
@@ -23,11 +23,14 @@ Cada módulo de vista cuenta con su propio controlador de cliente:
 
 ```text
 assets/js/admin/
-├── admin.js                    # Inicializaciones globales, eventos de dropdowns y modales
-├── acervo.js                   # Búsqueda AJAX, paginación y modal de edición de catálogo
-├── registrar.js                # Lógica del conmutador 2D/3D y toggle de sede externa
-├── revision.js                 # Bandeja de revisión, confirmaciones con SweetAlert2
-└── prestamos_transferencias.js # Asignación de piezas, fechas, retorno y anulación
+├── admin.js                    # Monitor de inactividad (30 min), interceptor AJAX 401, dropdowns/modales
+├── acervo.js                   # Catálogo AJAX, filtro Técnica↔Material en edición, Visor Modal PDF (Blob) y exportación PDF por partes
+├── registrar.js                # Formularios dinámicos por bloques, conmutador 2D/3D, toggle sede externa y filtro Técnica↔Material
+├── revision.js                 # Bandeja de revisión, evaluaciones de semáforo con SweetAlert2 y Mis Registros
+├── prestamos.js                # Movimientos, visor modal de oficios, bloqueo simultáneo y devolución fija
+├── prestamos_transferencias.js # Explorador maestro-detalle de colecciones y piezas (incl. búsqueda global)
+├── catalogos.js                # Administración de los 8 catálogos maestros, píldoras por disciplina y baja/restauración lógica
+└── Chart.min.js                # Gráficas analíticas del Dashboard
 ```
 
 ---
@@ -205,7 +208,19 @@ Sustituye la captura de texto manual por un combo box inteligente con recuperaci
 
 ---
 
-## 8. Referencias Cruzadas
+## 8. Visor Modal de Ficha Técnica PDF, Descarga en `Blob` y Filtro Técnica ↔ Material (`acervo.js`, `registrar.js`)
+
+1. **Visor Modal de Ficha Técnica (`abrirVisorFichaTecnica` en `acervo.js`)**:
+   - Usa `fetch` con `AbortController` para descargar `admin/ficha_tecnica` una sola vez como `Blob` (`URL.createObjectURL(blob)`).
+   - Asigna el mismo `Blob` URL al visor `#visor-ficha-iframe` y a los botones `#btn-descargar-ficha-visor` y `#btn-abrir-ficha-pestana`, logrando descargas en **0 ms** sin doble renderizado y revocando el objeto en memoria al cerrar `#modalVisorFichaTecnica`.
+2. **Exportación Masiva a PDF por Partes (`acervo.js`)**:
+   - Consulta `admin/exportar_pdf?count_only=1` (bloques de 10,000 registros), despliega botones directos por parte dentro de SweetAlert2 y ejecuta descargas limpias vía `fetch` + `Blob` sin abrir pestañas en blanco.
+3. **Filtrado Dinámico Técnica ↔ Material**:
+   - `inicializarFiltroTecnicaMaterial()` (`registrar.js`) e `inicializarFiltrosTecnicaMaterialEdicion()` (`acervo.js`) sincronizan los `<optgroup>` de técnica y material en los tres acervos preservando los valores históricos en la carga inicial.
+
+---
+
+## 9. Referencias Cruzadas
 - Consulta los endpoints que alimentan estos scripts: [[04 - Endpoints AJAX y API Interna]]
 - Conoce la operación de usuario del formulario: [[03 - Registro y Edición de Piezas Culturales]]
 - Guía de navegación general: [[01 - Mapa de Navegación del Sistema]]

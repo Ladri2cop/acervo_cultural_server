@@ -1,8 +1,8 @@
 ---
 title: Preguntas Frecuentes y Solución de Problemas (FAQ)
 type: reference
-project: Sistema de Gestión de Acervo Cultural
-date: 2026-11-05
+project: SIPAC - Sistema de Inventario Para el Acervo Cultural
+date: 2026-12-02
 tags:
   - faq
   - soporte
@@ -21,8 +21,8 @@ Esta sección reúne las dudas operativas más comunes de los usuarios y una gu�
 ### P1. ¿Por qué una pieza que acabo de registrar no aparece en el Catálogo General de consulta?
 > **Respuesta**: Al registrar una pieza, esta ingresa automáticamente con estatus **"Pendiente"** (marcador azul). Para evitar que información incompleta se publique en el inventario oficial, las obras solo aparecen en el catálogo general una vez que un revisor o administrador las haya evaluado y autorizado mediante el botón verde del **Semáforo de Revisión**.
 
-### P2. ¿Dónde quedaron los campos "Materia" y "Colección" en Acervo General?
-> **Respuesta**: Por disposición de la normativa técnica institucional, se simplificó el formulario para eliminar duplicidad. La composición de la obra se registra de manera unificada en el campo **Material** (ej. *Óleo sobre lienzo*, *Bronce*, *Madera estofada*).
+### P2. ¿Dónde quedaron los campos "Materia" y "Colección" en los formularios de Acervo?
+> **Respuesta**: Por disposición normativa e institucional, se homologaron los formularios de **Acervo General**, **Acervo Arqueológico** y **Acervo Numismático** retirando los campos redundantes *Materia* y *Colección* de las vistas de registro, edición y detalle. La constitución física se captura en **Material** (vinculado dinámicamente con **Técnica**), mientras que la asignación oficial de colección se administra desde el módulo de Préstamos y Transferencias sin perder datos históricos.
 
 ### P3. ¿Cómo registro una obra que se encuentra en una dependencia fuera de los museos de la Secretaría?
 > **Respuesta**: En el campo **Ubicación Física**, despliega la lista y selecciona la última opción: **"Otro (Especificar sede externa o dependencia)"**. Se habilitará de inmediato un campo de texto adicional para que escribas el nombre exacto de la sede (ejemplo: *Secretaría de Finanzas - Despacho Principal* o *Galería de Arte Bicentenario*).
@@ -30,10 +30,13 @@ Esta sección reúne las dudas operativas más comunes de los usuarios y una gu�
 ### P4. Mi pieza fue devuelta con "Cambios Solicitados", ¿dónde veo qué debo corregir?
 > **Respuesta**: Ingresa a tu módulo de registro o catálogo, busca la pieza marcada en amarillo y pulsa en **"Editar Pieza"**. En la parte superior del formulario encontrarás una alerta amarilla destacada con las **Observaciones del Revisor**, detallando los puntos exactos que debes subsanar antes de reenviarla.
 
-### P5. ¿Por qué no puedo registrar un préstamo para una pieza específica?
-> **Respuesta**: El sistema implementa dos candados de seguridad patrimonial:
-> 1. Solo se pueden prestar piezas con dictamen **Aprobado**.
-> 2. Una pieza no puede prestarse si actualmente cuenta con otro préstamo con estatus **Activo** sin registrar retorno.
+### P5. ¿Por qué no puedo registrar un préstamo o transferencia para una pieza específica?
+> **Respuesta**: El sistema implementa dos candados estrictos de exclusividad patrimonial (validados tanto en interfaz como en servidor con HTTP `409 Conflict`):
+> 1. Solo se pueden movilizar piezas con dictamen **Aprobado**.
+> 2. Una pieza queda bloqueada mientras tenga otro movimiento vigente en estatus **Pendiente de Aprobación (en dictamen)** o **Préstamo Activo** sin devolución registrada.
+
+### P6. ¿Por qué la exportación masiva a PDF ahora genera solo 1 o 2 archivos?
+> **Respuesta**: A partir de la versión 2.0.3, `exportar_pdf()` utiliza el motor vectorial directo `Dompdf\Cpdf` en bloques de **10,000 piezas** (~1 segundo por parte), reduciendo drásticamente el número de partes (General: 2 partes, Arqueológico: 2 partes, Numismático: 1 solo PDF completo). Además, las fichas técnicas individuales se abren en visor modal con carga única en `Blob` y descarga instantánea.
 
 ---
 
@@ -87,10 +90,10 @@ Esta sección reúne las dudas operativas más comunes de los usuarios y una gu�
 
 ### Incidencia 5: Olvido de contraseña de Super Administrador
 - **Procedimiento de recuperación de emergencia vía consola**:
-  1. Conéctate a la terminal del servidor.
-  2. Genera un hash seguro mediante PHP CLI:
+  1. Conéctate a la terminal del servidor en `/var/www/html/ACERVO_CULTURAL`.
+  2. Genera un hash compatible (incluyendo obligatoriamente la constante `AUTH_SALT` definida en `app/core/settings.php`, ya que `loginController` valida `password_verify($password . AUTH_SALT, $hash)`):
      ```bash
-     php -r "echo password_hash('TuNuevaClave2026', PASSWORD_BCRYPT) . PHP_EOL;"
+     php -r "require 'app/core/settings.php'; echo password_hash('TuNuevaClave2026' . AUTH_SALT, PASSWORD_BCRYPT) . PHP_EOL;"
      ```
   3. Actualiza el usuario en MariaDB/MySQL:
      ```bash

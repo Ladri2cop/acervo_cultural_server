@@ -1,8 +1,8 @@
 ---
 title: Endpoints AJAX y API Interna
 type: technical
-project: Sistema de Gestión de Acervo Cultural
-date: 2026-11-05
+project: SIPAC - Sistema de Inventario Para el Acervo Cultural
+date: 2026-12-02
 tags:
   - ajax
   - api
@@ -35,6 +35,7 @@ Las respuestas de la API utilizan el tipo MIME `application/json; charset=UTF-8`
 - `401 Unauthorized`: Sesión expirada o no autenticada.
 - `403 Forbidden`: Permisos insuficientes (RBAC) para el recurso solicitado.
 - `404 Not Found`: Registro patrimonial o movimiento inexistente.
+- `409 Conflict`: Conflicto de exclusividad (por ejemplo, intentar registrar o aceptar un préstamo/transferencia para una pieza que ya tiene un movimiento `activo` o `pendiente_aprobacion`).
 - `500 Internal Error`: Excepción de base de datos o fallo de servidor.
 
 ---
@@ -60,7 +61,7 @@ Las respuestas de la API utilizan el tipo MIME `application/json; charset=UTF-8`
       "nombre_titulo_pieza": "Retrato de Sor Juana Inés de la Cruz",
       "cm": "65 x 50 cm",
       "medidas": null,
-      "fotografia": "assets/uploads/acervo/foto_sorjuana.jpg",
+      "fotografia": "pieza_ejemplo.jpg",
       "autor": "Miguel Cabrera (Círculo de)",
       "anio": "1750",
       "ubicacion_fisica": "Museo Virreinal de Zinacantepec",
@@ -83,13 +84,29 @@ Las respuestas de la API utilizan el tipo MIME `application/json; charset=UTF-8`
 - **Encabezado**: `multipart/form-data`
 - **Payload**: Campos actualizados de la pieza + archivo de fotografía (opcional).
 
-### 2.4. Exportación Masiva de Acervo a PDF (Optimizado)
-- **Ruta**: `POST /admin/exportar_acervo_pdf`
-- **Payload**: `tipo_acervo=general|arqueologico|numismatica&filtro_ubicacion=...&csrf=...`
-- **Arquitectura de Rendimiento (Versión 1.9.0)**:
-  - Generación de PDF optimizada mediante consultas SQL directas indexadas (sin instanciación redundante de modelos pesados).
-  - Procesamiento en bloques (chunking) de 500 registros para evitar el agotamiento de memoria RAM (`memory_limit`) y mitigar tiempos de espera en servidores web.
-  - Streaming directo al buffer de salida con cabeceras `Content-Type: application/pdf; filename=inventario_acervo_*.pdf`.
+### 2.4. Ficha Técnica Oficial en PDF (Visor Modal y Descarga)
+- **Ruta**: `GET /admin/ficha_tecnica`
+- **Parámetros Query**:
+  - `id` *(int, obligatorio)*: Identificador de la pieza.
+  - `tipo_acervo` *(string, obligatorio)*: `general` | `arqueologico` | `numismatica`.
+  - `download` *(0|1, opcional, default `0`)*: `0` devuelve `Content-Disposition: inline`; `1` fuerza `attachment`.
+- **Optimización (v2.0.3)**: Libera sesión (`session_write_close()`), redimensiona logotipos y fotos vía GD (`optimizarImagenParaPdf` + caché `/tmp/sipac_pdf_cache/img`), cachea el PDF en `/tmp/sipac_pdf_cache/fichas` con invalidación automática y el frontend lo carga una sola vez en un `Blob` URL (descarga en 0 ms).
+
+### 2.5. Exportación Masiva de Acervo a PDF (Motor Vectorial 10,000 Piezas)
+- **Ruta**: `GET /admin/exportar_pdf`
+- **Permiso**: `exportar_pdf` (ID 23).
+- **Parámetros Query**:
+  - `tipo_registro`: `general` | `arqueologico` | `numismatica`.
+  - `search`, `ubicacion`, `anio`, `cultura` *(opcionales)*: Filtros activos de la vista.
+  - `count_only=1` *(opcional)*: Devuelve JSON rápido (`total`, `limit: 10000`, `total_partes`) para construir el modal de descarga.
+  - `parte` *(int, default `1`)*: Número de bloque de 10,000 registros a exportar.
+- **Arquitectura de Rendimiento (v2.0.3)**:
+  - Utiliza `BeePdf::renderReporteTabular()` sobre `Dompdf\Cpdf` directo en tiempo lineal $O(N)$ con soporte completo de acentos UTF-8/WinAnsi.
+  - Genera bloques de hasta **10,000 piezas** en ~0.85–1.26 s (24–28 MB RAM), libera sesión (`session_write_close()`), cachea en `/tmp/sipac_pdf_cache/reportes` y envía `Content-Type: application/pdf` con `Content-Length`.
+
+### 2.6. Exportación Masiva a Excel
+- **Ruta**: `GET /admin/exportar_excel`
+- **Permiso**: `exportar_excel` (ID 22). Respeta los mismos filtros (`tipo_registro`, `search`, `ubicacion`, `anio`, `cultura`) y entrega archivo `.xlsx` vía PhpSpreadsheet.
 
 ---
 
@@ -104,7 +121,7 @@ sequenceDiagram
 
     Admin->>JS: Clic en "Aprobar Pieza"
     JS->>API: POST /admin/autorizar_pieza { id: 12, tipo_acervo: "general" }
-    API->>API: Valida permiso 'admin-access'
+    API->>API: Valida permiso 'dictaminar_acervo' y check_museo_tenancy()
     API->>API: UPDATE ... SET estatus_revision = 'aprobado'
     API->>API: Registra entrada en tabla auditoria
     API-->>JS: { status: 200, msg: "Pieza aprobada correctamente" }
@@ -175,20 +192,23 @@ sequenceDiagram
 - **Respuesta**: Lista de coincidencias con ID, código interno, título y ubicación actual para alimentar el combo Select2.
 
 ### 4.2. Registro de Nuevo Movimiento
-- **Ruta**: `POST /admin/post_crear_movimiento`
+- **Ruta**: `POST /admin/post_crear_movimiento` (`multipart/form-data`)
+- **Permiso**: `registrar_prestamo_transferencia` (ID 28).
 - **Payload Form**:
-  - `tipo_movimiento`: `prestamo_temporal` | `transferencia_definitiva`
+  - `tipo_movimiento`: `prestamo` | `transferencia`
   - `tipo_acervo`: `general` | `arqueologico` | `numismatica`
   - `id_pieza`: `12`
-  - `lugar_origen`: `Museo de Bellas Artes`
-  - `responsable_origen`: `Lic. Juan Pérez`
-  - `lugar_destino`: `Centro Cultural Mexiquense Bicentenario`
-  - `responsable_destino`: `Mtra. Ana Gómez`
-  - `fecha_salida`: `2026-11-10`
-  - `fecha_devolucion_estimada`: `2027-02-15` (requerido si es temporal)
-  - `motivo`: `"Exposición Temporal: Retrospectiva del Paisaje"`
-  - `no_oficio_autorizacion`: `"SCyT/DGM/2026/0458"`
-  - `condiciones_entrega`: `"Enmarcado en perfecto estado, sin faltantes de soporte"`
+  - `coleccion`: Nombre oficial de colección (sincronizado automáticamente en la ficha de la pieza)
+  - `lugar_origen`, `responsable_origen`, `lugar_destino`, `responsable_destino`
+  - `fecha_salida`, `fecha_devolucion_estimada` (requerida si es préstamo)
+  - `motivo`, `no_oficio_autorizacion`, `condiciones_entrega`
+  - `archivo_oficio` *(archivo obligatorio: `.pdf`, `.doc`, `.docx`, `.jpg`, `.png`, máx. 20 MB)*
+- **Respuesta `409 Conflict`**: Si la pieza ya cuenta con un movimiento `pendiente_aprobacion` o `activo`.
+
+### 4.2.1. Dictamen de Movimiento (Aceptar / Declinar)
+- **Rutas**: `POST /admin/post_aceptar_movimiento` y `POST /admin/post_declinar_movimiento`
+- **Permiso**: `dictaminar_prestamo_transferencia` (ID 29) + validación de sede receptora (`id_museo_destino`) o Super Administrador.
+- **Efectos**: Aceptar actualiza el estatus a `activo` o `completada` y traslada la ubicación física; declinar exige `motivo_declinacion` y marca estatus `declinado`.
 
 ### 4.3. Registro de Retorno (Devolución)
 - **Ruta**: `POST /admin/post_devolver_prestamo`
@@ -213,22 +233,23 @@ sequenceDiagram
 
 ### 4.7. Resumen Consolidado de Colecciones y Recuento de Piezas
 - **Ruta**: `GET /admin/get_resumen_colecciones_piezas`
-- **Permisos Requeridos**: Acceso a préstamos (`user_can_access_prestamos()`).
+- **Permisos Requeridos**: `ver_colecciones_prestamos` (`user_can_view_colecciones_prestamos()`).
 - **Respuesta 200 JSON**:
   - `totales`: `total_piezas`, `total_general`, `total_arqueologico`, `total_numismatica`, `total_colecciones`.
   - `secciones`: Listados estructurados en `Colecciones`, `Historia Natural` y `Otras Colecciones`, con desglose por acervo (`total`, `general`, `arqueologico`, `numismatica`).
 
-### 4.8. Exploración Paginada de Piezas por Colección
+### 4.8. Exploración Paginada de Piezas por Colección (y Búsqueda Global)
 - **Ruta**: `GET /admin/get_piezas_coleccion_data`
+- **Permisos Requeridos**: `ver_colecciones_prestamos` (`user_can_view_colecciones_prestamos()`).
 - **Parámetros Query**:
-  - `coleccion`: Nombre de la colección (string obligatorio).
+  - `coleccion`: Nombre de la colección, o `__todas__` / vacío para **búsqueda global en todo el acervo** sin seleccionar colección previa.
   - `tipo_acervo`: `todos`, `general`, `arqueologico` o `numismatica`.
   - `search`: Término de búsqueda por título, código interno o ubicación.
   - `page`: Número de página (entero, default: 1).
   - `per_page`: Registros por página (entero, default: 12).
 - **Respuesta 200 JSON**:
   - `total`, `page`, `per_page`, `total_pages`.
-  - `piezas`: Array de registros con `id_pieza`, `tipo_acervo`, `codigo_interno`, `no_inventario`, `titulo`, `coleccion`, `ubicacion_fisica`, `estado_conservacion`, `fotografia_url` y `origen_detectado`.
+  - `piezas`: Array de registros con `id_pieza`, `tipo_acervo`, `codigo_interno`, `no_inventario`, `titulo`, `coleccion`, `ubicacion_fisica`, `estado_conservacion`, `fotografia_url`, `origen_detectado` y `movimiento_activo`.
 
 ### 4.9. Consulta de Ficha Técnica Extendida y Trazabilidad Histórica
 - **Ruta**: `GET /admin/get_detalle_pieza_acervo`

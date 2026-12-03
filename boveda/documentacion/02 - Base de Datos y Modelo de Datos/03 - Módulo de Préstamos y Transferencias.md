@@ -1,8 +1,8 @@
 ---
 title: Módulo de Préstamos y Transferencias
 type: database
-project: Sistema de Gestión de Acervo Cultural
-date: 2026-11-23
+project: SIPAC - Sistema de Inventario Para el Acervo Cultural
+date: 2026-12-02
 tags:
   - prestamos
   - transferencias
@@ -141,5 +141,8 @@ Para alimentar el nuevo apartado de exploración de colecciones dentro del módu
    - Provee las condiciones SQL personalizadas por catálogo para resolver con fidelidad las piezas asociadas a cada colección (considerando coincidencias exactas, prefijos cronológicos como `Siglo XX`, `s. XX`, disciplinas de historia natural, etc.).
 
 3. `PrestamosModel::getPiezasPorColeccion($coleccion, $tipoAcervo, $search, $page, $perPage)`:
-   - Construye la consulta unificada con paginación (`LIMIT`/`OFFSET`), filtrado por catálogo específico y búsqueda en tiempo real por código interno, número de inventario, título o ubicación física.
-   - Enriquecimiento automático de cada registro con su URL de fotografía (`fotografia_url`) y origen institucional resuelto (`origen_detectado`).
+   - Construye la consulta unificada con paginación (`LIMIT`/`OFFSET`), filtrado por catálogo específico y búsqueda en tiempo real por código interno, número de inventario, título o ubicación física. Cuando `$coleccion` es `'__todas__'` o vacío, permite **búsqueda global en todo el acervo** sin requerir colección previa.
+   - Enriquecimiento automático de cada registro con su URL de fotografía (`fotografia_url`), origen institucional resuelto (`origen_detectado`) y estado de bloqueo simultáneo (`movimiento_activo`) mediante `getMovimientosEnCursoMapa()`.
+
+4. **Control de Exclusividad (`getMovimientoEnCursoPieza`)**:
+   - Verifica antes de crear o aceptar un traslado que la pieza no tenga un movimiento vigente en estatus `pendiente_aprobacion` o `activo`, bloqueando movimientos simultáneos con HTTP `409 Conflict`.

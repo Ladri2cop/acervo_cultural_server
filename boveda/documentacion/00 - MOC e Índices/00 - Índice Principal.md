@@ -1,9 +1,9 @@
 ---
 title: Índice Principal - Bóveda de Documentación
 type: moc
-project: Sistema de Gestión de Acervo Cultural
-version: 1.5.8-custom
-date: 2026-11-05
+project: SIPAC - Sistema de Inventario Para el Acervo Cultural
+version: 2.0.3
+date: 2026-12-02
 tags:
   - indice
   - acervo-cultural
@@ -85,10 +85,10 @@ Esquema relacional, normalización y diccionario de almacenamiento:
 ### 3. Manual Técnico de Desarrollo
 Guía exhaustiva para ingenieros de software, administradores de sistemas y mantenedores:
 - [[01 - Controladores y Flujo de Peticiones]]: Desglose exhaustivo de `adminController.php`, orquestación de peticiones, validación de inputs y respuestas JSON.
-- [[02 - Modelos y Capa de Persistencia PDO]]: Clases modelo (`acervoGeneralModel`, `acervoArqueologicoModel`, `acervoNumismaticaModel`, `prestamosModel`, `userModel`) y clase base singleton `Db.php`.
-- [[03 - Sistema de Roles y Permisos (RBAC)]]: Matriz de privilegios, evaluación jerárquica (`user_can()`, `is_admin_user()`), sesiones seguras y control de accesos.
-- [[04 - Endpoints AJAX y API Interna]]: Especificación completa de contratos API, parámetros requeridos, respuestas HTTP y códigos de estado.
-- [[05 - Componentes Frontend, Estilos CSS y JavaScript]]: Arquitectura de módulos JS (`acervo.js`, `revision.js`, `prestamos_transferencias.js`, `registrar.js`), solución de renderizado con Popper (`strategy: fixed`), menú de acciones dropdown dinámico y hojas de estilo `custom-admin.css`.
+- [[02 - Modelos y Capa de Persistencia PDO]]: Clases modelo (`acervoGeneralModel`, `acervoArqueologicoModel`, `acervoNumismaticaModel`, `acervoModel`, `prestamosModel`, `catalogosModel`, `userModel`, `optionModel`) y clase base singleton `Db.php`.
+- [[03 - Sistema de Roles y Permisos (RBAC)]]: Matriz de 29 permisos y 8 roles oficiales, evaluación dinámica (`user_can()`, bypass exclusivo para `is_super_admin()`), sesiones seguras y tenencia por museo.
+- [[04 - Endpoints AJAX y API Interna]]: Especificación completa de contratos API, parámetros requeridos, respuestas HTTP y códigos de estado (incl. `409 Conflict` para préstamos simultáneos).
+- [[05 - Componentes Frontend, Estilos CSS y JavaScript]]: Arquitectura de módulos JS (`admin.js`, `acervo.js`, `registrar.js`, `revision.js`, `prestamos.js`, `prestamos_transferencias.js`, `catalogos.js`), solución de renderizado con Popper (`strategy: fixed`), visor modal de PDFs vía `Blob` y hojas de estilo `custom-admin.css`.
 - [[06 - Despliegue, Servidor y Mantenimiento]]: Configuración de Apache VirtualHost, directivas `.htaccess`, permisos de escritura en carpetas de uploads, respaldos MySQL y rotación de logs.
 
 ### 4. Manual de Usuario - Operación del Sistema

@@ -1,8 +1,8 @@
 ---
 title: Sistema de Roles y Permisos (RBAC)
 type: technical
-project: Sistema de Gestión de Acervo Cultural
-date: 2026-12-01
+project: SIPAC - Sistema de Inventario Para el Acervo Cultural
+date: 2026-12-02
 tags:
   - rbac
   - seguridad
@@ -32,18 +32,20 @@ erDiagram
         varchar nombre
         varchar slug
         datetime creado
+        int created_by FK
+        int id_museo FK
     }
 
     BEE_USERS {
         int id PK
-        varchar nombre
-        varchar usuario
-        varchar password
-        varchar email
         int id_role FK
         int id_museo FK
+        varchar auth_token
+        varchar username
+        varchar password
+        varchar email
+        datetime created_at
         int created_by FK
-        tinyint status
     }
 
     BEE_PERMISOS {
@@ -62,20 +64,26 @@ erDiagram
 
 ---
 
-## 2. Catálogo Oficial de Roles Institucionales
+## 2. Catálogo Oficial de Roles Institucionales (`bee_roles`)
 
-| ID | Nombre del Rol | Slug del Rol | Alcance y Responsabilidades |
-| :--- | :--- | :--- | :--- |
-| **1** | **Super Administrador** | `super-administrador` | Acceso irrestricto total. Configuración del sistema, auditoría, gestión de roles, usuarios y parámetros de base de datos. |
-| **2** | **Administrador** | `administrador` | Gestión de acervo y recintos. Aprobación/rechazo en semáforo, autorización de préstamos/transferencias, edición y exportaciones. |
-| **5** | **Capturista** | `capturista` | Personal operativo y técnico de museos. Registro de piezas, carga de fotografías, corrección de observaciones solicitadas. |
-| **6** | **Lector General** | `lector-general` | Personal de consulta, investigadores o directivos. Búsqueda y visualización de fichas técnicas sin privilegios de edición o alta. |
+La base de datos cuenta con **8 roles oficiales** (2 perfiles administrativos transversales y 6 perfiles operativos segregados por fondo del acervo):
+
+| ID | Nombre del Rol | Slug del Rol | Permisos | Alcance y Responsabilidades |
+| :---: | :--- | :--- | :---: | :--- |
+| **1** | **Super Administrador** | `super-administrador` | **29** | Acceso irrestricto global (`is_super_admin()`). Configuración del sistema, auditoría, roles, usuarios y operación sobre los 31 museos. |
+| **2** | **Administrador** | `administrador` | **25** | Gestión de acervo y recintos adscritos. Dictamen en semáforo, préstamos/transferencias, catálogos maestros, importación y exportaciones (sin `admin-access` ni `gestion_roles`). |
+| **5** | **Capturista Acervo General** | `capturista-acervo-general` | **3** | Consulta, registro y edición de piezas propias / con cambios solicitados en **Acervo General**. |
+| **6** | **Lector Acervo General** | `lector-acervo-general` | **1** | Consulta y fichas técnicas de piezas aprobadas en **Acervo General**. |
+| **9** | **Capturista Acervo Arqueológico** | `capturista-acervo-arqueologico` | **3** | Consulta, registro y edición de piezas propias / con cambios solicitados en **Acervo Arqueológico**. |
+| **10** | **Lector Acervo Arqueológico** | `lector-acervo-arqueologico` | **1** | Consulta y fichas técnicas de piezas aprobadas en **Acervo Arqueológico**. |
+| **11** | **Capturista Acervo Numismático** | `capturista-acervo-numismatico` | **3** | Consulta, registro y edición de piezas propias / con cambios solicitados en **Acervo Numismático**. |
+| **12** | **Lector Acervo Numismático** | `lector-acervo-numismatico` | **1** | Consulta y fichas técnicas de piezas aprobadas en **Acervo Numismático**. |
 
 ---
 
 ## 3. Matriz Oficial de Permisos (`bee_permisos`)
 
-El sistema cuenta con un catálogo de **27 permisos granulares**, clasificados temáticamente en 8 áreas funcionales para facilitar su asignación y auditoría:
+El sistema cuenta con un catálogo de **29 permisos granulares** (IDs `1` y `10`–`37`), clasificados temáticamente en 8 áreas funcionales para facilitar su asignación y auditoría:
 
 | Categoría | ID | Permiso (`slug`) | Nombre Oficial | Super Admin | Admin | Capturista | Lector |
 | :--- | :---: | :--- | :--- | :---: | :---: | :---: | :---: |
@@ -110,8 +118,8 @@ El sistema cuenta con un catálogo de **27 permisos granulares**, clasificados t
 | | `34` | `ver_auditoria` | Visualizar Auditoría Forense | ✅ | ✅ | ❌ | ❌ |
 
 > [!NOTE]
-> - **Super Administrador (ID 1)**: Posee la totalidad de los 27 permisos y cuenta con bypass irrestricto en `user_can()`. Es el único perfil facultado para asignar roles de nivel de administración general o superior (como `administrador-general` / #13).
-> - **Administrador (ID 2)** y demás roles: Sus facultades se evalúan **estrictamente de forma dinámica** contra la tabla relacional `bee_roles_permisos`. Si el Super Administrador revoca un permiso específico (como `ver_auditoria`), el acceso a dicho módulo y su elemento en el menú lateral (`sidebar.php`) se inhabilitan en tiempo real. Al gestionar usuarios, los selectores de rol ocultan automáticamente perfiles reservados (`super-administrador` y `administrador-general`).
+> - **Super Administrador (ID 1)**: Posee la totalidad de los **29 permisos** y cuenta con bypass irrestricto en `user_can()` mediante `is_super_admin()`.
+> - **Administrador (ID 2)** (25 permisos asignados) y demás roles: Sus facultades se evalúan **estrictamente de forma dinámica** contra la tabla relacional `bee_roles_permisos`. Si el Super Administrador revoca un permiso específico (como `ver_auditoria` o `ver_colecciones_prestamos`), el acceso al módulo/pestaña y su elemento en `sidebar.php` se inhabilitan en tiempo real.
 > - Los permisos de administración raíz (`admin-access` y `gestion_roles`) quedan reservados exclusivamente al Super Administrador.
 
 ---

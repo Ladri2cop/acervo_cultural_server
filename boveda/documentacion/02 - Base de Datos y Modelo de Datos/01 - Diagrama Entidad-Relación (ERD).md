@@ -1,8 +1,8 @@
 ---
 title: Diagrama Entidad-Relación (ERD)
 type: database
-project: Sistema de Gestión de Acervo Cultural
-date: 2026-11-05
+project: SIPAC - Sistema de Inventario Para el Acervo Cultural
+date: 2026-12-02
 tags:
   - base-de-datos
   - erd
@@ -39,6 +39,8 @@ erDiagram
         varchar nombre
         varchar slug
         datetime creado
+        int created_by FK
+        int id_museo FK
     }
 
     BEE_PERMISOS {
@@ -57,12 +59,14 @@ erDiagram
 
     BEE_USERS {
         int id PK
-        varchar nombre
-        varchar usuario
+        int id_role FK
+        int id_museo FK
+        varchar auth_token
+        varchar username
         varchar password
         varchar email
-        int id_role FK
-        tinyint status
+        datetime created_at
+        int created_by FK
     }
 
     MUSEOS {
@@ -117,10 +121,16 @@ erDiagram
         int id_acervo_numismatica PK
         varchar codigo_interno
         varchar no_inventario
+        varchar tipo_obra
         varchar ensayador
         varchar denominacion
+        varchar tecnica
         varchar material
+        varchar fecha_epoca
+        varchar cm "Bidimensional"
+        varchar medidas "Tridimensional"
         varchar dimensiones
+        varchar coleccion
         varchar ubicacion_fisica
         varchar ubicacion_topografica
         text descripcion_cara_a
@@ -132,21 +142,26 @@ erDiagram
 
     PRESTAMOS_TRANSFERENCIAS {
         int id_movimiento PK
-        varchar folio_movimiento UK
-        enum tipo_movimiento "prestamo_temporal, transferencia_definitiva"
+        varchar folio UK "PRE-YYYY-XXXX / TRA-YYYY-XXXX"
+        enum tipo_movimiento "prestamo, transferencia"
         varchar tipo_acervo
         int id_pieza
         varchar codigo_interno_pieza
         varchar titulo_pieza
+        varchar coleccion
         varchar tipo_origen
         varchar lugar_origen
+        int id_museo_origen FK
         varchar tipo_destino
         varchar lugar_destino
+        int id_museo_destino FK
         date fecha_salida
         date fecha_devolucion_estimada
         datetime fecha_devolucion_real
-        enum estatus "activo, devuelto, completada, cancelado"
+        varchar archivo_oficio
+        enum estatus "pendiente_aprobacion, activo, devuelto, completada, declinado, cancelado"
         int id_usuario_registro FK
+        int id_usuario_dictamen FK
         int id_usuario_devolucion FK
     }
 
@@ -180,7 +195,7 @@ erDiagram
 
 ### 2.3. Trazabilidad de Movilidad (Préstamos y Traslados)
 - `prestamos_transferencias` utiliza un polimorfismo estructurado mediante las columnas `tipo_acervo` (`general`, `arqueologico`, `numismatica`) e `id_pieza`. Esto permite enlazar un único módulo de movimientos con cualquiera de las tres colecciones sin redundancia de tablas.
-- Genera un `folio_movimiento` único e indexado (ej. `MOV-2026-0042`) para control administrativo.
+- Genera un `folio` único e indexado (`PRE-YYYY-XXXX` para préstamos y `TRA-YYYY-XXXX` para transferencias) para control administrativo.
 
 ### 2.4. Integridad Forense (Auditoría)
 - La tabla `auditoria` no tiene llaves foráneas restrictivas de tipo `CASCADE` o `RESTRICT` para evitar bloqueos transaccionales o fallos si un usuario fuera suspendido; captura instantáneas de datos en campos de texto enriquecido (`longtext`) serializados en formato JSON.

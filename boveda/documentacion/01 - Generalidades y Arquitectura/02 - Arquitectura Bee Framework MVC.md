@@ -1,8 +1,8 @@
 ---
 title: Arquitectura Bee Framework MVC
 type: technical
-project: Sistema de Gestión de Acervo Cultural
-date: 2026-11-05
+project: SIPAC - Sistema de Inventario Para el Acervo Cultural
+date: 2026-12-02
 tags:
   - arquitectura
   - mvc
@@ -71,31 +71,32 @@ sequenceDiagram
 
 ## 3. Componentes Principales del Sistema
 
-### 3.1. Front Controller y Configuración
-- **`index.php`**: Archivo raíz que inicializa el cargador de clases.
-- **`app/config/bee_config.php`**: Archivo maestro de configuración. Contiene:
+### 3.1. Front Controller, Núcleo y Configuración
+- **`index.php`**: Archivo raíz que inicializa el cargador de clases (`Bee::fly()`).
+- **`app/config/bee_config.php`** y **`app/core/settings.php`**: Archivos maestros de configuración que definen:
   - Detección automática del entorno (Local vs Producción) mediante `IS_LOCAL`.
-  - Definición de credenciales de base de datos (`DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS`).
-  - Constantes de directorios (`CONTROLLERS`, `MODELS`, `VIEWS`, `UPLOADS`).
+  - Credenciales de base de datos (`DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS`) y constantes de directorios (`CONTROLLERS`, `MODELS`, `VIEWS`, `UPLOADS`, `IMAGES_PATH`).
+  - Identidad institucional `SIPAC`, política de sesión (`SESSION_TIMEOUT = 1800`, `BEE_COOKIES = false`) y parámetros de seguridad (`AUTH_SALT`).
+- **`app/classes/`**: Clases especializadas del núcleo y utilidades de negocio, destacando `Db.php`, `BeePdf.php` (Dompdf + motor vectorial directo `Dompdf\Cpdf`), `AcervoImportador.php` (PhpSpreadsheet), `PaginationHandler.php` (paginación compacta con elipsis) y `BeeRoleManager.php`.
 
 ### 3.2. Capa de Controladores (`app/controllers/`)
-Los controladores reciben las solicitudes del usuario, invocan los modelos pertinentes, aplican reglas de validación y determinan qué vista debe presentarse:
-- **`adminController.php`**: Controlador neurálgico del panel administrativo. Administra más de 4,400 líneas de lógica para la consulta de acervo, alta de piezas, autorizaciones del semáforo de revisión, gestión de préstamos, usuarios y auditoría.
-- **`loginController.php`** y **`logoutController.php`**: Gestión de ciclo de vida de sesiones y autenticación.
-- **`homeController.php`**: Portal público o redirección inicial.
+Los controladores reciben las solicitudes del usuario, invocan los modelos pertinentes, aplican reglas de validación y determinan qué vista o payload JSON debe devolverse:
+- **`adminController.php`**: Controlador neurálgico del panel administrativo (~6,200 líneas) que orquesta el dashboard, consulta/edición de acervo, formularios dinámicos, importación masiva, bandeja de revisión, préstamos/transferencias, explorador de colecciones, catálogos maestros, usuarios, roles, perfil, auditoría, fichas técnicas y exportaciones Excel/PDF.
+- **`loginController.php`** y **`logoutController.php`**: Gestión de ciclo de vida de sesiones, verificación `password_verify($password . AUTH_SALT, ...)` y cierre por inactividad.
+- **`homeController.php`**: Redirección inicial hacia el punto de acceso del sistema.
 
 ### 3.3. Capa de Modelos (`app/models/`)
 Encapsulan las operaciones CRUD y las consultas relacionales directas sobre las tablas:
-- `acervoGeneralModel.php`
-- `acervoArqueologicoModel.php`
-- `acervoNumismaticaModel.php`
+- `acervoGeneralModel.php`, `acervoArqueologicoModel.php`, `acervoNumismaticaModel.php`, `acervoModel.php`
 - `prestamosModel.php`
+- `catalogosModel.php`
 - `userModel.php`
+- `optionModel.php`
 
-### 3.4. Capa de Vistas y Plantillas (`templates/views/`)
-Las vistas utilizan PHP nativo para inyectar variables de forma segura. La interfaz administrativa se basa en una plantilla adaptativa con:
-- Cabeceras (`headerView.php`), pie de página (`footerView.php`) y barra lateral (`sidebar.php`).
-- Módulos específicos en subdirectorios: `admin/acervo/`, `admin/prestamos/`, `admin/revision/`, `admin/registrar/`, `admin/auditoria/`.
+### 3.4. Capa de Vistas y Plantillas (`templates/views/` y `templates/includes/admin/`)
+Las vistas utilizan PHP nativo con componentes reutilizables en `templates/includes/admin/`:
+- `header.php`, `sidebar.php`, `topbar.php`, `footer.php`, `dashboardTop.php` y `dashboardBottom.php`.
+- Módulos específicos en `templates/views/admin/`: `acervo/`, `registrar/`, `importar/`, `revision/`, `prestamos/`, `catalogos/`, `auditoria/`, `usuarios/`, `roles/`, además de `indexView.php` y `perfilView.php`.
 
 ---
 

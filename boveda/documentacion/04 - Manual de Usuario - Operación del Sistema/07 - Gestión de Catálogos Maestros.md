@@ -1,8 +1,8 @@
 ---
 title: Gestión de Catálogos Maestros
 type: user-guide
-project: Sistema de Gestión de Acervo Cultural
-date: 2026-11-25
+project: SIPAC - Sistema de Inventario Para el Acervo Cultural
+date: 2026-12-02
 tags:
   - catalogos
   - administracion
@@ -41,7 +41,7 @@ En la columna izquierda de la interfaz se encuentra el listado de catálogos ofi
 | **Épocas y Periodos Históricos** | `bx bx-history` | 14 líneas temporales prehispánicas, virreinales y contemporáneas. | Siglo asociado |
 | **Tipos de Obra** | `bx bx-palette` | 20 tipologías para conmutación de dimensiones (Bidimensional / Tridimensional). | Clasificación / Dimensión |
 | **Estados de Conservación** | `bx bx-shield-quarter` | Integridad física oficial: Bueno, Regular y Malo. | Ninguno (estándar) |
-| **Colecciones Patrimoniales** | `bx bx-archive` | Fondos temáticos y agrupaciones de acervo para préstamos. | Nombre de colección |
+| **Colecciones Patrimoniales** | `bx bx-archive` | 32 fondos temáticos y disciplinas de Historia Natural para préstamos y exploración. | Nombre de colección |
 | **Autores y Culturas** | `bx bx-user-circle` | Creadores plásticos, artistas mexiquenses y pueblos originarios. | Nombre de autor o cultura |
 
 ---
