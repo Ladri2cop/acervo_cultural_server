@@ -33,7 +33,10 @@ class PrestamosModel extends Model
         $mov['pieza_actual'] = $pieza;
         $mov['fotografia_url'] = ($pieza && !empty($pieza['fotografia'])) ? 'assets/uploads/' . $pieza['fotografia'] : '';
         $mov['archivo_oficio_url'] = !empty($mov['archivo_oficio']) ? 'assets/uploads/oficios_movimientos/' . $mov['archivo_oficio'] : '';
+        $mov['archivo_oficio_devolucion_url'] = !empty($mov['archivo_oficio_devolucion']) ? 'assets/uploads/oficios_movimientos/' . $mov['archivo_oficio_devolucion'] : '';
         $mov['puede_dictaminar'] = function_exists('user_can_dictate_movement') ? user_can_dictate_movement($mov) : false;
+        $mov['puede_devolver'] = function_exists('user_can_return_movement') ? user_can_return_movement($mov) : false;
+        $mov['puede_cancelar'] = self::usuarioPuedeCancelarMovimiento($mov);
         self::enriquecerSemaforo($mov);
         return $mov;
     }
@@ -65,9 +68,29 @@ class PrestamosModel extends Model
         $mov['pieza_actual'] = $pieza;
         $mov['fotografia_url'] = ($pieza && !empty($pieza['fotografia'])) ? 'assets/uploads/' . $pieza['fotografia'] : '';
         $mov['archivo_oficio_url'] = !empty($mov['archivo_oficio']) ? 'assets/uploads/oficios_movimientos/' . $mov['archivo_oficio'] : '';
+        $mov['archivo_oficio_devolucion_url'] = !empty($mov['archivo_oficio_devolucion']) ? 'assets/uploads/oficios_movimientos/' . $mov['archivo_oficio_devolucion'] : '';
         $mov['puede_dictaminar'] = function_exists('user_can_dictate_movement') ? user_can_dictate_movement($mov) : false;
+        $mov['puede_devolver'] = function_exists('user_can_return_movement') ? user_can_return_movement($mov) : false;
+        $mov['puede_cancelar'] = self::usuarioPuedeCancelarMovimiento($mov);
         self::enriquecerSemaforo($mov);
         return $mov;
+    }
+
+    /**
+     * Determina si el usuario actual puede cancelar un movimiento.
+     * - Si está 'pendiente_aprobacion': cualquier usuario con permiso de cancelar.
+     * - Si ya fue aceptado ('activo'): únicamente un Super Administrador.
+     */
+    public static function usuarioPuedeCancelarMovimiento(array $mov): bool
+    {
+        $estatus = $mov['estatus'] ?? '';
+        if ($estatus === 'activo') {
+            return function_exists('is_super_admin') ? is_super_admin() : false;
+        }
+        if ($estatus === 'pendiente_aprobacion') {
+            return function_exists('user_can_cancel_prestamos') ? user_can_cancel_prestamos() : false;
+        }
+        return false;
     }
 
     /**
@@ -382,7 +405,10 @@ class PrestamosModel extends Model
             $r['fotografia_url'] = ($pieza && !empty($pieza['fotografia'])) ? 'assets/uploads/' . $pieza['fotografia'] : '';
             $r['ubicacion_actual'] = $pieza ? ($pieza['ubicacion_fisica'] ?? '') : '';
             $r['archivo_oficio_url'] = !empty($r['archivo_oficio']) ? 'assets/uploads/oficios_movimientos/' . $r['archivo_oficio'] : '';
+            $r['archivo_oficio_devolucion_url'] = !empty($r['archivo_oficio_devolucion']) ? 'assets/uploads/oficios_movimientos/' . $r['archivo_oficio_devolucion'] : '';
             $r['puede_dictaminar'] = function_exists('user_can_dictate_movement') ? user_can_dictate_movement($r) : false;
+            $r['puede_devolver'] = function_exists('user_can_return_movement') ? user_can_return_movement($r) : false;
+            $r['puede_cancelar'] = self::usuarioPuedeCancelarMovimiento($r);
         }
 
         return [
@@ -476,13 +502,15 @@ class PrestamosModel extends Model
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         $mapaEnCurso = self::getMovimientosEnCursoMapa();
+        $mapaRest = self::getRestauracionesEnCursoMapa();
 
         foreach ($rows as &$r) {
             $r['fotografia_url'] = !empty($r['fotografia']) ? 'assets/uploads/' . $r['fotografia'] : '';
             $r['origen_detectado'] = self::resolverOrigenPieza($r['ubicacion_fisica'] ?? '', $r['tipo_acervo'], $r['id_pieza']);
             $keyMov = $r['tipo_acervo'] . '_' . (int)$r['id_pieza'];
             $r['movimiento_en_curso'] = $mapaEnCurso[$keyMov] ?? null;
-            $r['disponible_para_movimiento'] = ($r['movimiento_en_curso'] === null);
+            $r['restauracion_en_curso'] = $mapaRest[$keyMov] ?? self::detectarRestauracionPorEstado($r['estado_conservacion'] ?? '');
+            $r['disponible_para_movimiento'] = ($r['movimiento_en_curso'] === null && $r['restauracion_en_curso'] === null);
         }
 
         return $rows;
@@ -551,6 +579,90 @@ class PrestamosModel extends Model
             }
         }
         return $mapa;
+    }
+
+    /**
+     * Detecta si un estado_conservacion corresponde a "En Restauración"
+     */
+    private static function detectarRestauracionPorEstado($estado)
+    {
+        if (empty($estado)) {
+            return null;
+        }
+        $norm = str_replace(['á', 'é', 'í', 'ó', 'ú'], ['a', 'e', 'i', 'o', 'u'], mb_strtolower(trim((string)$estado), 'UTF-8'));
+        if ($norm === 'en restauracion') {
+            return [
+                'id_restauracion'          => null,
+                'folio'                    => '',
+                'estatus'                  => 'en_restauracion',
+                'responsable_restauracion' => null
+            ];
+        }
+        return null;
+    }
+
+    /**
+     * Obtiene mapa de piezas con restauración activa o pendiente de revisión
+     */
+    public static function getRestauracionesEnCursoMapa()
+    {
+        try {
+            $db = Db::connect();
+            $stmt = $db->query("
+                SELECT id_restauracion, folio, tipo_acervo, id_pieza, estatus, responsable_restauracion, fecha_estimada_fin
+                FROM restauracion_historial
+                WHERE estatus IN ('en_restauracion', 'pendiente_revision')
+                ORDER BY CASE WHEN estatus = 'en_restauracion' THEN 0 ELSE 1 END, id_restauracion DESC
+            ");
+            $rows = $stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [];
+            $mapa = [];
+            foreach ($rows as $row) {
+                $key = $row['tipo_acervo'] . '_' . (int)$row['id_pieza'];
+                if (!isset($mapa[$key])) {
+                    $mapa[$key] = $row;
+                }
+            }
+            return $mapa;
+        } catch (Throwable $e) {
+            return [];
+        }
+    }
+
+    /**
+     * Verifica si una pieza se encuentra actualmente en restauración (o pendiente de autorización para restauración)
+     */
+    public static function getRestauracionEnCursoPieza($tipoAcervo, $idPieza, $piezaRow = null)
+    {
+        try {
+            $db = Db::connect();
+            $stmt = $db->prepare("
+                SELECT id_restauracion, folio, estatus, responsable_restauracion, fecha_estimada_fin
+                FROM restauracion_historial
+                WHERE tipo_acervo = :t
+                  AND id_pieza = :id
+                  AND estatus IN ('en_restauracion', 'pendiente_revision')
+                ORDER BY CASE WHEN estatus = 'en_restauracion' THEN 0 ELSE 1 END, id_restauracion DESC
+                LIMIT 1
+            ");
+            $stmt->execute([
+                't'  => $tipoAcervo,
+                'id' => (int)$idPieza
+            ]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            if ($row) {
+                return $row;
+            }
+        } catch (Throwable $e) {
+            // Si la tabla no existiera en algún entorno, continúa con validación por estado_conservacion
+        }
+
+        if ($piezaRow === null) {
+            $piezaRow = self::obtenerDetallePieza($tipoAcervo, (int)$idPieza);
+        }
+        if (is_array($piezaRow)) {
+            return self::detectarRestauracionPorEstado($piezaRow['estado_conservacion'] ?? '');
+        }
+        return null;
     }
 
     /**
@@ -1463,13 +1575,15 @@ class PrestamosModel extends Model
         $rows = $stmtData->fetchAll(PDO::FETCH_ASSOC);
 
         $mapaEnCurso = self::getMovimientosEnCursoMapa();
+        $mapaRest = self::getRestauracionesEnCursoMapa();
 
         foreach ($rows as &$r) {
             $r['fotografia_url'] = !empty($r['fotografia']) ? 'assets/uploads/' . $r['fotografia'] : '';
             $r['origen_detectado'] = self::resolverOrigenPieza($r['ubicacion_fisica'] ?? '', $r['tipo_acervo'], $r['id_pieza']);
             $keyMov = $r['tipo_acervo'] . '_' . (int)$r['id_pieza'];
             $r['movimiento_en_curso'] = $mapaEnCurso[$keyMov] ?? null;
-            $r['disponible_para_movimiento'] = ($r['movimiento_en_curso'] === null);
+            $r['restauracion_en_curso'] = $mapaRest[$keyMov] ?? self::detectarRestauracionPorEstado($r['estado_conservacion'] ?? '');
+            $r['disponible_para_movimiento'] = ($r['movimiento_en_curso'] === null && $r['restauracion_en_curso'] === null);
         }
 
         return [

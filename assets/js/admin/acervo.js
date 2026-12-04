@@ -6,7 +6,7 @@ $(document).ready(function () {
   let searchTimeout;
   let perPageTimeout;
 
-  $('#tipo_registro, #cultura').on('change', function () {
+  $('#tipo_registro, #filtro_control').on('change', function () {
     const tipoAcervo = $('#tipo_registro').val();
     if (!tipoAcervo) {
       mostrarEstadoInicialAcervo();
@@ -19,7 +19,7 @@ $(document).ready(function () {
   });
 
   // Aplica Select2 a todos los selects dentro de la barra de filtros
-  $("#tipo_registro, #cultura").select2({
+  $("#tipo_registro, #filtro_control").select2({
     dropdownAutoWidth: true,
     width: "100%",
     minimumResultsForSearch: 5, // Muestra buscador solo si hay más de 5 opciones
@@ -79,8 +79,8 @@ $(document).ready(function () {
     }
 
     const search = $('#buscar-registro').val() || '';
-    const cultura = $('#cultura').val() || '';
-    const baseUrl = `admin/${action}?tipo_registro=${encodeURIComponent(tipoAcervo)}&search=${encodeURIComponent(search)}&ubicacion=&anio=&cultura=${encodeURIComponent(cultura)}`;
+    const esSicopa = $('#filtro_control').val() ?? '';
+    const baseUrl = `admin/${action}?tipo_registro=${encodeURIComponent(tipoAcervo)}&search=${encodeURIComponent(search)}&ubicacion=&anio=&es_sicopa=${encodeURIComponent(esSicopa)}`;
 
     if (action === 'exportar_excel') {
       window.open(baseUrl, '_blank');
@@ -269,6 +269,146 @@ function inicializarVistaPreviaEdicion() {
   inicializarVistaPreviaEdicionPorPrefijo('editar');
   inicializarVistaPreviaEdicionPorPrefijo('editar-arq');
   inicializarVistaPreviaEdicionPorPrefijo('editar-num');
+  inicializarCampoDocumentoPdfEdicionPorPrefijo('editar');
+  inicializarCampoDocumentoPdfEdicionPorPrefijo('editar-arq');
+  inicializarCampoDocumentoPdfEdicionPorPrefijo('editar-num');
+}
+
+function inicializarCampoDocumentoPdfEdicionPorPrefijo(prefijo) {
+  const input = document.getElementById(`${prefijo}-documento_respaldo`);
+  const btnQuitar = document.getElementById(`${prefijo}-btn-quitar-doc`);
+  const preview = document.getElementById(`${prefijo}-doc-nuevo-preview`);
+  const nombreSpan = document.getElementById(`${prefijo}-doc-nuevo-nombre`);
+  const tamanoSpan = document.getElementById(`${prefijo}-doc-nuevo-tamano`);
+  const chkEliminar = document.getElementById(`${prefijo}-eliminar-documento`);
+
+  if (!input) return;
+
+  const limpiarSeleccion = function () {
+    input.value = '';
+    if (preview) preview.classList.add('d-none');
+    if (btnQuitar) btnQuitar.classList.add('d-none');
+    if (nombreSpan) nombreSpan.textContent = '';
+    if (tamanoSpan) tamanoSpan.textContent = '';
+  };
+
+  const formatearBytes = function (bytes) {
+    if (!bytes || bytes <= 0) return '0 KB';
+    return bytes < 1024 * 1024
+      ? (bytes / 1024).toFixed(1) + ' KB'
+      : (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+  };
+
+  input.addEventListener('change', function () {
+    const file = this.files && this.files[0] ? this.files[0] : null;
+    if (!file) {
+      limpiarSeleccion();
+      return;
+    }
+
+    const nombre = (file.name || '').toLowerCase();
+    const tipo = (file.type || '').toLowerCase();
+    if (!nombre.endsWith('.pdf') || (tipo && tipo !== 'application/pdf' && tipo !== 'application/x-pdf')) {
+      limpiarSeleccion();
+      toastr.error('Solo se permiten archivos en formato PDF (.pdf).', 'Formato no permitido');
+      return;
+    }
+
+    if (file.size > 20 * 1024 * 1024) {
+      limpiarSeleccion();
+      toastr.error('El documento PDF excede el tamaño máximo permitido de 20 MB.', 'Archivo demasiado grande');
+      return;
+    }
+
+    if (chkEliminar) chkEliminar.checked = false;
+    if (nombreSpan) nombreSpan.textContent = file.name;
+    if (tamanoSpan) tamanoSpan.textContent = formatearBytes(file.size);
+    if (preview) preview.classList.remove('d-none');
+    if (btnQuitar) btnQuitar.classList.remove('d-none');
+  });
+
+  if (btnQuitar) {
+    btnQuitar.addEventListener('click', limpiarSeleccion);
+  }
+}
+
+function cargarEstadoDocumentoPdfEdicion(prefijo, docRel) {
+  const actual = (docRel || '').trim();
+  const inputHidden = document.getElementById(`${prefijo}-documento_respaldo_actual`);
+  const actualBox = document.getElementById(`${prefijo}-doc-actual-box`);
+  const actualNombre = document.getElementById(`${prefijo}-doc-actual-nombre`);
+  const actualVer = document.getElementById(`${prefijo}-doc-actual-ver`);
+  const chkEliminar = document.getElementById(`${prefijo}-eliminar-documento`);
+  const inputFile = document.getElementById(`${prefijo}-documento_respaldo`);
+  const btnQuitar = document.getElementById(`${prefijo}-btn-quitar-doc`);
+  const preview = document.getElementById(`${prefijo}-doc-nuevo-preview`);
+  const nuevoNombre = document.getElementById(`${prefijo}-doc-nuevo-nombre`);
+  const nuevoTamano = document.getElementById(`${prefijo}-doc-nuevo-tamano`);
+
+  if (inputHidden) inputHidden.value = actual;
+  if (chkEliminar) chkEliminar.checked = false;
+  if (inputFile) inputFile.value = '';
+  if (btnQuitar) btnQuitar.classList.add('d-none');
+  if (preview) preview.classList.add('d-none');
+  if (nuevoNombre) nuevoNombre.textContent = '';
+  if (nuevoTamano) nuevoTamano.textContent = '';
+
+  if (actual && actualBox) {
+    const url = `assets/uploads/${actual.replace(/^\/+/, '')}`;
+    const nombre = actual.split('/').pop() || 'documento_respaldo.pdf';
+    if (actualNombre) actualNombre.textContent = nombre;
+    if (actualVer) actualVer.setAttribute('href', url);
+    actualBox.classList.remove('d-none');
+  } else if (actualBox) {
+    if (actualNombre) actualNombre.textContent = '';
+    if (actualVer) actualVer.setAttribute('href', '#');
+    actualBox.classList.add('d-none');
+  }
+}
+
+function actualizarBadgeControlVer(selector, valor) {
+  const esSicopa = parseInt(valor, 10) === 1;
+  const $el = $(selector);
+  if (!$el.length) return;
+  if (esSicopa) {
+    $el.removeClass('bg-secondary').addClass('bg-primary')
+      .html('<i class="bx bx-check-shield me-1"></i>SICOPA');
+  } else {
+    $el.removeClass('bg-primary').addClass('bg-secondary')
+      .html('<i class="bx bx-clipboard me-1"></i>Control Interno');
+  }
+}
+
+function setRadioControlEdicion(radioName, valor) {
+  const valStr = parseInt(valor, 10) === 1 ? '1' : '0';
+  $(`input[name="${radioName}"][value="${valStr}"]`).prop('checked', true);
+}
+
+function adjuntarDocumentoPdfAFormData(prefijo, formData) {
+  const inputFile = document.getElementById(`${prefijo}-documento_respaldo`);
+  const inputHidden = document.getElementById(`${prefijo}-documento_respaldo_actual`);
+  const chkEliminar = document.getElementById(`${prefijo}-eliminar-documento`);
+
+  if (inputFile && inputFile.files && inputFile.files[0]) {
+    const file = inputFile.files[0];
+    const nombre = (file.name || '').toLowerCase();
+    const tipo = (file.type || '').toLowerCase();
+    if (!nombre.endsWith('.pdf') || (tipo && tipo !== 'application/pdf' && tipo !== 'application/x-pdf')) {
+      toastr.error('El archivo de respaldo debe estar en formato PDF (.pdf).', 'Formato no permitido');
+      inputFile.focus();
+      return false;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      toastr.error('El documento PDF excede el tamaño máximo permitido de 20 MB.', 'Archivo demasiado grande');
+      inputFile.focus();
+      return false;
+    }
+    formData.append('documento_respaldo', file);
+  }
+
+  formData.append('documento_respaldo_actual', inputHidden ? inputHidden.value : '');
+  formData.append('eliminar_documento_respaldo', (chkEliminar && chkEliminar.checked) ? '1' : '0');
+  return true;
 }
 
 function inicializarVistaPreviaEdicionPorPrefijo(prefijo) {
@@ -391,7 +531,7 @@ function mostrarListaPaginada(page = 1, perPage = 10, search = "", tipoAcervo = 
   formData.append("search", search);
   formData.append("ubicacion", '');
   formData.append("anio", '');
-  formData.append("cultura", $('#cultura').val() || '');
+  formData.append("es_sicopa", $('#filtro_control').val() ?? '');
   formData.append("csrf", Bee.csrf);
 
   $.ajax({
@@ -850,6 +990,7 @@ function abrirModalEditarPiezaNum(id, esCorreccion = false) {
         const pieza = resp.data;
 
         $('#editar-num-id').val(pieza.id_acervo_numismatica || pieza.id || '');
+        setRadioControlEdicion('editar_num_es_sicopa', pieza.es_sicopa);
         $('#editar-num-codigo_interno').val(pieza.codigo_interno || '');
         $('#editar-num-no_inventario').val(pieza.no_inventario || '');
         setSelectValueOrAppend('#editar-num-tipo_obra', pieza.tipo_obra);
@@ -904,12 +1045,14 @@ function abrirModalEditarPiezaNum(id, esCorreccion = false) {
         if (inputFotografiaNum) {
           inputFotografiaNum.value = '';
         }
+        cargarEstadoDocumentoPdfEdicion('editar-num', pieza.documento_respaldo);
 
         const modalEl = document.getElementById('modalEditarPiezaNum');
         if (!modalEl) {
           toastr.error('No se pudo encontrar el formulario de edición numismático.', 'Error');
           return;
         }
+        aplicarResaltadoCorreccionesEdicion(modalEl, pieza);
         const modalNum = new bootstrap.Modal(modalEl);
         modalNum.show();
       } else {
@@ -947,6 +1090,7 @@ function abrirModalEditarPiezaArq(id, esCorreccion = false) {
         const pieza = resp.data;
 
         $('#editar-arq-id').val(pieza.id_acervo_arq || pieza.id || '');
+        setRadioControlEdicion('editar_arq_es_sicopa', pieza.es_sicopa);
         $('#editar-arq-codigo_interno').val(pieza.codigo_interno || '');
         $('#editar-arq-no_inventario_scyt').val(pieza.no_inventario_scyt || '');
         $('#editar-arq-no_registro_inah').val(pieza.no_registro_inah || '');
@@ -986,12 +1130,14 @@ function abrirModalEditarPiezaArq(id, esCorreccion = false) {
         if (inputFotografiaArq) {
           inputFotografiaArq.value = '';
         }
+        cargarEstadoDocumentoPdfEdicion('editar-arq', pieza.documento_respaldo);
 
         const modalEl = document.getElementById('modalEditarPiezaArq');
         if (!modalEl) {
           toastr.error('No tienes permisos para editar piezas de acervo arqueológico.', 'Acceso Denegado');
           return;
         }
+        aplicarResaltadoCorreccionesEdicion(modalEl, pieza);
         const modalArq = new bootstrap.Modal(modalEl);
         modalArq.show();
       } else {
@@ -1040,6 +1186,7 @@ function abrirModalVerPieza(id, tipoAcervo = 'general') {
           }
 
           $('#ver-arq-codigo_interno').text(pieza.codigo_interno || '-');
+          actualizarBadgeControlVer('#ver-arq-es_sicopa', pieza.es_sicopa);
           $('#ver-arq-no_inventario_scyt').text(pieza.no_inventario_scyt || '-');
           $('#ver-arq-no_registro_inah').text(pieza.no_registro_inah || '-');
           $('#ver-arq-otros').text(pieza.otros || '-');
@@ -1078,6 +1225,7 @@ function abrirModalVerPieza(id, tipoAcervo = 'general') {
           }
 
           $('#ver-num-codigo_interno').text(pieza.codigo_interno || '-');
+          actualizarBadgeControlVer('#ver-num-es_sicopa', pieza.es_sicopa);
           $('#ver-num-no_inventario').text(pieza.no_inventario || '-');
           $('#ver-num-tipo_obra').text(pieza.tipo_obra || '-');
 
@@ -1143,6 +1291,7 @@ function abrirModalVerPieza(id, tipoAcervo = 'general') {
           }
 
           $('#ver-gen-codigo_interno').text(pieza.codigo_interno || '-');
+          actualizarBadgeControlVer('#ver-gen-es_sicopa', pieza.es_sicopa);
           $('#ver-gen-no_inventario').text(pieza.no_inventario || '-');
           $('#ver-gen-nombre').text(pieza.nombre_titulo_pieza || pieza.nombre || '-');
 
@@ -1167,6 +1316,24 @@ function abrirModalVerPieza(id, tipoAcervo = 'general') {
           $('#ver-gen-observaciones').text(pieza.observaciones || '-');
 
           $('#ver-seccion-general').show();
+        }
+
+        // Mostrar documento PDF de respaldo opcional (compra, donación, etc.) si existe
+        const docRel = (pieza.documento_respaldo || '').trim();
+        if (docRel) {
+          const docUrl = `assets/uploads/${docRel.replace(/^\/+/, '')}`;
+          const docNombre = docRel.split('/').pop() || 'documento_respaldo.pdf';
+          $('#ver-doc-nombre-archivo').text(docNombre);
+          $('#ver-doc-btn-ver').attr('href', docUrl);
+          $('#ver-doc-btn-descargar').attr('href', docUrl).attr('download', docNombre);
+          $('#ver-doc-con-archivo').removeClass('d-none');
+          $('#ver-doc-sin-archivo').addClass('d-none');
+        } else {
+          $('#ver-doc-nombre-archivo').text('');
+          $('#ver-doc-btn-ver').attr('href', '#');
+          $('#ver-doc-btn-descargar').attr('href', '#');
+          $('#ver-doc-con-archivo').addClass('d-none');
+          $('#ver-doc-sin-archivo').removeClass('d-none');
         }
 
         // Configurar botón de Ficha Técnica PDF en el footer del modal Ver
@@ -1352,6 +1519,7 @@ function abrirModalEditarPieza(id, tipoAcervo = 'general', esCorreccion = false)
         const pieza = resp.data;
         if (tipoAcervo === 'arqueologico') {
           $('#editar-arq-id').val(pieza.id_acervo_arq);
+          setRadioControlEdicion('editar_arq_es_sicopa', pieza.es_sicopa);
           $('#editar-arq-codigo_interno').val(pieza.codigo_interno);
           $('#editar-arq-no_inventario_scyt').val(pieza.no_inventario_scyt);
           $('#editar-arq-no_registro_inah').val(pieza.no_registro_inah);
@@ -1391,13 +1559,17 @@ function abrirModalEditarPieza(id, tipoAcervo = 'general', esCorreccion = false)
           if (inputFotografiaArq) {
             inputFotografiaArq.value = '';
           }
+          cargarEstadoDocumentoPdfEdicion('editar-arq', pieza.documento_respaldo);
 
-          const modalArq = new bootstrap.Modal(document.getElementById('modalEditarPiezaArq'));
+          const modalArqEl = document.getElementById('modalEditarPiezaArq');
+          aplicarResaltadoCorreccionesEdicion(modalArqEl, pieza);
+          const modalArq = new bootstrap.Modal(modalArqEl);
           modalArq.show();
           return;
         }
 
         $('#editar-id').val(pieza.id_acervo_general);
+        setRadioControlEdicion('editar_es_sicopa', pieza.es_sicopa);
         $('#editar-codigo_interno').val(pieza.codigo_interno);
         $('#editar-no_inventario').val(pieza.no_inventario);
         $('#editar-nombre').val(pieza.nombre_titulo_pieza);
@@ -1446,12 +1618,14 @@ function abrirModalEditarPieza(id, tipoAcervo = 'general', esCorreccion = false)
         if (inputFotografia) {
           inputFotografia.value = '';
         }
+        cargarEstadoDocumentoPdfEdicion('editar', pieza.documento_respaldo);
 
         const modalEl = document.getElementById(tipoAcervo === 'arqueologico' ? 'modalEditarPiezaArq' : 'modalEditarPieza');
         if (!modalEl) {
           toastr.error('No tienes permisos para editar piezas de este acervo.', 'Acceso Denegado');
           return;
         }
+        aplicarResaltadoCorreccionesEdicion(modalEl, pieza);
         const modal = new bootstrap.Modal(modalEl);
         modal.show();
       } else {
@@ -1484,6 +1658,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
       let formData = new FormData();
       formData.append('id', $('#editar-id').val());
+      formData.append('es_sicopa', $('input[name="editar_es_sicopa"]:checked').val() === '1' ? '1' : '0');
       formData.append('codigo_interno', $('#editar-codigo_interno').val());
       formData.append('no_inventario', $('#editar-no_inventario').val());
       formData.append('nombre_titulo_pieza', $('#editar-nombre').val());
@@ -1522,6 +1697,8 @@ document.addEventListener('DOMContentLoaded', function () {
         formData.append('fotografia', fotografiaNueva);
       }
       formData.append('fotografia_actual', $('#editar-fotografia_actual').val());
+      if (!adjuntarDocumentoPdfAFormData('editar', formData)) return;
+      if (!validarCambiosMarcadosAntesDeEnviar(document.getElementById('modalEditarPieza'), formData, 'editar')) return;
       formData.append('csrf', Bee.csrf);
 
       $.ajax({
@@ -1563,6 +1740,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
       let formData = new FormData();
       formData.append('id', $('#editar-arq-id').val());
+      formData.append('es_sicopa', $('input[name="editar_arq_es_sicopa"]:checked').val() === '1' ? '1' : '0');
       formData.append('codigo_interno', $('#editar-arq-codigo_interno').val());
       formData.append('no_inventario_scyt', $('#editar-arq-no_inventario_scyt').val());
       formData.append('no_registro_inah', $('#editar-arq-no_registro_inah').val());
@@ -1597,6 +1775,8 @@ document.addEventListener('DOMContentLoaded', function () {
         formData.append('fotografia', fotografiaNuevaArq);
       }
       formData.append('fotografia_actual', $('#editar-arq-fotografia_actual').val());
+      if (!adjuntarDocumentoPdfAFormData('editar-arq', formData)) return;
+      if (!validarCambiosMarcadosAntesDeEnviar(document.getElementById('modalEditarPiezaArq'), formData, 'editar-arq')) return;
       formData.append('csrf', Bee.csrf);
 
       $.ajax({
@@ -1637,6 +1817,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
       let formData = new FormData();
       formData.append('id', $('#editar-num-id').val());
+      formData.append('es_sicopa', $('input[name="editar_num_es_sicopa"]:checked').val() === '1' ? '1' : '0');
       formData.append('codigo_interno', $('#editar-num-codigo_interno').val());
       formData.append('no_inventario', $('#editar-num-no_inventario').val());
       formData.append('tipo_obra', $('#editar-num-tipo_obra').val());
@@ -1673,6 +1854,8 @@ document.addEventListener('DOMContentLoaded', function () {
         formData.append('fotografia', fotografiaNuevaNum);
       }
       formData.append('fotografia_actual', $('#editar-num-fotografia_actual').val());
+      if (!adjuntarDocumentoPdfAFormData('editar-num', formData)) return;
+      if (!validarCambiosMarcadosAntesDeEnviar(document.getElementById('modalEditarPiezaNum'), formData, 'editar-num')) return;
       formData.append('csrf', Bee.csrf);
 
       $.ajax({
@@ -2080,10 +2263,19 @@ function renderizarTablaMisRegistros(filas) {
       obsBox = `<div class="small text-success"><i class='bx bx-check-double'></i> Aprobado y publicado en el catálogo oficial</div>`;
     } else if (p.estatus_revision === 'cambios_solicitados') {
       semaforoBadge = `<span class="badge bg-warning text-dark py-1 px-2"><i class='bx bxs-error me-1'></i> Cambios (Amarillo)</span>`;
+      const camposListaMr = Array.isArray(p.campos_cambios_lista) ? p.campos_cambios_lista : [];
+      const chipsCamposMr = camposListaMr.length > 0
+        ? `<div class="mt-2 d-flex flex-column gap-1">` + camposListaMr.map(c => `
+            <div class="p-1 px-2 rounded bg-white border border-warning small" style="white-space: pre-line; word-break: break-word;">
+              <strong class="text-dark"><i class='bx bx-error-circle text-warning me-1'></i>${escapeHtmlAcervo(c.etiqueta || c.campo)}</strong>${c.nota ? `: <span class="text-muted">${escapeHtmlAcervo(c.nota)}</span>` : ''}
+            </div>
+          `).join('') + `</div>`
+        : '';
       obsBox = `
-        <div class="p-2 rounded bg-warning bg-opacity-10 border border-warning small text-dark">
+        <div class="p-2 rounded bg-warning bg-opacity-10 border border-warning small text-dark" style="white-space: pre-line; word-break: break-word;">
           <strong class="d-block text-warning-emphasis"><i class='bx bx-edit-alt'></i> Correcciones del Administrador:</strong>
-          <span>${escapeHtmlAcervo(p.observacion_revision || 'Favor de corregir ortografía o datos señalados.')}</span>
+          <span>${escapeHtmlAcervo(p.observacion_revision || 'Favor de corregir los datos señalados.')}</span>
+          ${chipsCamposMr}
         </div>
       `;
     } else if (p.estatus_revision === 'rechazado') {
@@ -2167,6 +2359,309 @@ window.corregirMiPieza = function (tipo, id) {
     abrirModalEditarPiezaNum(id, true);
   }
 };
+
+// Resalta visualmente en el modal de edición los campos y notas solicitados desde Revisión de Acervo
+function aplicarResaltadoCorreccionesEdicion(modalEl, pieza) {
+  if (!modalEl) return;
+
+  // Limpiar cualquier resaltado previo
+  modalEl.querySelectorAll('.banner-correcciones-edicion, .badge-requiere-cambio-campo, .nota-cambio-campo-box').forEach(el => el.remove());
+  modalEl.querySelectorAll('.campo-requiere-cambio').forEach(el => {
+    el.classList.remove('campo-requiere-cambio', 'campo-cambio-completado', 'campo-cambio-faltante');
+    el.removeAttribute('data-correccion-campo');
+  });
+  modalEl._correccionContext = null;
+
+  if (!pieza || pieza.estatus_revision !== 'cambios_solicitados') {
+    return;
+  }
+
+  let campos = [];
+  if (Array.isArray(pieza.campos_cambios_lista)) {
+    campos = pieza.campos_cambios_lista;
+  } else if (pieza.campos_cambios_solicitados) {
+    try {
+      const parsed = typeof pieza.campos_cambios_solicitados === 'string'
+        ? JSON.parse(pieza.campos_cambios_solicitados)
+        : pieza.campos_cambios_solicitados;
+      if (Array.isArray(parsed)) campos = parsed;
+    } catch (e) {
+      campos = [];
+    }
+  }
+
+  const obsGeneral = (pieza.observacion_revision || '').trim();
+  if (!obsGeneral && campos.length === 0) {
+    return;
+  }
+
+  const modalBody = modalEl.querySelector('.modal-body');
+  if (!modalBody) return;
+
+  const prefijo = modalEl.id === 'modalEditarPiezaArq'
+    ? 'editar-arq'
+    : (modalEl.id === 'modalEditarPiezaNum' ? 'editar-num' : 'editar');
+
+  // Resaltar cada campo señalado en el formulario
+  const contenedoresPorCampo = new Map();
+  campos.forEach(item => {
+    if (!item || !item.campo) return;
+    const campoKey = item.campo;
+    let inputEl = null;
+
+    if (campoKey === 'es_sicopa') {
+      inputEl = modalEl.querySelector('input[name="editar_es_sicopa"], input[name="editar_arq_es_sicopa"], input[name="editar_num_es_sicopa"]');
+    } else {
+      inputEl = modalEl.querySelector(`[name="${campoKey}"]`);
+    }
+
+    if (!inputEl) return;
+
+    let wrapper = null;
+    if (campoKey === 'es_sicopa') {
+      wrapper = inputEl.closest('.mb-3, .col-12, .col-md-6, .col-md-4, .form-group') || inputEl.parentElement;
+    } else if (campoKey === 'fotografia' || campoKey === 'documento_respaldo') {
+      wrapper = inputEl.closest('.card, .mb-3, .col-12') || inputEl.parentElement;
+    } else {
+      wrapper = inputEl.closest('.mb-3, .col-md-12, .col-md-6, .col-md-4, .col-sm-6, .col-12, .form-group') || inputEl.parentElement;
+    }
+
+    if (!wrapper) return;
+
+    wrapper.classList.add('campo-requiere-cambio');
+    wrapper.setAttribute('data-correccion-campo', campoKey);
+    contenedoresPorCampo.set(campoKey, { wrapper, inputEl, item });
+
+    // Agregar insignia junto al label
+    const label = wrapper.querySelector('label, .form-label, h6');
+    const badgeHtml = `<span class="badge bg-warning text-dark ms-2 badge-requiere-cambio-campo" data-badge-campo="${escapeHtmlAcervo(campoKey)}"><i class='bx bx-error-circle me-1'></i>Requiere corrección</span>`;
+    if (label) {
+      label.insertAdjacentHTML('beforeend', badgeHtml);
+    } else {
+      wrapper.insertAdjacentHTML('afterbegin', `<div class="mb-1">${badgeHtml}</div>`);
+    }
+
+    // Agregar caja de nota específica del revisor si existe
+    if (item.nota && String(item.nota).trim() !== '') {
+      const notaBox = document.createElement('div');
+      notaBox.className = 'nota-cambio-campo-box mt-2 p-2 rounded border border-warning bg-white small text-dark';
+      notaBox.style.whiteSpace = 'pre-line';
+      notaBox.style.wordBreak = 'break-word';
+      notaBox.innerHTML = `<strong class="text-warning-emphasis"><i class='bx bx-message-square-edit me-1'></i>Nota del revisor:</strong> ${escapeHtmlAcervo(item.nota)}`;
+      wrapper.appendChild(notaBox);
+    }
+  });
+
+  // Guardar contexto de validación en el modal
+  modalEl._correccionContext = {
+    campos,
+    piezaOriginal: Object.assign({}, pieza),
+    contenedoresPorCampo,
+    prefijo
+  };
+
+  // Insertar banner resumen en la parte superior del modal
+  const banner = document.createElement('div');
+  banner.className = 'banner-correcciones-edicion alert alert-warning border border-warning shadow-sm mb-3';
+  const chipsHtml = campos.length > 0
+    ? `<div class="mt-2">
+         <div class="small fw-bold text-dark mb-1">Campos obligatorios por modificar (haz clic para ir directo al campo):</div>
+         <div class="d-flex flex-wrap gap-1">
+           ${campos.map(c => `
+             <button type="button" class="btn btn-sm btn-warning text-dark border border-dark border-opacity-25 fw-semibold chip-ir-campo-cambio" data-ir-campo="${escapeHtmlAcervo(c.campo)}" title="${escapeHtmlAcervo(c.nota || 'Ir al campo')}">
+               <i class='bx bx-error-circle me-1'></i>${escapeHtmlAcervo(c.etiqueta || c.campo)}
+             </button>
+           `).join('')}
+         </div>
+       </div>`
+    : '';
+
+  banner.innerHTML = `
+    <div class="d-flex align-items-start gap-2">
+      <i class='bx bxs-error-circle fs-3 text-warning-emphasis flex-shrink-0'></i>
+      <div class="w-100">
+        <div class="fw-bold text-dark">Correcciones solicitadas en Revisión de Acervo</div>
+        ${obsGeneral ? `<div class="small text-dark mt-1 p-2 bg-white rounded border" style="white-space: pre-line; word-break: break-word;">${escapeHtmlAcervo(obsGeneral)}</div>` : ''}
+        ${chipsHtml}
+      </div>
+    </div>
+  `;
+
+  modalBody.insertBefore(banner, modalBody.firstChild);
+
+  banner.querySelectorAll('.chip-ir-campo-cambio').forEach(btn => {
+    btn.addEventListener('click', function () {
+      const key = this.getAttribute('data-ir-campo');
+      const ref = contenedoresPorCampo.get(key);
+      if (ref && ref.wrapper) {
+        ref.wrapper.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (ref.inputEl && typeof ref.inputEl.focus === 'function') {
+          setTimeout(() => ref.inputEl.focus(), 250);
+        }
+      }
+    });
+  });
+
+  // Escuchar cambios en vivo para actualizar el estado visual (ámbar -> verde al modificar)
+  const actualizarEstadoVisualCampo = (campoKey) => {
+    const ref = contenedoresPorCampo.get(campoKey);
+    if (!ref) return;
+    const cambiado = estaCampoMarcadoModificadoEnDOM(modalEl, campoKey, pieza, prefijo);
+    ref.wrapper.classList.remove('campo-cambio-faltante');
+    ref.wrapper.classList.toggle('campo-cambio-completado', cambiado);
+
+    const badge = ref.wrapper.querySelector(`.badge-requiere-cambio-campo[data-badge-campo="${campoKey}"]`);
+    if (badge) {
+      if (cambiado) {
+        badge.className = 'badge bg-success text-white ms-2 badge-requiere-cambio-campo';
+        badge.innerHTML = `<i class='bx bx-check-circle me-1'></i>Modificado`;
+      } else {
+        badge.className = 'badge bg-warning text-dark ms-2 badge-requiere-cambio-campo';
+        badge.innerHTML = `<i class='bx bx-error-circle me-1'></i>Requiere corrección`;
+      }
+    }
+
+    const chip = banner.querySelector(`.chip-ir-campo-cambio[data-ir-campo="${campoKey}"]`);
+    if (chip) {
+      if (cambiado) {
+        chip.classList.remove('btn-warning', 'text-dark');
+        chip.classList.add('btn-success', 'text-white');
+        chip.innerHTML = `<i class='bx bx-check-circle me-1'></i>${escapeHtmlAcervo(ref.item.etiqueta || campoKey)}`;
+      } else {
+        chip.classList.remove('btn-success', 'text-white');
+        chip.classList.add('btn-warning', 'text-dark');
+        chip.innerHTML = `<i class='bx bx-error-circle me-1'></i>${escapeHtmlAcervo(ref.item.etiqueta || campoKey)}`;
+      }
+    }
+  };
+
+  modalEl._correccionContext.actualizarEstadoVisualCampo = actualizarEstadoVisualCampo;
+
+  if (!modalEl._correccionLiveListenerAttached) {
+    modalEl._correccionLiveListenerAttached = true;
+    const handlerVivo = () => {
+      if (!modalEl._correccionContext || typeof modalEl._correccionContext.actualizarEstadoVisualCampo !== 'function') return;
+      modalEl._correccionContext.campos.forEach(c => {
+        if (c && c.campo) modalEl._correccionContext.actualizarEstadoVisualCampo(c.campo);
+      });
+    };
+    modalEl.addEventListener('input', handlerVivo);
+    modalEl.addEventListener('change', handlerVivo);
+  }
+}
+
+function estaCampoMarcadoModificadoEnDOM(modalEl, campoKey, piezaOrig, prefijo) {
+  if (campoKey === 'fotografia') {
+    const fileInp = document.getElementById(`${prefijo}-fotografia`);
+    return !!(fileInp && fileInp.files && fileInp.files.length > 0);
+  }
+  if (campoKey === 'documento_respaldo') {
+    const pdfInp = document.getElementById(`${prefijo}-documento_respaldo`);
+    const chkDel = document.getElementById(`${prefijo}-eliminar-documento`);
+    const subio = !!(pdfInp && pdfInp.files && pdfInp.files.length > 0);
+    const elimino = !!(chkDel && chkDel.checked && (piezaOrig.documento_respaldo || '').trim() !== '');
+    return subio || elimino;
+  }
+  if (campoKey === 'es_sicopa') {
+    const radioName = prefijo === 'editar-arq'
+      ? 'editar_arq_es_sicopa'
+      : (prefijo === 'editar-num' ? 'editar_num_es_sicopa' : 'editar_es_sicopa');
+    const actual = ($(`input[name="${radioName}"]:checked`).val() === '1') ? 1 : 0;
+    const orig = (parseInt(piezaOrig.es_sicopa, 10) === 1) ? 1 : 0;
+    return actual !== orig;
+  }
+  if (campoKey === 'ubicacion_fisica') {
+    const sel = $(`#${prefijo}-ubicacion_fisica`).val() || '';
+    const otro = ($(`#${prefijo}-ubicacion_fisica_otro`).val() || '').trim();
+    const actual = (sel === 'Otro' ? otro : sel).trim();
+    const orig = String(piezaOrig.ubicacion_fisica ?? '').trim();
+    return actual !== orig;
+  }
+  const inp = modalEl.querySelector(`[name="${campoKey}"]`);
+  if (!inp) return true;
+  const actual = String(inp.value ?? '').trim();
+  const orig = String(piezaOrig[campoKey] ?? '').trim();
+  return actual !== orig;
+}
+
+function validarCambiosMarcadosAntesDeEnviar(modalEl, formData, prefijo) {
+  if (!modalEl || !modalEl._correccionContext) return true;
+  const ctx = modalEl._correccionContext;
+  if (!ctx.campos || ctx.campos.length === 0) return true;
+
+  const orig = ctx.piezaOriginal || {};
+  const faltantes = [];
+  let primerFaltanteRef = null;
+
+  ctx.campos.forEach(item => {
+    if (!item || !item.campo) return;
+    const campoKey = item.campo;
+    const etiqueta = item.etiqueta || campoKey;
+    let modificado = false;
+
+    if (campoKey === 'fotografia') {
+      const fileInp = document.getElementById(`${prefijo}-fotografia`);
+      modificado = !!(fileInp && fileInp.files && fileInp.files.length > 0);
+    } else if (campoKey === 'documento_respaldo') {
+      const pdfInp = document.getElementById(`${prefijo}-documento_respaldo`);
+      const chkDel = document.getElementById(`${prefijo}-eliminar-documento`);
+      modificado = !!(pdfInp && pdfInp.files && pdfInp.files.length > 0) || !!(chkDel && chkDel.checked && String(orig.documento_respaldo ?? '').trim() !== '');
+    } else if (campoKey === 'es_sicopa') {
+      const actual = (String(formData.get('es_sicopa') ?? '0') === '1') ? 1 : 0;
+      const origVal = (parseInt(orig.es_sicopa, 10) === 1) ? 1 : 0;
+      modificado = (actual !== origVal);
+    } else {
+      const actual = String(formData.get(campoKey) ?? '').trim();
+      const origVal = String(orig[campoKey] ?? '').trim();
+      modificado = (actual !== origVal);
+    }
+
+    const ref = ctx.contenedoresPorCampo ? ctx.contenedoresPorCampo.get(campoKey) : null;
+    if (!modificado) {
+      faltantes.push(etiqueta);
+      if (ref && ref.wrapper) {
+        ref.wrapper.classList.remove('campo-cambio-completado');
+        ref.wrapper.classList.add('campo-cambio-faltante');
+        if (!primerFaltanteRef) primerFaltanteRef = ref;
+      }
+    } else if (ref && ref.wrapper) {
+      ref.wrapper.classList.remove('campo-cambio-faltante');
+      ref.wrapper.classList.add('campo-cambio-completado');
+    }
+  });
+
+  if (faltantes.length > 0) {
+    if (primerFaltanteRef && primerFaltanteRef.wrapper) {
+      primerFaltanteRef.wrapper.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (primerFaltanteRef.inputEl && typeof primerFaltanteRef.inputEl.focus === 'function') {
+        setTimeout(() => primerFaltanteRef.inputEl.focus(), 250);
+      }
+    }
+
+    const msg = `Debe modificar todos los campos señalados por el revisor antes de reenviar la pieza. Faltan por corregir: ${faltantes.join(', ')}.`;
+    if (typeof Swal !== 'undefined') {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Faltan cambios solicitados',
+        html: `
+          <p class="small text-muted mb-2">No es posible reenviar la pieza hasta modificar todos los campos marcados por Revisión de Acervo:</p>
+          <ul class="text-start small text-danger fw-semibold mb-0">
+            ${faltantes.map(f => `<li>${escapeHtmlAcervo(f)}</li>`).join('')}
+          </ul>
+        `,
+        confirmButtonColor: '#f59e0b',
+        confirmButtonText: 'Entendido'
+      });
+    } else if (typeof toastr !== 'undefined') {
+      toastr.warning(msg, 'Cambios pendientes');
+    } else {
+      alert(msg);
+    }
+    return false;
+  }
+
+  return true;
+}
 
 function escapeHtmlAcervo(text) {
   if (text === null || text === undefined) return '';

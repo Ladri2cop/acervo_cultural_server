@@ -327,6 +327,44 @@ function user_can_dictate_movement($movimiento): bool
 }
 
 /**
+ * Determina si el usuario actual puede registrar la devolución de un préstamo específico.
+ * Solo la sede de destino (o Super Admin) puede registrar la devolución, nunca la sede de origen.
+ *
+ * @param array|object $movimiento
+ * @return bool
+ */
+function user_can_return_movement($movimiento): bool
+{
+  if (is_super_admin()) {
+    return true;
+  }
+
+  if (!user_can_return_prestamos()) {
+    return false;
+  }
+
+  $userMuseumId = get_user_museum_id();
+  $userMuseumName = get_user_museum_name();
+  if (!$userMuseumId && empty($userMuseumName)) {
+    return false;
+  }
+
+  $idDestino = is_array($movimiento) ? ($movimiento['id_museo_destino'] ?? null) : ($movimiento->id_museo_destino ?? null);
+  if ($idDestino && $userMuseumId && (int)$idDestino === (int)$userMuseumId) {
+    return true;
+  }
+
+  $lugarDestino = is_array($movimiento) ? ($movimiento['lugar_destino'] ?? '') : ($movimiento->lugar_destino ?? '');
+  if (!empty($lugarDestino) && !empty($userMuseumName)) {
+    if (mb_stripos(trim($lugarDestino), trim($userMuseumName)) !== false || mb_stripos(trim($userMuseumName), trim($lugarDestino)) !== false) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
  * Determina si el rol del usuario tiene únicamente permisos de visualización
  *
  * @return bool
@@ -718,6 +756,80 @@ function procesar_fotografia_segura(array $file, string $destDir = UPLOADS): str
   @chmod($rutaFinal, 0644);
 
   return $nuevoNombre;
+}
+
+/**
+ * Valida y guarda un documento de respaldo opcional exclusivamente en formato PDF
+ * (factura de compra, acta de donación, comodato, etc.) con verificación de extensión,
+ * MIME real (finfo) y cabecera binaria %PDF-.
+ *
+ * @param array  $file    Elemento de $_FILES
+ * @param string $subDir  Subcarpeta dentro de UPLOADS
+ * @param string $baseDir Directorio base de uploads
+ * @return string Ruta relativa desde UPLOADS (ej. documentos_acervo/doc_xxx.pdf)
+ * @throws Exception
+ */
+function procesar_documento_pdf_seguro(array $file, string $subDir = 'documentos_acervo', string $baseDir = UPLOADS): string
+{
+  if (!isset($file['error']) || is_array($file['error'])) {
+    throw new Exception('Parámetros de subida de documento inválidos.');
+  }
+
+  if ($file['error'] !== UPLOAD_ERR_OK) {
+    throw new Exception('Error al subir el documento PDF (Código: ' . $file['error'] . ').');
+  }
+
+  // 1. Limitar tamaño a 20 MB
+  $maxBytes = 20 * 1024 * 1024;
+  if (($file['size'] ?? 0) <= 0) {
+    throw new Exception('El archivo PDF seleccionado está vacío.');
+  }
+  if ($file['size'] > $maxBytes) {
+    throw new Exception('El documento PDF excede el tamaño máximo permitido de 20 MB.');
+  }
+
+  // 2. Validación estricta de extensión (.pdf)
+  $extension = strtolower(pathinfo($file['name'] ?? '', PATHINFO_EXTENSION));
+  if ($extension !== 'pdf') {
+    throw new Exception('Solo se permiten archivos en formato PDF (.pdf).');
+  }
+
+  // 3. Validación de tipo MIME real
+  if (class_exists('finfo')) {
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $realMime = $finfo->file($file['tmp_name']);
+    if (!in_array($realMime, ['application/pdf', 'application/x-pdf'], true)) {
+      throw new Exception('El archivo seleccionado no es un documento PDF válido.');
+    }
+  }
+
+  // 4. Validación de firma binaria %PDF-
+  $fh = @fopen($file['tmp_name'], 'rb');
+  $header = $fh ? fread($fh, 1024) : '';
+  if ($fh) {
+    fclose($fh);
+  }
+  if ($header === false || strpos($header, '%PDF-') === false) {
+    throw new Exception('El contenido del archivo no corresponde a un PDF auténtico.');
+  }
+
+  // 5. Preparar subcarpeta y resguardar con nombre criptográfico único
+  $subDirLimpio = trim($subDir, "/\\");
+  $destDir = rtrim($baseDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $subDirLimpio;
+  if (!is_dir($destDir) && !@mkdir($destDir, 0775, true)) {
+    throw new Exception('No fue posible preparar el directorio de documentos en el servidor.');
+  }
+
+  $nuevoNombre = 'doc_' . bin2hex(random_bytes(16)) . '_' . time() . '.pdf';
+  $rutaFinal = $destDir . DIRECTORY_SEPARATOR . $nuevoNombre;
+
+  if (!move_uploaded_file($file['tmp_name'], $rutaFinal)) {
+    throw new Exception('Fallo al resguardar el documento PDF en el servidor.');
+  }
+
+  @chmod($rutaFinal, 0644);
+
+  return $subDirLimpio . '/' . $nuevoNombre;
 }
 
 /**

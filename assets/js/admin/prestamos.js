@@ -550,6 +550,16 @@ $(document).ready(function () {
         `;
       }
 
+      if (m.archivo_oficio_devolucion_url) {
+        opcionesDropdown += `
+          <li>
+            <a class="dropdown-item btn-ver-oficio-modal" href="javascript:void(0);" data-url="${escapeHtml(m.archivo_oficio_devolucion_url)}" data-archivo="${escapeHtml(m.archivo_oficio_devolucion || 'Oficio de Devolución')}" data-folio="${escapeHtml(m.folio)} (Devolución)">
+              <i class='bx text-success bx__iconmenu bxs-file-pdf'></i> Ver Oficio de Devolución
+            </a>
+          </li>
+        `;
+      }
+
       if (m.estatus === 'pendiente_aprobacion' && m.puede_dictaminar && permisosUsuario.dictaminar) {
         opcionesDropdown += `
           <li><hr class="dropdown-divider"></li>
@@ -566,7 +576,7 @@ $(document).ready(function () {
         `;
       }
 
-      if (esPrestamo && m.estatus === 'activo' && permisosUsuario.devolver) {
+      if (esPrestamo && m.estatus === 'activo' && m.puede_devolver && permisosUsuario.devolver) {
         opcionesDropdown += `
           <li>
             <a class="dropdown-item btn-devolver-prestamo text-success" href="javascript:void(0);" data-id="${m.id_movimiento}">
@@ -576,7 +586,11 @@ $(document).ready(function () {
         `;
       }
 
-      if ((m.estatus === 'activo' || m.estatus === 'pendiente_aprobacion') && permisosUsuario.cancelar) {
+      const puedeCancelarMov = (typeof m.puede_cancelar !== 'undefined')
+        ? Boolean(m.puede_cancelar)
+        : ((m.estatus === 'pendiente_aprobacion' || (m.estatus === 'activo' && contextoUsuario.isSuperAdmin)) && permisosUsuario.cancelar);
+
+      if (puedeCancelarMov) {
         opcionesDropdown += `
           <li><hr class="dropdown-divider"></li>
           <li>
@@ -871,7 +885,8 @@ $(document).ready(function () {
     piezas.forEach(function (p) {
       const fotoUrl = p.fotografia_url || 'assets/img/placeholder.png';
       const movCurso = p.movimiento_en_curso || null;
-      const estaBloqueada = Boolean(movCurso);
+      const restCurso = p.restauracion_en_curso || null;
+      const estaBloqueada = Boolean(movCurso || restCurso);
 
       const item = document.createElement('a');
       item.href = '#';
@@ -886,7 +901,19 @@ $(document).ready(function () {
       if (p.tipo_acervo === 'numismatica') catBadge = `<span class="badge bg-success me-2">Numismático</span>`;
 
       let estadoBloqueoHtml = '';
-      if (estaBloqueada) {
+      let msgBloqueoItem = '';
+      if (restCurso) {
+        msgBloqueoItem = obtenerMensajeBloqueoRestauracion(restCurso);
+        const folioRest = restCurso.folio ? ` (${escapeHtml(restCurso.folio)})` : '';
+        const esPendRest = restCurso.estatus === 'pendiente_revision';
+        estadoBloqueoHtml = `
+          <div class="mt-1 d-flex align-items-center flex-wrap gap-1">
+            <span class="badge bg-warning text-dark ms-1"><i class='bx bx-wrench me-1'></i>${esPendRest ? 'Pendiente restauración' : 'En Restauración'}${folioRest}</span>
+            <span class="text-danger font-weight-bold" style="font-size: 0.72rem;">No disponible para préstamo ni transferencia</span>
+          </div>
+        `;
+      } else if (movCurso) {
+        msgBloqueoItem = obtenerMensajeBloqueoMovimiento(movCurso);
         const esPendiente = movCurso.estatus === 'pendiente_aprobacion';
         const badgeBloq = esPendiente
           ? `<span class="badge bg-warning text-dark ms-1"><i class='bx bx-time me-1'></i>En dictamen (${escapeHtml(movCurso.folio)})</span>`
@@ -901,7 +928,7 @@ $(document).ready(function () {
       }
 
       const btnHtml = estaBloqueada
-        ? `<button type="button" class="btn btn-secondary btn-sm ms-2 flex-shrink-0" disabled title="${escapeHtml(obtenerMensajeBloqueoMovimiento(movCurso))}"><i class='bx bx-lock-alt me-1'></i>No disponible</button>`
+        ? `<button type="button" class="btn btn-secondary btn-sm ms-2 flex-shrink-0" disabled title="${escapeHtml(msgBloqueoItem)}"><i class='bx bx-lock-alt me-1'></i>No disponible</button>`
         : `<button type="button" class="btn btn-outline-primary btn-sm ms-2 flex-shrink-0">Seleccionar</button>`;
 
       item.innerHTML = `
@@ -922,7 +949,7 @@ $(document).ready(function () {
       $(item).on('click', function (e) {
         e.preventDefault();
         if (estaBloqueada) {
-          toastr.warning(obtenerMensajeBloqueoMovimiento(movCurso));
+          toastr.warning(msgBloqueoItem);
           return;
         }
         seleccionarPieza(p);
@@ -935,6 +962,10 @@ $(document).ready(function () {
   }
 
   function seleccionarPieza(p) {
+    if (p && p.restauracion_en_curso) {
+      toastr.warning(obtenerMensajeBloqueoRestauracion(p.restauracion_en_curso));
+      return;
+    }
     if (p && p.movimiento_en_curso) {
       toastr.warning(obtenerMensajeBloqueoMovimiento(p.movimiento_en_curso));
       return;
@@ -1206,9 +1237,30 @@ $(document).ready(function () {
     if (!fileOficio || !fileOficio.files || fileOficio.files.length === 0) {
       Swal.fire({
         icon: 'warning',
-        title: 'Oficio obligatorio',
-        text: 'Debe adjuntar obligatoriamente el oficio o documento de autorización del movimiento (.pdf, .doc, .docx, .jpg, .png).'
+        title: 'Oficio PDF obligatorio',
+        text: 'Debe adjuntar obligatoriamente el oficio o documento de autorización en formato PDF (.pdf).'
       });
+      return;
+    }
+
+    const archivoSel = fileOficio.files[0];
+    const extArchivo = (archivoSel.name || '').split('.').pop().toLowerCase();
+    if (extArchivo !== 'pdf' || (archivoSel.type && archivoSel.type !== 'application/pdf' && archivoSel.type !== 'application/x-pdf')) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Formato no permitido',
+        text: 'Solo se permiten archivos en formato PDF (.pdf).'
+      });
+      fileOficio.value = '';
+      return;
+    }
+    if (archivoSel.size > 20 * 1024 * 1024) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Archivo demasiado grande',
+        text: 'El archivo PDF supera el tamaño máximo permitido de 20 MB.'
+      });
+      fileOficio.value = '';
       return;
     }
 
@@ -1291,6 +1343,10 @@ $(document).ready(function () {
       success: function (res) {
         if (res.status === 200 && res.data) {
           const m = res.data;
+          if (!m.puede_devolver) {
+            toastr.warning('La devolución solo puede ser registrada por la sede de destino, no por la sede de origen.');
+            return;
+          }
           $('#formDevolverPrestamo')[0].reset();
           $('#dev_id_movimiento').val(m.id_movimiento);
           $('#dev_folio').text(m.folio);
@@ -1299,8 +1355,17 @@ $(document).ready(function () {
           $('#dev_pieza_foto').attr('src', m.fotografia_url || 'assets/img/placeholder.png');
           $('#dev_lugar_destino').text(m.lugar_destino);
           $('#dev_fecha_salida').text(formatearFecha(m.fecha_salida));
-          $('#dev_fecha_real').val(obtenerFechaHoy());
+          const fechaSalidaIso = m.fecha_salida ? String(m.fecha_salida).substring(0, 10) : '';
+          const hoyIso = obtenerFechaHoy();
+          if (fechaSalidaIso) {
+            $('#dev_fecha_real').attr('min', fechaSalidaIso);
+            $('#dev_fecha_real').val(hoyIso < fechaSalidaIso ? fechaSalidaIso : hoyIso);
+          } else {
+            $('#dev_fecha_real').removeAttr('min').val(hoyIso);
+          }
           $('#dev_lugar_reinstalacion').val(m.lugar_origen || '').prop('readonly', true); // Bloqueado: regresa a su origen
+          $('#dev_no_oficio').val('');
+          $('#dev_archivo_oficio').val('');
           $('#modalDevolucionPrestamo').modal('show');
         } else {
           toastr.error('No se pudo obtener información del préstamo.');
@@ -1312,13 +1377,65 @@ $(document).ready(function () {
   function guardarDevolucionPrestamo() {
     const lugar = $('#dev_lugar_reinstalacion').val().trim();
     const condiciones = $('#dev_condiciones').val().trim();
+    const fechaReal = ($('#dev_fecha_real').val() || '').trim();
+    const fechaMinSalida = ($('#dev_fecha_real').attr('min') || '').trim();
+
+    if (!fechaReal) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Fecha requerida',
+        text: 'Debe indicar la fecha real de devolución.'
+      });
+      return;
+    }
+
+    if (fechaMinSalida && fechaReal < fechaMinSalida) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Fecha no válida',
+        text: `La fecha real de devolución no puede ser anterior a la fecha de salida del préstamo (${formatearFecha(fechaMinSalida)}).`
+      });
+      $('#dev_fecha_real').focus();
+      return;
+    }
 
     if (!condiciones) {
       Swal.fire({
         icon: 'warning',
         title: 'Condiciones requeridas',
-        text: 'La descripción de las condiciones físicas al recibir la pieza devuelta es obligatoria.'
+        text: 'La descripción de las condiciones físicas de entrega es obligatoria.'
       });
+      return;
+    }
+
+    const fileOficioDev = document.getElementById('dev_archivo_oficio');
+    if (!fileOficioDev || !fileOficioDev.files || fileOficioDev.files.length === 0) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Oficio de devolución obligatorio',
+        text: 'Debe adjuntar obligatoriamente el oficio de devolución en formato PDF (.pdf).'
+      });
+      return;
+    }
+
+    const archivoDevSel = fileOficioDev.files[0];
+    const extDev = (archivoDevSel.name || '').split('.').pop().toLowerCase();
+    if (extDev !== 'pdf' || (archivoDevSel.type && archivoDevSel.type !== 'application/pdf' && archivoDevSel.type !== 'application/x-pdf')) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Formato no permitido',
+        text: 'El oficio de devolución debe ser únicamente un archivo PDF (.pdf).'
+      });
+      fileOficioDev.value = '';
+      return;
+    }
+    if (archivoDevSel.size > 20 * 1024 * 1024) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Archivo demasiado grande',
+        text: 'El archivo PDF de devolución supera el tamaño máximo permitido de 20 MB.'
+      });
+      fileOficioDev.value = '';
       return;
     }
 
@@ -1451,20 +1568,40 @@ $(document).ready(function () {
           $('#det-no-oficio').text(m.no_oficio_autorizacion || 'Sin oficio registrado');
           $('#det-usuario-registro').text(m.usuario_registro_nombre ? `${m.usuario_registro_nombre} (${formatearFecha(m.created_at)})` : '--');
 
+          let oficiosHtml = '';
           if (m.archivo_oficio_url) {
-            $('#det-oficio-container').html(`
+            oficiosHtml += `
               <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                 <button type="button" class="btn btn-primary btn-sm btn-ver-oficio-modal shadow-sm" data-url="${escapeHtml(m.archivo_oficio_url)}" data-archivo="${escapeHtml(m.archivo_oficio || 'Oficio')}" data-folio="${escapeHtml(m.folio)}">
                   <i class='bx bx-show me-1'></i> Ver Oficio en Pantalla
                 </button>
                 <a href="${escapeHtml(m.archivo_oficio_url)}" download="${escapeHtml(m.archivo_oficio || 'Oficio')}" class="btn btn-outline-secondary btn-sm">
-                  <i class='bx bx-download me-1'></i> Descargar Archivo (${escapeHtml(m.archivo_oficio || 'Oficio')})
+                  <i class='bx bx-download me-1'></i> Descargar (${escapeHtml(m.archivo_oficio || 'Oficio')})
                 </a>
               </div>
-            `);
+            `;
           } else {
-            $('#det-oficio-container').html('<span class="text-muted small">Sin documento digital adjunto</span>');
+            oficiosHtml += '<span class="text-muted small d-block">Sin documento digital adjunto</span>';
           }
+
+          if (m.archivo_oficio_devolucion_url) {
+            const numOfDev = m.no_oficio_devolucion ? ` <span class="text-muted small">(${escapeHtml(m.no_oficio_devolucion)})</span>` : '';
+            oficiosHtml += `
+              <hr class="my-2">
+              <div class="small font-weight-bold text-success mb-1">
+                <i class='bx bxs-file-pdf text-danger me-1'></i>Oficio de Devolución${numOfDev}
+              </div>
+              <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                <button type="button" class="btn btn-success btn-sm btn-ver-oficio-modal shadow-sm" data-url="${escapeHtml(m.archivo_oficio_devolucion_url)}" data-archivo="${escapeHtml(m.archivo_oficio_devolucion || 'Oficio de Devolución')}" data-folio="${escapeHtml(m.folio)} (Devolución)">
+                  <i class='bx bx-show me-1'></i> Ver Oficio de Devolución
+                </button>
+                <a href="${escapeHtml(m.archivo_oficio_devolucion_url)}" download="${escapeHtml(m.archivo_oficio_devolucion || 'oficio_devolucion.pdf')}" class="btn btn-outline-success btn-sm">
+                  <i class='bx bx-download me-1'></i> Descargar (${escapeHtml(m.archivo_oficio_devolucion || 'oficio_devolucion.pdf')})
+                </a>
+              </div>
+            `;
+          }
+          $('#det-oficio-container').html(oficiosHtml);
 
           $('#det-motivo').text(m.motivo || 'No especificado');
           $('#det-condiciones-entrega').text(m.condiciones_entrega || 'Sin observaciones al momento de la entrega');
@@ -2089,8 +2226,9 @@ $(document).ready(function () {
       const ubicacion = p.ubicacion_fisica || 'Ubicación no especificada';
       const estadoCons = p.estado_conservacion || 'No especificado';
       const movCurso = p.movimiento_en_curso || null;
-      const estaBloqueada = Boolean(movCurso);
-      const esPendiente = estaBloqueada && movCurso.estatus === 'pendiente_aprobacion';
+      const restCurso = p.restauracion_en_curso || null;
+      const estaBloqueada = Boolean(movCurso || restCurso);
+      const esPendiente = Boolean(movCurso && movCurso.estatus === 'pendiente_aprobacion');
 
       let badgeBloqueoTop = '';
       let alertaMovHtml = '';
@@ -2100,7 +2238,20 @@ $(document).ready(function () {
         </button>
       ` : '';
 
-      if (estaBloqueada) {
+      if (restCurso) {
+        const folioRestTxt = restCurso.folio ? ` (${escapeHtml(restCurso.folio)})` : '';
+        badgeBloqueoTop = `<div class="position-absolute top-0 end-0 m-2"><span class="badge bg-warning text-dark shadow-sm"><i class='bx bx-wrench me-1'></i>En Restauración</span></div>`;
+        alertaMovHtml = `
+          <div class="alert alert-warning py-1 px-2 mb-2 small" style="font-size: 0.72rem; line-height: 1.25;">
+            <i class='bx bx-wrench me-1'></i><strong>En Restauración${folioRestTxt}:</strong> No se puede prestar ni transferir.
+          </div>
+        `;
+        btnPrestarHtml = permisosUsuario.registrar ? `
+          <button type="button" class="btn btn-secondary btn-xs flex-fill font-weight-bold" disabled title="${escapeHtml(obtenerMensajeBloqueoRestauracion(restCurso))}">
+            <i class='bx bx-wrench me-1'></i> En Restauración
+          </button>
+        ` : '';
+      } else if (movCurso) {
         badgeBloqueoTop = esPendiente
           ? `<div class="position-absolute top-0 end-0 m-2"><span class="badge bg-warning text-dark shadow-sm"><i class='bx bx-time me-1'></i>En dictamen</span></div>`
           : `<div class="position-absolute top-0 end-0 m-2"><span class="badge bg-danger text-white shadow-sm"><i class='bx bx-lock-alt me-1'></i>En préstamo</span></div>`;
@@ -2288,6 +2439,15 @@ $(document).ready(function () {
     }
   }
 
+  function obtenerMensajeBloqueoRestauracion(rest) {
+    if (!rest) return '';
+    const folioTxt = rest.folio ? ` (Folio: ${rest.folio})` : '';
+    if (rest.estatus === 'pendiente_revision') {
+      return `Pieza con solicitud pendiente de ingreso a restauración${folioTxt}. No puede prestarse ni transferirse.`;
+    }
+    return `Pieza actualmente En Restauración${folioTxt}. Debe finalizarse la restauración antes de prestarla o transferirla.`;
+  }
+
   function obtenerMensajeBloqueoMovimiento(mov) {
     if (!mov) return '';
     if (mov.estatus === 'pendiente_aprobacion') {
@@ -2299,6 +2459,10 @@ $(document).ready(function () {
   function iniciarMovimientoConPieza(p) {
     if (!permisosUsuario.registrar) {
       toastr.warning('No cuenta con permisos para registrar préstamos o transferencias.');
+      return;
+    }
+    if (p && p.restauracion_en_curso) {
+      toastr.warning(obtenerMensajeBloqueoRestauracion(p.restauracion_en_curso));
       return;
     }
     if (p && p.movimiento_en_curso) {
@@ -2442,7 +2606,15 @@ $(document).ready(function () {
           const $btnIniciar = $('#btn-ficha-iniciar-movimiento');
           $btnIniciar.off('click');
 
-          if (p.movimiento_en_curso) {
+          if (p.restauracion_en_curso) {
+            const folioR = p.restauracion_en_curso.folio ? ` (${escapeHtml(p.restauracion_en_curso.folio)})` : '';
+            $btnIniciar
+              .prop('disabled', true)
+              .removeClass('btn-primary btn-secondary')
+              .addClass('btn-warning text-dark')
+              .attr('title', obtenerMensajeBloqueoRestauracion(p.restauracion_en_curso))
+              .html(`<i class='bx bx-wrench me-1'></i> En Restauración${folioR}`);
+          } else if (p.movimiento_en_curso) {
             const esPend = p.movimiento_en_curso.estatus === 'pendiente_aprobacion';
             $btnIniciar
               .prop('disabled', true)
@@ -2515,4 +2687,19 @@ $(document).ready(function () {
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#039;');
   }
+
+  $('#input_archivo_oficio, #dev_archivo_oficio').on('change', function () {
+    const file = this.files && this.files[0];
+    if (!file) return;
+    const ext = (file.name || '').split('.').pop().toLowerCase();
+    if (ext !== 'pdf' || (file.type && file.type !== 'application/pdf' && file.type !== 'application/x-pdf')) {
+      toastr.warning('Solo se permiten archivos en formato PDF (.pdf).');
+      this.value = '';
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      toastr.warning('El archivo PDF supera el tamaño máximo permitido de 20 MB.');
+      this.value = '';
+    }
+  });
 });

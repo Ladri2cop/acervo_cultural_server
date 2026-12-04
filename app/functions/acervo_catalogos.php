@@ -92,6 +92,7 @@ function obtenerOpcionesEstadoConservacion(): array
     'Bueno' => 'Bueno',
     'Regular' => 'Regular',
     'Malo' => 'Malo',
+    'En Restauración' => 'En Restauración',
   ];
 }
 

@@ -134,6 +134,12 @@ class AcervoGeneralModel extends Model
             $params['anioDesc'] = '%' . trim($filtros['anio']) . '%';
         }
 
+        // 4. Filtro por Tipo de Control (0 = Control Interno, 1 = SICOPA)
+        if (isset($filtros['es_sicopa']) && in_array((string)$filtros['es_sicopa'], ['0', '1'], true)) {
+            $whereParts[] = "es_sicopa = :es_sicopa";
+            $params['es_sicopa'] = (int)$filtros['es_sicopa'];
+        }
+
         $whereSql = implode(' AND ', $whereParts);
 
         // Conteo eficiente a nivel SQL

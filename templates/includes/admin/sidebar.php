@@ -80,6 +80,15 @@
   </li>
   <?php endif; ?>
 
+  <?php if (user_can_view_acervo()): ?>
+  <li class="nav-item" data-page="restauracion">
+    <a class="nav-link" href="admin/restauracion">
+      <i class='bx bx-wrench'></i>
+      <span>Restauración</span>
+    </a>
+  </li>
+  <?php endif; ?>
+
   <?php if (user_can_manage_users() || user_can_manage_roles() || user_can_manage_catalogos() || user_can_view_auditoria()): ?>
     <!-- Divider -->
     <hr class="sidebar-divider">

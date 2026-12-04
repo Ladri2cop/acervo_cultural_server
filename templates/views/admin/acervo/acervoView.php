@@ -60,34 +60,19 @@
 
 
 
-      <!-- Filtro: Cultura -->
+      <!-- Filtro: Tipo de Control (Control Interno / SICOPA) -->
       <div class="col-12 col-sm-6 col-md-4 col-lg-3">
         <div class="card shadow h-100">
           <div class="card-header py-2">
             <h6 class="m-0 font-weight-bold text-primary title__card">
-              <i class='bx bx-globe'></i> Cultura
+              <i class='bx bx-check-shield'></i> Tipo de Control
             </h6>
           </div>
           <div class="card-body">
-            <select name="cultura" id="cultura" class="form-select">
-              <option value="" hidden>Seleccione...</option>
-              <option value="2">Mexicas</option>
-              <option value="3">Teotihuacanos</option>
-              <option value="4">Toltecas</option>
-              <option value="5">Chichimecas</option>
-              <option value="6">Otomíes</option>
-              <option value="7">Matlatzincas</option>
-              <option value="8">Mazahuas</option>
-              <option value="9">Purhépechas</option>
-              <option value="10">Tlaxcaltecas</option>
-              <option value="11">Náhuatl</option>
-              <option value="12">Mazatecos</option>
-              <option value="13">Mixtecos</option>
-              <option value="14">Zapotecos</option>
-              <option value="15">Totonacas</option>
-              <option value="16">Huastecos</option>
-              <option value="17">Mayas</option>
-              <option value="18">Otros</option>
+            <select name="es_sicopa" id="filtro_control" class="form-select">
+              <option value="">Todos</option>
+              <option value="0">Control Interno</option>
+              <option value="1">SICOPA</option>
             </select>
           </div>
         </div>
@@ -305,6 +290,37 @@
 </div>
 <!-- FIN COL-12 -->
 
+<style>
+  .campo-requiere-cambio {
+    background-color: #fffbeb !important;
+    border: 2px solid #f59e0b !important;
+    border-radius: 8px !important;
+    padding: 10px 12px !important;
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.15) !important;
+    transition: all 0.2s ease;
+  }
+  .campo-requiere-cambio:focus-within {
+    box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.35) !important;
+  }
+  .campo-requiere-cambio.campo-cambio-completado {
+    background-color: #f0fdf4 !important;
+    border-color: #22c55e !important;
+    box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.15) !important;
+  }
+  .campo-requiere-cambio.campo-cambio-faltante {
+    background-color: #fef2f2 !important;
+    border-color: #ef4444 !important;
+    box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.25) !important;
+  }
+  .chip-ir-campo-cambio {
+    cursor: pointer;
+    transition: transform 0.12s ease;
+  }
+  .chip-ir-campo-cambio:hover {
+    transform: translateY(-1px);
+  }
+</style>
+
 <!-- Modal para editar pieza -->
 <?php if (user_can_edit_acervo('general') || user_can('registrar_acervo_general')): ?>
 <div class="modal fade" id="modalEditarPieza" tabindex="-1" aria-labelledby="modalEditarPiezaLabel" aria-hidden="true">
@@ -338,6 +354,23 @@
             <i class="bx bx-info-circle me-1"></i>Identificación y Control
           </h6>
           <div class="row g-3 mb-4">
+            <div class="col-12">
+              <label class="form-label fw-semibold d-block">Tipo de Control <span class="text-danger">*</span></label>
+              <div class="d-flex flex-wrap align-items-center gap-4">
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="editar_es_sicopa" id="editar_es_sicopa_0" value="0" checked>
+                  <label class="form-check-label fw-semibold text-dark" for="editar_es_sicopa_0">
+                    <i class="bx bx-clipboard me-1 text-secondary"></i> Control Interno
+                  </label>
+                </div>
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="editar_es_sicopa" id="editar_es_sicopa_1" value="1">
+                  <label class="form-check-label fw-semibold text-dark" for="editar_es_sicopa_1">
+                    <i class="bx bx-check-shield me-1 text-primary"></i> SICOPA
+                  </label>
+                </div>
+              </div>
+            </div>
             <div class="col-md-4">
               <label for="editar-codigo_interno" class="form-label fw-semibold">Código Interno</label>
               <input type="text" class="form-control" id="editar-codigo_interno" name="codigo_interno">
@@ -482,6 +515,50 @@
             </div>
           </div>
 
+          <!-- Documentación de Respaldo PDF (Opcional) -->
+          <h6 class="text-primary fw-bold mt-4 mb-3 border-bottom pb-2">
+            <i class="bx bxs-file-pdf text-danger me-1"></i>Documentación de Respaldo (Opcional)
+          </h6>
+          <input type="hidden" id="editar-documento_respaldo_actual" name="documento_respaldo_actual">
+          <div id="editar-doc-actual-box" class="d-none mb-3 p-2 px-3 rounded border border-danger-subtle bg-light d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="d-flex align-items-center text-truncate">
+              <i class="bx bxs-file-pdf text-danger fs-4 me-2"></i>
+              <div>
+                <div class="small fw-semibold text-dark">Documento PDF actual</div>
+                <small class="text-muted font-monospace" id="editar-doc-actual-nombre"></small>
+              </div>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+              <a href="#" target="_blank" rel="noopener" id="editar-doc-actual-ver" class="btn btn-sm btn-outline-danger fw-semibold">
+                <i class="bx bx-show me-1"></i>Ver PDF
+              </a>
+              <div class="form-check mb-0">
+                <input class="form-check-input" type="checkbox" id="editar-eliminar-documento" name="eliminar_documento_respaldo" value="1">
+                <label class="form-check-label small text-danger fw-semibold" for="editar-eliminar-documento">Eliminar actual</label>
+              </div>
+            </div>
+          </div>
+          <div class="mb-2">
+            <label for="editar-documento_respaldo" class="form-label fw-semibold">
+              Archivo de compra, donación, comodato u otro comprobante <span class="badge bg-light text-muted border ms-1 fw-normal">Solo PDF &bull; Opcional</span>
+            </label>
+            <div class="input-group">
+              <span class="input-group-text bg-danger-subtle text-danger"><i class="bx bxs-file-pdf"></i></span>
+              <input type="file" id="editar-documento_respaldo" name="documento_respaldo" class="form-control" accept="application/pdf,.pdf">
+              <button type="button" class="btn btn-outline-secondary d-none" id="editar-btn-quitar-doc" title="Quitar archivo seleccionado">
+                <i class="bx bx-x"></i> Quitar
+              </button>
+            </div>
+            <div class="form-text text-muted">Opcional. Subir un nuevo PDF reemplazará el documento actual (máximo 20 MB).</div>
+            <div id="editar-doc-nuevo-preview" class="d-none mt-2 p-2 px-3 rounded border border-danger-subtle bg-light d-flex align-items-center justify-content-between">
+              <div class="d-flex align-items-center text-truncate">
+                <i class="bx bxs-file-pdf text-danger fs-4 me-2"></i>
+                <span id="editar-doc-nuevo-nombre" class="fw-semibold text-dark text-truncate"></span>
+              </div>
+              <span id="editar-doc-nuevo-tamano" class="badge bg-secondary ms-2"></span>
+            </div>
+          </div>
+
         </div>
         <div class="modal-footer bg-light">
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
@@ -530,6 +607,23 @@
             <i class="bx bx-info-circle me-1"></i>Identificación y Control
           </h6>
           <div class="row g-3 mb-4">
+            <div class="col-12">
+              <label class="form-label fw-semibold d-block">Tipo de Control <span class="text-danger">*</span></label>
+              <div class="d-flex flex-wrap align-items-center gap-4">
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="editar_arq_es_sicopa" id="editar_arq_es_sicopa_0" value="0" checked>
+                  <label class="form-check-label fw-semibold text-dark" for="editar_arq_es_sicopa_0">
+                    <i class="bx bx-clipboard me-1 text-secondary"></i> Control Interno
+                  </label>
+                </div>
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="editar_arq_es_sicopa" id="editar_arq_es_sicopa_1" value="1">
+                  <label class="form-check-label fw-semibold text-dark" for="editar_arq_es_sicopa_1">
+                    <i class="bx bx-check-shield me-1 text-primary"></i> SICOPA
+                  </label>
+                </div>
+              </div>
+            </div>
             <div class="col-md-4">
               <label for="editar-arq-codigo_interno" class="form-label fw-semibold">Código Interno</label>
               <input type="text" class="form-control" id="editar-arq-codigo_interno" name="codigo_interno">
@@ -668,6 +762,50 @@
             </div>
           </div>
 
+          <!-- Documentación de Respaldo PDF (Opcional) -->
+          <h6 class="text-primary fw-bold mt-4 mb-3 border-bottom pb-2">
+            <i class="bx bxs-file-pdf text-danger me-1"></i>Documentación de Respaldo (Opcional)
+          </h6>
+          <input type="hidden" id="editar-arq-documento_respaldo_actual" name="documento_respaldo_actual">
+          <div id="editar-arq-doc-actual-box" class="d-none mb-3 p-2 px-3 rounded border border-danger-subtle bg-light d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="d-flex align-items-center text-truncate">
+              <i class="bx bxs-file-pdf text-danger fs-4 me-2"></i>
+              <div>
+                <div class="small fw-semibold text-dark">Documento PDF actual</div>
+                <small class="text-muted font-monospace" id="editar-arq-doc-actual-nombre"></small>
+              </div>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+              <a href="#" target="_blank" rel="noopener" id="editar-arq-doc-actual-ver" class="btn btn-sm btn-outline-danger fw-semibold">
+                <i class="bx bx-show me-1"></i>Ver PDF
+              </a>
+              <div class="form-check mb-0">
+                <input class="form-check-input" type="checkbox" id="editar-arq-eliminar-documento" name="eliminar_documento_respaldo" value="1">
+                <label class="form-check-label small text-danger fw-semibold" for="editar-arq-eliminar-documento">Eliminar actual</label>
+              </div>
+            </div>
+          </div>
+          <div class="mb-2">
+            <label for="editar-arq-documento_respaldo" class="form-label fw-semibold">
+              Archivo de compra, donación, comodato u otro comprobante <span class="badge bg-light text-muted border ms-1 fw-normal">Solo PDF &bull; Opcional</span>
+            </label>
+            <div class="input-group">
+              <span class="input-group-text bg-danger-subtle text-danger"><i class="bx bxs-file-pdf"></i></span>
+              <input type="file" id="editar-arq-documento_respaldo" name="documento_respaldo" class="form-control" accept="application/pdf,.pdf">
+              <button type="button" class="btn btn-outline-secondary d-none" id="editar-arq-btn-quitar-doc" title="Quitar archivo seleccionado">
+                <i class="bx bx-x"></i> Quitar
+              </button>
+            </div>
+            <div class="form-text text-muted">Opcional. Subir un nuevo PDF reemplazará el documento actual (máximo 20 MB).</div>
+            <div id="editar-arq-doc-nuevo-preview" class="d-none mt-2 p-2 px-3 rounded border border-danger-subtle bg-light d-flex align-items-center justify-content-between">
+              <div class="d-flex align-items-center text-truncate">
+                <i class="bx bxs-file-pdf text-danger fs-4 me-2"></i>
+                <span id="editar-arq-doc-nuevo-nombre" class="fw-semibold text-dark text-truncate"></span>
+              </div>
+              <span id="editar-arq-doc-nuevo-tamano" class="badge bg-secondary ms-2"></span>
+            </div>
+          </div>
+
         </div>
         <div class="modal-footer bg-light">
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
@@ -716,6 +854,23 @@
             <i class="bx bx-info-circle me-1"></i>Identificación y Datación
           </h6>
           <div class="row g-3 mb-4">
+            <div class="col-12">
+              <label class="form-label fw-semibold d-block">Tipo de Control <span class="text-danger">*</span></label>
+              <div class="d-flex flex-wrap align-items-center gap-4">
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="editar_num_es_sicopa" id="editar_num_es_sicopa_0" value="0" checked>
+                  <label class="form-check-label fw-semibold text-dark" for="editar_num_es_sicopa_0">
+                    <i class="bx bx-clipboard me-1 text-secondary"></i> Control Interno
+                  </label>
+                </div>
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="editar_num_es_sicopa" id="editar_num_es_sicopa_1" value="1">
+                  <label class="form-check-label fw-semibold text-dark" for="editar_num_es_sicopa_1">
+                    <i class="bx bx-check-shield me-1 text-primary"></i> SICOPA
+                  </label>
+                </div>
+              </div>
+            </div>
             <div class="col-md-4">
               <label for="editar-num-codigo_interno" class="form-label fw-semibold">Código Interno</label>
               <input type="text" class="form-control" id="editar-num-codigo_interno" name="codigo_interno">
@@ -840,6 +995,50 @@
             </div>
           </div>
 
+          <!-- Documentación de Respaldo PDF (Opcional) -->
+          <h6 class="text-primary fw-bold mt-4 mb-3 border-bottom pb-2">
+            <i class="bx bxs-file-pdf text-danger me-1"></i>Documentación de Respaldo (Opcional)
+          </h6>
+          <input type="hidden" id="editar-num-documento_respaldo_actual" name="documento_respaldo_actual">
+          <div id="editar-num-doc-actual-box" class="d-none mb-3 p-2 px-3 rounded border border-danger-subtle bg-light d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="d-flex align-items-center text-truncate">
+              <i class="bx bxs-file-pdf text-danger fs-4 me-2"></i>
+              <div>
+                <div class="small fw-semibold text-dark">Documento PDF actual</div>
+                <small class="text-muted font-monospace" id="editar-num-doc-actual-nombre"></small>
+              </div>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+              <a href="#" target="_blank" rel="noopener" id="editar-num-doc-actual-ver" class="btn btn-sm btn-outline-danger fw-semibold">
+                <i class="bx bx-show me-1"></i>Ver PDF
+              </a>
+              <div class="form-check mb-0">
+                <input class="form-check-input" type="checkbox" id="editar-num-eliminar-documento" name="eliminar_documento_respaldo" value="1">
+                <label class="form-check-label small text-danger fw-semibold" for="editar-num-eliminar-documento">Eliminar actual</label>
+              </div>
+            </div>
+          </div>
+          <div class="mb-2">
+            <label for="editar-num-documento_respaldo" class="form-label fw-semibold">
+              Archivo de compra, donación, comodato u otro comprobante <span class="badge bg-light text-muted border ms-1 fw-normal">Solo PDF &bull; Opcional</span>
+            </label>
+            <div class="input-group">
+              <span class="input-group-text bg-danger-subtle text-danger"><i class="bx bxs-file-pdf"></i></span>
+              <input type="file" id="editar-num-documento_respaldo" name="documento_respaldo" class="form-control" accept="application/pdf,.pdf">
+              <button type="button" class="btn btn-outline-secondary d-none" id="editar-num-btn-quitar-doc" title="Quitar archivo seleccionado">
+                <i class="bx bx-x"></i> Quitar
+              </button>
+            </div>
+            <div class="form-text text-muted">Opcional. Subir un nuevo PDF reemplazará el documento actual (máximo 20 MB).</div>
+            <div id="editar-num-doc-nuevo-preview" class="d-none mt-2 p-2 px-3 rounded border border-danger-subtle bg-light d-flex align-items-center justify-content-between">
+              <div class="d-flex align-items-center text-truncate">
+                <i class="bx bxs-file-pdf text-danger fs-4 me-2"></i>
+                <span id="editar-num-doc-nuevo-nombre" class="fw-semibold text-dark text-truncate"></span>
+              </div>
+              <span id="editar-num-doc-nuevo-tamano" class="badge bg-secondary ms-2"></span>
+            </div>
+          </div>
+
         </div>
         <div class="modal-footer bg-light">
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
@@ -888,6 +1087,10 @@
             <i class="bx bx-info-circle me-1"></i>Identificación y Control
           </h6>
           <div class="row g-3 mb-4">
+            <div class="col-12">
+              <label class="form-label fw-semibold d-block">Tipo de Control</label>
+              <span id="ver-gen-es_sicopa" class="badge bg-secondary px-3 py-2">Control Interno</span>
+            </div>
             <div class="col-md-4">
               <label class="form-label fw-semibold">Código Interno</label>
               <div class="form-control bg-light" id="ver-gen-codigo_interno">-</div>
@@ -1017,6 +1220,10 @@
             <i class="bx bx-info-circle me-1"></i>Identificación y Control
           </h6>
           <div class="row g-3 mb-4">
+            <div class="col-12">
+              <label class="form-label fw-semibold d-block">Tipo de Control</label>
+              <span id="ver-arq-es_sicopa" class="badge bg-secondary px-3 py-2">Control Interno</span>
+            </div>
             <div class="col-md-4">
               <label class="form-label fw-semibold">Código Interno</label>
               <div class="form-control bg-light" id="ver-arq-codigo_interno">-</div>
@@ -1150,6 +1357,10 @@
             <i class="bx bx-info-circle me-1"></i>Identificación y Datación
           </h6>
           <div class="row g-3 mb-4">
+            <div class="col-12">
+              <label class="form-label fw-semibold d-block">Tipo de Control</label>
+              <span id="ver-num-es_sicopa" class="badge bg-secondary px-3 py-2">Control Interno</span>
+            </div>
             <div class="col-md-4">
               <label class="form-label fw-semibold">Código Interno</label>
               <div class="form-control bg-light" id="ver-num-codigo_interno">-</div>
@@ -1243,6 +1454,33 @@
               <label class="form-label fw-semibold">Observaciones</label>
               <div class="form-control bg-light" id="ver-num-observaciones" style="min-height: 80px; white-space: pre-wrap;">-</div>
             </div>
+          </div>
+        </div>
+
+        <!-- Documentación de Respaldo PDF (Compartido para los 3 acervos) -->
+        <div id="ver-seccion-documento-respaldo" class="mt-4 pt-3 border-top">
+          <h6 class="text-primary fw-bold mb-3 border-bottom pb-2">
+            <i class="bx bxs-file-pdf text-danger me-1"></i>Documentación de Respaldo (Compra, Donación, etc.)
+          </h6>
+          <div id="ver-doc-con-archivo" class="d-none p-3 rounded border border-danger-subtle bg-light d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="d-flex align-items-center text-truncate">
+              <i class="bx bxs-file-pdf text-danger fs-3 me-2"></i>
+              <div>
+                <div class="fw-semibold text-dark">Documento probatorio adjunto (PDF)</div>
+                <small class="text-muted font-monospace" id="ver-doc-nombre-archivo"></small>
+              </div>
+            </div>
+            <div class="d-flex gap-2">
+              <a href="#" target="_blank" rel="noopener" id="ver-doc-btn-ver" class="btn btn-sm btn-outline-danger fw-semibold">
+                <i class="bx bx-show me-1"></i>Ver PDF
+              </a>
+              <a href="#" download id="ver-doc-btn-descargar" class="btn btn-sm btn-danger fw-semibold">
+                <i class="bx bx-download me-1"></i>Descargar PDF
+              </a>
+            </div>
+          </div>
+          <div id="ver-doc-sin-archivo" class="text-muted small fst-italic">
+            Sin documento de respaldo PDF adjunto.
           </div>
         </div>
 

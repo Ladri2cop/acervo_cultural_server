@@ -1039,13 +1039,13 @@ $canCancelarPrestamos  = isset($d->can_cancelar_prestamos) ? (bool)$d->can_cance
                   <input type="text" class="form-control form-control-sm" name="no_oficio_autorizacion" id="input_no_oficio" placeholder="Ej. SCyT/DPCVT/2026-0158">
                 </div>
 
-                <!-- Archivo Digital del Oficio de Autorización (Obligatorio) -->
+                <!-- Archivo Digital del Oficio de Autorización (Obligatorio, solo PDF) -->
                 <div class="col-md-6 col-lg-3">
                   <label class="form-label small font-weight-bold text-gray-800">
-                    Oficio Digital Adjunto <span class="text-danger">*</span>
+                    <i class='bx bxs-file-pdf text-danger me-1'></i>Oficio Digital Adjunto (PDF) <span class="text-danger">*</span>
                   </label>
-                  <input type="file" class="form-control form-control-sm" name="archivo_oficio" id="input_archivo_oficio" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" required>
-                  <small class="text-muted" style="font-size: 0.72rem;">Formato PDF, Word o imagen (máx 20MB).</small>
+                  <input type="file" class="form-control form-control-sm" name="archivo_oficio" id="input_archivo_oficio" accept=".pdf,application/pdf" required>
+                  <small class="text-muted" style="font-size: 0.72rem;">Únicamente formato PDF (.pdf), máx. 20 MB.</small>
                 </div>
 
                 <!-- Motivo del Movimiento -->
@@ -1092,7 +1092,7 @@ $canCancelarPrestamos  = isset($d->can_cancelar_prestamos) ? (bool)$d->can_cance
 <!-- ========================================================================= -->
 <div class="modal fade" id="modalDevolucionPrestamo" tabindex="-1" aria-labelledby="modalDevolucionPrestamoLabel" aria-hidden="true" data-bs-backdrop="static">
   <div class="modal-dialog modal-lg modal-dialog-scrollable">
-    <form id="formDevolverPrestamo" class="modal-content border-0 shadow-lg" novalidate>
+    <form id="formDevolverPrestamo" class="modal-content border-0 shadow-lg" enctype="multipart/form-data" novalidate>
       <div class="modal-header bg-success text-white py-3">
         <h5 class="modal-title font-weight-bold d-flex align-items-center" id="modalDevolucionPrestamoLabel">
           <i class='bx bx-clipboard-check me-2' style="font-size: 1.4rem;"></i>
@@ -1156,12 +1156,29 @@ $canCancelarPrestamos  = isset($d->can_cancelar_prestamos) ? (bool)$d->can_cance
               </small>
             </div>
 
-            <!-- Condiciones en que se recibe -->
+            <!-- No. de Oficio de Devolución (Opcional) -->
+            <div class="col-md-6">
+              <label class="form-label small font-weight-bold text-gray-800">
+                No. de Oficio de Devolución
+              </label>
+              <input type="text" class="form-control form-control-sm" name="no_oficio_devolucion" id="dev_no_oficio" placeholder="Ej. SCyT/DPCVT/DEV-2026-0042">
+            </div>
+
+            <!-- Oficio Digital de Devolución (Obligatorio, solo PDF) -->
+            <div class="col-md-6">
+              <label class="form-label small font-weight-bold text-gray-800">
+                <i class='bx bxs-file-pdf text-danger me-1'></i>Oficio de Devolución Adjunto (PDF) <span class="text-danger">*</span>
+              </label>
+              <input type="file" class="form-control form-control-sm" name="archivo_oficio_devolucion" id="dev_archivo_oficio" accept=".pdf,application/pdf" required>
+              <small class="text-muted" style="font-size: 0.72rem;">Únicamente formato PDF (.pdf), máx. 20 MB.</small>
+            </div>
+
+            <!-- Condiciones físicas de entrega en devolución -->
             <div class="col-12">
               <label class="form-label small font-weight-bold text-gray-800">
-                Condiciones Físicas al Recibir la Pieza <span class="text-danger">*</span>
+                Condiciones Físicas de Entrega <span class="text-danger">*</span>
               </label>
-              <textarea class="form-control form-control-sm" name="condiciones_devolucion" id="dev_condiciones" rows="2" placeholder="Describa el estado de conservación al recibir la pieza devuelta (íntegro, sin alteraciones, empaque sellado...)" required></textarea>
+              <textarea class="form-control form-control-sm" name="condiciones_devolucion" id="dev_condiciones" rows="2" placeholder="Describa el estado de conservación y condiciones físicas al entregar la pieza en devolución (íntegro, sin alteraciones, empaque sellado...)" required></textarea>
             </div>
 
             <!-- Observaciones de Devolución -->

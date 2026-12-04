@@ -182,7 +182,7 @@
               <th scope="col" style="width: 130px;">Acervo</th>
               <th scope="col" style="width: 160px;">Capturista / Fecha</th>
               <th scope="col" style="width: 170px;">Semáforo</th>
-              <th scope="col" style="width: 210px;">Observaciones</th>
+              <th scope="col" style="min-width: 240px;">Observaciones</th>
               <th scope="col" class="text-center" style="width: 100px;">Acciones</th>
             </tr>
           </thead>
@@ -246,8 +246,44 @@
 </div>
 
 <!-- Modal 2: Solicitar Cambios (Amarillo) -->
+<style>
+  .campo-revisable-item {
+    border: 1px dashed transparent;
+    border-radius: 6px;
+    padding: 6px 8px;
+    transition: all 0.15s ease;
+    cursor: pointer;
+    position: relative;
+  }
+  .campo-revisable-item:hover {
+    background-color: #fffdf2;
+    border-color: #f6c23e;
+  }
+  .campo-revisable-item.campo-marcado {
+    background-color: #fff8e1 !important;
+    border: 1.5px solid #f6c23e !important;
+    box-shadow: 0 0 0 2px rgba(246, 194, 62, 0.18);
+  }
+  .chip-campo-cambio {
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.15s ease;
+    font-size: 0.78rem;
+  }
+  .chip-campo-cambio.activo {
+    background-color: #ffc107 !important;
+    color: #212529 !important;
+    border-color: #d39e00 !important;
+    font-weight: 600;
+  }
+  #modalSolicitarCambios .modal-body {
+    max-height: calc(100vh - 200px);
+    overflow-y: auto;
+  }
+</style>
+
 <div class="modal fade" id="modalSolicitarCambios" tabindex="-1" aria-labelledby="modalSolicitarCambiosLabel" aria-hidden="true">
-  <div class="modal-dialog modal-md">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
     <div class="modal-content border-0 shadow">
       <div class="modal-header bg-warning text-dark py-3">
         <h5 class="modal-title font-weight-bold" id="modalSolicitarCambiosLabel">
@@ -262,19 +298,36 @@
 
           <div class="alert alert-warning border-0 small mb-3">
             <i class='bx bx-info-circle me-1'></i>
-            <strong>Instrucciones:</strong> Describa de manera clara y precisa los cambios que el capturista debe realizar (por ejemplo: faltas de ortografía, medidas imprecisas, datos faltantes). La pieza cambiará a estatus <strong>Amarillo (Cambios Solicitados)</strong> y el capturista podrá corregirla y volver a enviarla a revisión.
+            <strong>Instrucciones:</strong> Seleccione los campos que requieren corrección (puede agregar una nota específica por campo) y/o escriba una observación general. Al editar la pieza, el usuario verá resaltados visualmente los campos señalados con sus notas.
           </div>
 
           <div class="mb-3">
-            <label class="form-label font-weight-bold text-gray-800">Pieza seleccionada:</label>
-            <div id="cambios_pieza_info" class="p-2 bg-light rounded text-muted small mb-2 border"></div>
+            <label class="form-label font-weight-bold text-gray-800 small mb-1">Pieza seleccionada:</label>
+            <div id="cambios_pieza_info" class="p-2 bg-light rounded text-dark small border"></div>
           </div>
 
           <div class="mb-3">
-            <label for="cambios_observacion" class="form-label font-weight-bold text-gray-800">
-              Observaciones y correcciones requeridas <span class="text-danger">*</span>
+            <div class="d-flex align-items-center justify-content-between mb-1">
+              <label class="form-label font-weight-bold text-gray-800 small mb-0">
+                <i class='bx bx-pointer text-warning me-1'></i>Campos que requieren cambio <span class="text-muted fw-normal">(clic para marcar o desmarcar)</span>
+              </label>
+              <span class="badge bg-warning text-dark" id="cambios_contador_campos">0 seleccionados</span>
+            </div>
+            <div id="cambios_campos_grid" class="d-flex flex-wrap gap-1 p-2 bg-light rounded border"></div>
+          </div>
+
+          <div id="cambios_campos_notas_wrap" class="mb-3 d-none">
+            <label class="form-label font-weight-bold text-gray-800 small mb-1">
+              <i class='bx bx-message-square-edit text-warning me-1'></i>Notas por campo marcado <span class="text-muted fw-normal">(opcional)</span>
             </label>
-            <textarea class="form-control" id="cambios_observacion" name="observacion" rows="4" placeholder="Especifique con detalle las correcciones ortográficas o de contenido necesarias..." required></textarea>
+            <div id="cambios_campos_notas_list" class="d-flex flex-column gap-2"></div>
+          </div>
+
+          <div class="mb-0">
+            <label for="cambios_observacion" class="form-label font-weight-bold text-gray-800 small">
+              Observación general <span class="text-muted fw-normal">(opcional si marcó campos específicos)</span>
+            </label>
+            <textarea class="form-control form-control-sm" id="cambios_observacion" name="observacion" rows="3" placeholder="Especifique indicaciones generales adicionales o correcciones requeridas..."></textarea>
           </div>
         </div>
         <div class="modal-footer bg-light">

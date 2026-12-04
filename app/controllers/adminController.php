@@ -158,6 +158,37 @@ class adminController extends Controller implements ControllerInterface
     $totalNum     = AcervoNumismaticaModel::getTotal();
     $totalAprobados = $totalGeneral + $totalArq + $totalNum;
 
+    // 1.1. Totales por Tipo de Control (0 = Control Interno, 1 = SICOPA) sobre inventario aprobado
+    $sqlControl = "SELECT es_sicopa,
+        SUM(CASE WHEN tipo = 'general' THEN 1 ELSE 0 END) AS gen,
+        SUM(CASE WHEN tipo = 'arqueologico' THEN 1 ELSE 0 END) AS arq,
+        SUM(CASE WHEN tipo = 'numismatica' THEN 1 ELSE 0 END) AS num,
+        COUNT(*) AS total
+      FROM (
+        SELECT 'general' AS tipo, es_sicopa FROM acervo_general WHERE status = 1 AND estatus_revision = 'aprobado'
+        UNION ALL
+        SELECT 'arqueologico' AS tipo, es_sicopa FROM acervo_arqueologico WHERE status = 1 AND estatus_revision = 'aprobado'
+        UNION ALL
+        SELECT 'numismatica' AS tipo, es_sicopa FROM acervo_numismatica WHERE status = 1 AND estatus_revision = 'aprobado'
+      ) c
+      GROUP BY es_sicopa";
+    $controlRows = $db->query($sqlControl)->fetchAll(PDO::FETCH_ASSOC);
+    $totalControlInterno = 0;
+    $controlInternoDesglose = ['gen' => 0, 'arq' => 0, 'num' => 0];
+    $totalSicopa = 0;
+    $sicopaDesglose = ['gen' => 0, 'arq' => 0, 'num' => 0];
+    foreach ($controlRows as $cr) {
+      if ((int)$cr['es_sicopa'] === 1) {
+        $totalSicopa = (int)$cr['total'];
+        $sicopaDesglose = ['gen' => (int)$cr['gen'], 'arq' => (int)$cr['arq'], 'num' => (int)$cr['num']];
+      } else {
+        $totalControlInterno += (int)$cr['total'];
+        $controlInternoDesglose['gen'] += (int)$cr['gen'];
+        $controlInternoDesglose['arq'] += (int)$cr['arq'];
+        $controlInternoDesglose['num'] += (int)$cr['num'];
+      }
+    }
+
     // 2. Semáforo de dictamen en tiempo real
     $sqlSemaforo = "SELECT estatus_revision, COUNT(*) as cnt FROM (
         SELECT estatus_revision FROM acervo_general
@@ -244,6 +275,10 @@ class adminController extends Controller implements ControllerInterface
     $this->addToData('totalGeneral', $totalGeneral);
     $this->addToData('totalArq', $totalArq);
     $this->addToData('totalNum', $totalNum);
+    $this->addToData('totalControlInterno', $totalControlInterno);
+    $this->addToData('controlInternoDesglose', $controlInternoDesglose);
+    $this->addToData('totalSicopa', $totalSicopa);
+    $this->addToData('sicopaDesglose', $sicopaDesglose);
     $this->addToData('totalPendientes', $totalPendientes);
     $this->addToData('totalCambios', $totalCambios);
     $this->addToData('totalRechazados', $totalRechazados);
@@ -1469,6 +1504,36 @@ class adminController extends Controller implements ControllerInterface
       </div>
     ');
     agregarCamposDinamicos($form, $campos);
+    $form->addCustomFields('
+      <div class="col-12 mt-3 mb-2">
+        <div class="d-flex align-items-center pb-2 border-bottom border-primary-subtle">
+          <i class="bx bxs-file-pdf text-danger fs-5 me-2"></i>
+          <h6 class="mb-0 fw-bold text-primary text-uppercase" style="letter-spacing: 0.4px; font-size: 0.85rem;">Documentación de Respaldo (Opcional)</h6>
+        </div>
+      </div>
+      <div class="col-12 mb-3">
+        <label for="documento-respaldo-pdf" class="form-label fw-semibold text-gray-800">
+          Archivo de compra, donación, comodato u otro comprobante <span class="badge bg-light text-muted border ms-1 fw-normal">Solo PDF &bull; Opcional</span>
+        </label>
+        <div class="input-group">
+          <span class="input-group-text bg-danger-subtle text-danger"><i class="bx bxs-file-pdf"></i></span>
+          <input type="file" id="documento-respaldo-pdf" name="documento_respaldo" class="form-control" accept="application/pdf,.pdf">
+          <button type="button" class="btn btn-outline-secondary d-none" id="btn-quitar-documento-pdf" title="Quitar archivo seleccionado">
+            <i class="bx bx-x"></i> Quitar
+          </button>
+        </div>
+        <div class="form-text text-muted">
+          No es obligatorio. Si cuentas con documento probatorio (compra, donación, comodato, resguardo, etc.), adjúntalo únicamente en formato <strong>PDF</strong> (máximo 20 MB).
+        </div>
+        <div id="documento-pdf-preview" class="d-none mt-2 p-2 px-3 rounded border border-danger-subtle bg-light d-flex align-items-center justify-content-between">
+          <div class="d-flex align-items-center text-truncate">
+            <i class="bx bxs-file-pdf text-danger fs-4 me-2"></i>
+            <span id="documento-pdf-nombre" class="fw-semibold text-dark text-truncate"></span>
+          </div>
+          <span id="documento-pdf-tamano" class="badge bg-secondary ms-2"></span>
+        </div>
+      </div>
+    ');
     $form->addCustomFields('<div class="col-12"><hr class="my-4"></div>');
     $form->addCustomFields('
     <div class="d-flex justify-content-end gap-2 mt-4">
@@ -1516,6 +1581,36 @@ class adminController extends Controller implements ControllerInterface
     ];
 
     agregarCamposDinamicos($form, $campos);
+    $form->addCustomFields('
+      <div class="col-12 mt-3 mb-2">
+        <div class="d-flex align-items-center pb-2 border-bottom border-primary-subtle">
+          <i class="bx bxs-file-pdf text-danger fs-5 me-2"></i>
+          <h6 class="mb-0 fw-bold text-primary text-uppercase" style="letter-spacing: 0.4px; font-size: 0.85rem;">Documentación de Respaldo (Opcional)</h6>
+        </div>
+      </div>
+      <div class="col-12 mb-3">
+        <label for="documento-respaldo-pdf" class="form-label fw-semibold text-gray-800">
+          Archivo de compra, donación, comodato u otro comprobante <span class="badge bg-light text-muted border ms-1 fw-normal">Solo PDF &bull; Opcional</span>
+        </label>
+        <div class="input-group">
+          <span class="input-group-text bg-danger-subtle text-danger"><i class="bx bxs-file-pdf"></i></span>
+          <input type="file" id="documento-respaldo-pdf" name="documento_respaldo" class="form-control" accept="application/pdf,.pdf">
+          <button type="button" class="btn btn-outline-secondary d-none" id="btn-quitar-documento-pdf" title="Quitar archivo seleccionado">
+            <i class="bx bx-x"></i> Quitar
+          </button>
+        </div>
+        <div class="form-text text-muted">
+          No es obligatorio. Si cuentas con documento probatorio (compra, donación, comodato, resguardo, etc.), adjúntalo únicamente en formato <strong>PDF</strong> (máximo 20 MB).
+        </div>
+        <div id="documento-pdf-preview" class="d-none mt-2 p-2 px-3 rounded border border-danger-subtle bg-light d-flex align-items-center justify-content-between">
+          <div class="d-flex align-items-center text-truncate">
+            <i class="bx bxs-file-pdf text-danger fs-4 me-2"></i>
+            <span id="documento-pdf-nombre" class="fw-semibold text-dark text-truncate"></span>
+          </div>
+          <span id="documento-pdf-tamano" class="badge bg-secondary ms-2"></span>
+        </div>
+      </div>
+    ');
     $form->addCustomFields('<div class="col-12"><hr class="my-4"></div>');
 
     $form->addCustomFields('
@@ -1554,11 +1649,13 @@ class adminController extends Controller implements ControllerInterface
     // Procesar y guardar los datos del formulario de acervoGeneral
     $data = [
       'codigo_interno'        => $_POST['codigo_interno'] ?? '',
+      'es_sicopa'             => (isset($_POST['es_sicopa']) && (int)$_POST['es_sicopa'] === 1) ? 1 : 0,
       'no_inventario'         => $_POST['no_inventario'] ?? '',
       'nombre_titulo_pieza'   => $_POST['nombre_titulo_pieza'] ?? '',
       'cm'                    => $cm,
       'materia'               => '', // Campo removido según requerimiento
       'fotografia'            => '', // Se actualizará si se sube archivo
+      'documento_respaldo'    => null, // PDF opcional (compra, donación, etc.)
       'autor'                 => $_POST['autor'] ?? '',
       'anio'                  => $_POST['anio'] ?? '',
       'epoca'                 => $_POST['epoca'] ?? '',
@@ -1578,6 +1675,11 @@ class adminController extends Controller implements ControllerInterface
       'id_modulo'             => 5
     ];
 
+    require_once APP . 'models/restauracionModel.php';
+    if (RestauracionModel::esEstadoEnRestauracion($data['estado_conservacion'] ?? '')) {
+      $data['observacion_revision'] = 'Registro de pieza con estado de conservación "En Restauración".';
+    }
+
     // Procesar imagen de forma segura si se envió
     if (isset($_FILES['fotografia']) && $_FILES['fotografia']['error'] === UPLOAD_ERR_OK) {
       try {
@@ -1587,6 +1689,20 @@ class adminController extends Controller implements ControllerInterface
         echo json_encode([
           'status' => 400,
           'msg' => 'Error en la fotografía: ' . $e->getMessage()
+        ]);
+        exit;
+      }
+    }
+
+    // Procesar documento PDF de respaldo opcional si se envió
+    if (isset($_FILES['documento_respaldo']) && $_FILES['documento_respaldo']['error'] !== UPLOAD_ERR_NO_FILE) {
+      try {
+        $data['documento_respaldo'] = procesar_documento_pdf_seguro($_FILES['documento_respaldo']);
+      } catch (Throwable $e) {
+        header('Content-Type: application/json');
+        echo json_encode([
+          'status' => 400,
+          'msg' => 'Error en el documento PDF: ' . $e->getMessage()
         ]);
         exit;
       }
@@ -1627,11 +1743,13 @@ class adminController extends Controller implements ControllerInterface
     // Procesar y guardar los datos del formulario de acervoArqueologico
     $data = [
       'codigo_interno'          => $_POST['codigo_interno'] ?? '',
+      'es_sicopa'               => (isset($_POST['es_sicopa']) && (int)$_POST['es_sicopa'] === 1) ? 1 : 0,
       'no_inventario_scyt'      => $_POST['no_inventario_scyt'] ?? '',
       'no_registro_inah'        => $_POST['no_registro_inah'] ?? '',
       'otros'                   => $_POST['otros'] ?? '',
       'nombre_titulo_pieza'     => $_POST['nombre_titulo_pieza'] ?? '',
       'fotografia'              => '', // Se actualizará si se sube archivo
+      'documento_respaldo'      => null, // PDF opcional (compra, donación, etc.)
       'numero_pieza_por_lote'   => $_POST['numero_pieza_por_lote'] ?? '',
       'epoca'                   => $_POST['epoca'] ?? '',
       'procedencia'             => $_POST['procedencia'] ?? '',
@@ -1651,6 +1769,11 @@ class adminController extends Controller implements ControllerInterface
       'id_modulo'               => 3
     ];
 
+    require_once APP . 'models/restauracionModel.php';
+    if (RestauracionModel::esEstadoEnRestauracion($data['estado_conservacion'] ?? '')) {
+      $data['observacion_revision'] = 'Registro de pieza arqueológica con estado de conservación "En Restauración".';
+    }
+
     // Procesar imagen de forma segura si se envió
     if (isset($_FILES['fotografia']) && $_FILES['fotografia']['error'] === UPLOAD_ERR_OK) {
       try {
@@ -1660,6 +1783,20 @@ class adminController extends Controller implements ControllerInterface
         echo json_encode([
           'status' => 400,
           'msg' => 'Error en la fotografía: ' . $e->getMessage()
+        ]);
+        exit;
+      }
+    }
+
+    // Procesar documento PDF de respaldo opcional si se envió
+    if (isset($_FILES['documento_respaldo']) && $_FILES['documento_respaldo']['error'] !== UPLOAD_ERR_NO_FILE) {
+      try {
+        $data['documento_respaldo'] = procesar_documento_pdf_seguro($_FILES['documento_respaldo']);
+      } catch (Throwable $e) {
+        header('Content-Type: application/json');
+        echo json_encode([
+          'status' => 400,
+          'msg' => 'Error en el documento PDF: ' . $e->getMessage()
         ]);
         exit;
       }
@@ -1708,8 +1845,10 @@ class adminController extends Controller implements ControllerInterface
     // Procesar y guardar los datos del formulario de acervoNumismatica
     $data = [
       'codigo_interno'        => $_POST['codigo_interno'] ?? '',
+      'es_sicopa'             => (isset($_POST['es_sicopa']) && (int)$_POST['es_sicopa'] === 1) ? 1 : 0,
       'no_inventario'         => $_POST['no_inventario'] ?? '',
       'fotografia'            => '', // Se actualizará si se sube archivo
+      'documento_respaldo'    => null, // PDF opcional (compra, donación, etc.)
       'tipo_obra'             => $_POST['tipo_obra'] ?? '',
       'ensayador'             => $_POST['ensayador'] ?? '',
       'denominacion'          => $_POST['denominacion'] ?? '',
@@ -1728,6 +1867,11 @@ class adminController extends Controller implements ControllerInterface
       'id_modulo'             => 4
     ];
 
+    require_once APP . 'models/restauracionModel.php';
+    if (RestauracionModel::esEstadoEnRestauracion($data['estado_conservacion'] ?? '')) {
+      $data['observacion_revision'] = 'Registro de pieza numismática con estado de conservación "En Restauración".';
+    }
+
     // Procesar imagen de forma segura si se envió
     if (isset($_FILES['fotografia']) && $_FILES['fotografia']['error'] === UPLOAD_ERR_OK) {
       try {
@@ -1737,6 +1881,20 @@ class adminController extends Controller implements ControllerInterface
         echo json_encode([
           'status' => 400,
           'msg' => 'Error en la fotografía: ' . $e->getMessage()
+        ]);
+        exit;
+      }
+    }
+
+    // Procesar documento PDF de respaldo opcional si se envió
+    if (isset($_FILES['documento_respaldo']) && $_FILES['documento_respaldo']['error'] !== UPLOAD_ERR_NO_FILE) {
+      try {
+        $data['documento_respaldo'] = procesar_documento_pdf_seguro($_FILES['documento_respaldo']);
+      } catch (Throwable $e) {
+        header('Content-Type: application/json');
+        echo json_encode([
+          'status' => 400,
+          'msg' => 'Error en el documento PDF: ' . $e->getMessage()
         ]);
         exit;
       }
@@ -1806,53 +1964,13 @@ class adminController extends Controller implements ControllerInterface
       $all = array_values($all);
     }
 
-    // Filtro por Cultura
-    $culturaId = isset($_REQUEST['cultura']) ? trim($_REQUEST['cultura']) : '';
-    if ($culturaId !== '') {
-      $mapCult = [
-        '2' => 'Mexica',
-        '3' => 'Teotihuaca',
-        '4' => 'Tolteca',
-        '5' => 'Chichimeca',
-        '6' => 'Otomi',
-        '7' => 'Matlatzinca',
-        '8' => 'Mazahua',
-        '9' => 'Purhepecha',
-        '10' => 'Tlaxcalteca',
-        '11' => 'Nahuatl',
-        '12' => 'Mazateco',
-        '13' => 'Mixteco',
-        '14' => 'Zapoteco',
-        '15' => 'Totonaca',
-        '16' => 'Huasteco',
-        '17' => 'Maya'
-      ];
-      $cultText = $mapCult[$culturaId] ?? '';
-      if ($cultText !== '') {
-        $all = array_filter($all, function ($pieza) use ($cultText) {
-          $camposBuscar = ['descripcion', 'representacion', 'observaciones', 'nombre_titulo_pieza', 'procedencia', 'coleccion', 'material', 'tecnica'];
-          foreach ($camposBuscar as $campo) {
-            if (isset($pieza[$campo])) {
-              $texto = $pieza[$campo];
-              $textoSinAcentos = str_ireplace(['á', 'é', 'í', 'ó', 'ú', 'Á', 'É', 'Í', 'Ó', 'Ú'], ['a', 'e', 'i', 'o', 'u', 'a', 'e', 'i', 'o', 'u'], $texto);
-              $cultSinAcentos = str_ireplace(['á', 'é', 'í', 'ó', 'ú', 'Á', 'É', 'Í', 'Ó', 'Ú'], ['a', 'e', 'i', 'o', 'u', 'a', 'e', 'i', 'o', 'u'], $cultText);
-              
-              $raiz = rtrim($cultSinAcentos, 's');
-              if (substr($raiz, -1) === 'e') {
-                $raizVal = substr($raiz, 0, -1);
-              } else {
-                $raizVal = $raiz;
-              }
-              
-              if (stripos($textoSinAcentos, $raizVal) !== false) {
-                return true;
-              }
-            }
-          }
-          return false;
-        });
-        $all = array_values($all);
-      }
+    // Filtro por Tipo de Control (0 = Control Interno, 1 = SICOPA)
+    $esSicopaFiltro = isset($_REQUEST['es_sicopa']) ? trim((string)$_REQUEST['es_sicopa']) : '';
+    if (in_array($esSicopaFiltro, ['0', '1'], true)) {
+      $targetVal = (int)$esSicopaFiltro;
+      $all = array_values(array_filter($all, function ($pieza) use ($targetVal) {
+        return ((int)($pieza['es_sicopa'] ?? 0)) === $targetVal;
+      }));
     }
 
     return $all;
@@ -1944,39 +2062,11 @@ class adminController extends Controller implements ControllerInterface
       }
     }
 
-    // 4. Filtro de cultura (para arqueológico y general)
-    $cultura = isset($_REQUEST['cultura']) ? trim($_REQUEST['cultura']) : '';
-    if ($cultura !== '') {
-      $mapCult = [
-        '2' => 'Mexica',
-        '3' => 'Teotihuaca',
-        '4' => 'Tolteca',
-        '5' => 'Chichimeca',
-        '6' => 'Otomi',
-        '7' => 'Matlatzinca',
-        '8' => 'Mazahua',
-        '9' => 'Purhepecha',
-        '10' => 'Tlaxcalteca',
-        '11' => 'Nahuatl',
-        '12' => 'Mazateco',
-        '13' => 'Mixteco',
-        '14' => 'Zapoteco',
-        '15' => 'Totonaca',
-        '16' => 'Huasteco',
-        '17' => 'Maya'
-      ];
-      $cultText = $mapCult[$cultura] ?? $cultura;
-      if ($cultText !== '') {
-        $cultTerm = '%' . $cultText . '%';
-        if ($tipo === 'arqueologico') {
-          $whereParts[] = "(descripcion LIKE :c1 OR representacion LIKE :c2 OR observaciones LIKE :c3 OR nombre_titulo_pieza LIKE :c4 OR procedencia LIKE :c5)";
-          $params['c1'] = $cultTerm; $params['c2'] = $cultTerm; $params['c3'] = $cultTerm;
-          $params['c4'] = $cultTerm; $params['c5'] = $cultTerm;
-        } elseif ($tipo === 'general') {
-          $whereParts[] = "(descripcion LIKE :c1 OR observaciones LIKE :c2 OR nombre_titulo_pieza LIKE :c3)";
-          $params['c1'] = $cultTerm; $params['c2'] = $cultTerm; $params['c3'] = $cultTerm;
-        }
-      }
+    // 4. Filtro por Tipo de Control (0 = Control Interno, 1 = SICOPA)
+    $esSicopa = isset($_REQUEST['es_sicopa']) ? trim((string)$_REQUEST['es_sicopa']) : '';
+    if (in_array($esSicopa, ['0', '1'], true)) {
+      $whereParts[] = "es_sicopa = :es_sicopa";
+      $params['es_sicopa'] = (int)$esSicopa;
     }
 
     $whereSql = implode(' AND ', $whereParts);
@@ -2029,7 +2119,8 @@ class adminController extends Controller implements ControllerInterface
     $filtros = [
       'search'    => $_REQUEST['search'] ?? ($_REQUEST['busqueda'] ?? ''),
       'ubicacion' => $_REQUEST['ubicacion'] ?? ($_REQUEST['filtro_ubicacion'] ?? ''),
-      'anio'      => $_REQUEST['anio'] ?? ($_REQUEST['filtro_anio'] ?? '')
+      'anio'      => $_REQUEST['anio'] ?? ($_REQUEST['filtro_anio'] ?? ''),
+      'es_sicopa' => $_REQUEST['es_sicopa'] ?? ''
     ];
     $res = AcervoGeneralModel::getPiezasFiltradas($filtros, $perPage, $offset);
     $total = $res['total'];
@@ -2076,7 +2167,8 @@ class adminController extends Controller implements ControllerInterface
     $filtros = [
       'search'    => $_REQUEST['search'] ?? ($_REQUEST['busqueda'] ?? ''),
       'ubicacion' => $_REQUEST['ubicacion'] ?? ($_REQUEST['filtro_ubicacion'] ?? ''),
-      'anio'      => $_REQUEST['anio'] ?? ($_REQUEST['filtro_anio'] ?? '')
+      'anio'      => $_REQUEST['anio'] ?? ($_REQUEST['filtro_anio'] ?? ''),
+      'es_sicopa' => $_REQUEST['es_sicopa'] ?? ''
     ];
     $res = AcervoArqueologicoModel::getPiezasFiltradas($filtros, $perPage, $offset);
     $total = $res['total'];
@@ -2126,7 +2218,8 @@ class adminController extends Controller implements ControllerInterface
     $filtros = [
       'search'    => $_REQUEST['search'] ?? ($_REQUEST['busqueda'] ?? ''),
       'ubicacion' => $_REQUEST['ubicacion'] ?? ($_REQUEST['filtro_ubicacion'] ?? ''),
-      'anio'      => $_REQUEST['anio'] ?? ($_REQUEST['filtro_anio'] ?? '')
+      'anio'      => $_REQUEST['anio'] ?? ($_REQUEST['filtro_anio'] ?? ''),
+      'es_sicopa' => $_REQUEST['es_sicopa'] ?? ''
     ];
     $res = AcervoNumismaticaModel::getPiezasFiltradas($filtros, $perPage, $offset);
     $total = $res['total'];
@@ -2698,6 +2791,40 @@ class adminController extends Controller implements ControllerInterface
     exit;
   }
 
+  /**
+   * Procesa el documento PDF de respaldo opcional durante la edición de una pieza
+   * (subida nueva/reemplazo, eliminación explícita o preservación del archivo previo).
+   */
+  private function procesarDocumentoRespaldoEdicion(array &$data, array $piezaRow): void
+  {
+    $docActual = $piezaRow['documento_respaldo'] ?? null;
+    $eliminarDoc = isset($_POST['eliminar_documento_respaldo']) && (string)$_POST['eliminar_documento_respaldo'] === '1';
+
+    unset($data['documento_respaldo_actual']);
+    unset($data['eliminar_documento_respaldo']);
+
+    // Normalizar campo binario de control (0 = Control Interno, 1 = SICOPA)
+    if (isset($data['es_sicopa'])) {
+      $data['es_sicopa'] = ((int)$data['es_sicopa'] === 1) ? 1 : 0;
+    } else {
+      $data['es_sicopa'] = ((int)($piezaRow['es_sicopa'] ?? 0) === 1) ? 1 : 0;
+    }
+
+    if (isset($_FILES['documento_respaldo']) && $_FILES['documento_respaldo']['error'] !== UPLOAD_ERR_NO_FILE) {
+      try {
+        $data['documento_respaldo'] = procesar_documento_pdf_seguro($_FILES['documento_respaldo']);
+      } catch (Throwable $e) {
+        header('Content-Type: application/json');
+        echo json_encode(['status' => 400, 'msg' => 'Error en el documento PDF: ' . $e->getMessage()]);
+        exit;
+      }
+    } elseif ($eliminarDoc) {
+      $data['documento_respaldo'] = null;
+    } else {
+      $data['documento_respaldo'] = $docActual ?: null;
+    }
+  }
+
   // Editar pieza de acervo general (AJAX)
   public function acervo_general_editar()
   {
@@ -2766,6 +2893,29 @@ class adminController extends Controller implements ControllerInterface
       $data['fotografia'] = $fotoActual;
     }
 
+    $this->procesarDocumentoRespaldoEdicion($data, $piezaRow);
+
+    $faltantes = $this->validarCamposMarcadosModificados($piezaRow, $data, $_FILES);
+    if (!empty($faltantes)) {
+      echo json_encode([
+        'status' => 400,
+        'msg'    => 'Debe corregir todos los campos señalados por el revisor antes de reenviar la pieza. Faltan por modificar: ' . implode(', ', $faltantes) . '.'
+      ]);
+      exit;
+    }
+
+    require_once APP . 'models/restauracionModel.php';
+    if (RestauracionModel::esEstadoEnRestauracion($data['estado_conservacion'] ?? '')) {
+      $prestamoActivo = RestauracionModel::getPrestamoActivoPieza('general', $id);
+      if ($prestamoActivo) {
+        echo json_encode([
+          'status' => 409,
+          'msg'    => 'No es posible cambiar esta pieza a "En Restauración" porque tiene un préstamo activo vigente (Folio: ' . $prestamoActivo['folio'] . (!empty($prestamoActivo['lugar_destino']) ? ' en ' . $prestamoActivo['lugar_destino'] : '') . '). Debe registrarse la devolución del préstamo primero.'
+        ]);
+        exit;
+      }
+    }
+
     // Si la pieza ya estaba aprobada o tiene respaldo previo, resguardar el estado original anterior
     if (!empty($piezaRow['datos_anteriores_edicion'])) {
       $data['datos_anteriores_edicion'] = $piezaRow['datos_anteriores_edicion'];
@@ -2776,7 +2926,8 @@ class adminController extends Controller implements ControllerInterface
     // Toda edición requiere revisión y autorización de un administrador para verse reflejada en el catálogo oficial
     $data['estatus_revision'] = 'pendiente';
     $data['status'] = 0;
-    $data['observacion_revision'] = null;
+    $data['observacion_revision'] = $this->resolverObservacionEdicionRestauracion('general', $id, $piezaRow, $data);
+    $data['campos_cambios_solicitados'] = null;
     $data['fecha_revision'] = null;
     $data['id_usuario_revisor'] = null;
     if ($userId) {
@@ -2865,6 +3016,29 @@ class adminController extends Controller implements ControllerInterface
       $data['fotografia'] = $fotoActual;
     }
 
+    $this->procesarDocumentoRespaldoEdicion($data, $piezaRow);
+
+    $faltantes = $this->validarCamposMarcadosModificados($piezaRow, $data, $_FILES);
+    if (!empty($faltantes)) {
+      echo json_encode([
+        'status' => 400,
+        'msg'    => 'Debe corregir todos los campos señalados por el revisor antes de reenviar la pieza. Faltan por modificar: ' . implode(', ', $faltantes) . '.'
+      ]);
+      exit;
+    }
+
+    require_once APP . 'models/restauracionModel.php';
+    if (RestauracionModel::esEstadoEnRestauracion($data['estado_conservacion'] ?? '')) {
+      $prestamoActivo = RestauracionModel::getPrestamoActivoPieza('arqueologico', $id);
+      if ($prestamoActivo) {
+        echo json_encode([
+          'status' => 409,
+          'msg'    => 'No es posible cambiar esta pieza a "En Restauración" porque tiene un préstamo activo vigente (Folio: ' . $prestamoActivo['folio'] . (!empty($prestamoActivo['lugar_destino']) ? ' en ' . $prestamoActivo['lugar_destino'] : '') . '). Debe registrarse la devolución del préstamo primero.'
+        ]);
+        exit;
+      }
+    }
+
     // Si la pieza ya estaba aprobada o tiene respaldo previo, resguardar el estado original anterior
     if (!empty($piezaRow['datos_anteriores_edicion'])) {
       $data['datos_anteriores_edicion'] = $piezaRow['datos_anteriores_edicion'];
@@ -2875,7 +3049,8 @@ class adminController extends Controller implements ControllerInterface
     // Toda edición requiere revisión y autorización de un administrador para verse reflejada en el catálogo oficial
     $data['estatus_revision'] = 'pendiente';
     $data['status'] = 0;
-    $data['observacion_revision'] = null;
+    $data['observacion_revision'] = $this->resolverObservacionEdicionRestauracion('arqueologico', $id, $piezaRow, $data);
+    $data['campos_cambios_solicitados'] = null;
     $data['fecha_revision'] = null;
     $data['id_usuario_revisor'] = null;
     if ($userId) {
@@ -2985,6 +3160,29 @@ class adminController extends Controller implements ControllerInterface
       $data['fotografia'] = $fotoActual;
     }
 
+    $this->procesarDocumentoRespaldoEdicion($data, $piezaRow);
+
+    $faltantes = $this->validarCamposMarcadosModificados($piezaRow, $data, $_FILES);
+    if (!empty($faltantes)) {
+      echo json_encode([
+        'status' => 400,
+        'msg'    => 'Debe corregir todos los campos señalados por el revisor antes de reenviar la pieza. Faltan por modificar: ' . implode(', ', $faltantes) . '.'
+      ]);
+      exit;
+    }
+
+    require_once APP . 'models/restauracionModel.php';
+    if (RestauracionModel::esEstadoEnRestauracion($data['estado_conservacion'] ?? '')) {
+      $prestamoActivo = RestauracionModel::getPrestamoActivoPieza('numismatica', $id);
+      if ($prestamoActivo) {
+        echo json_encode([
+          'status' => 409,
+          'msg'    => 'No es posible cambiar esta pieza a "En Restauración" porque tiene un préstamo activo vigente (Folio: ' . $prestamoActivo['folio'] . (!empty($prestamoActivo['lugar_destino']) ? ' en ' . $prestamoActivo['lugar_destino'] : '') . '). Debe registrarse la devolución del préstamo primero.'
+        ]);
+        exit;
+      }
+    }
+
     // Si la pieza ya estaba aprobada o tiene respaldo previo, resguardar el estado original anterior
     if (!empty($piezaRow['datos_anteriores_edicion'])) {
       $data['datos_anteriores_edicion'] = $piezaRow['datos_anteriores_edicion'];
@@ -2995,7 +3193,8 @@ class adminController extends Controller implements ControllerInterface
     // Toda edición requiere revisión y autorización de un administrador para verse reflejada en el catálogo oficial
     $data['estatus_revision'] = 'pendiente';
     $data['status'] = 0;
-    $data['observacion_revision'] = null;
+    $data['observacion_revision'] = $this->resolverObservacionEdicionRestauracion('numismatica', $id, $piezaRow, $data);
+    $data['campos_cambios_solicitados'] = null;
     $data['fecha_revision'] = null;
     $data['id_usuario_revisor'] = null;
     if ($userId) {
@@ -3299,7 +3498,7 @@ class adminController extends Controller implements ControllerInterface
     $logoMeta = is_file($logoPath) ? ((@filemtime($logoPath) ?: 0) . ':' . (@filesize($logoPath) ?: 0)) : 'sin_logo';
 
     $cacheDir = rtrim(sys_get_temp_dir(), '/\\') . '/sipac_pdf_cache/fichas';
-    $cacheKey = md5('ficha_v2|' . $safeTipo . '|' . $id . '|' . date('Y-m-d') . '|' . $fotoMeta . '|' . $logoMeta . '|' . json_encode($pieza));
+    $cacheKey = md5('ficha_v3|' . $safeTipo . '|' . $id . '|' . date('Y-m-d') . '|' . $fotoMeta . '|' . $logoMeta . '|' . json_encode($pieza));
     $cachePath = $cacheDir . '/' . $cacheKey . '.pdf';
 
     $pdfBytes = null;
@@ -3329,6 +3528,7 @@ class adminController extends Controller implements ControllerInterface
     if ($tipo === 'arqueologico') {
       $propiedades = [
         'Código Interno' => $pieza['codigo_interno'] ?? '-',
+        'Tipo de Control' => ((int)($pieza['es_sicopa'] ?? 0) === 1) ? 'SICOPA' : 'Control Interno',
         'No. Inventario SCYT' => $pieza['no_inventario_scyt'] ?? '-',
         'No. Registro INAH' => $pieza['no_registro_inah'] ?? '-',
         'Pieza por Lote' => $pieza['numero_pieza_por_lote'] ?? '-',
@@ -3353,6 +3553,7 @@ class adminController extends Controller implements ControllerInterface
     } elseif ($tipo === 'numismatica') {
       $propiedades = [
         'Código Interno' => $pieza['codigo_interno'] ?? '-',
+        'Tipo de Control' => ((int)($pieza['es_sicopa'] ?? 0) === 1) ? 'SICOPA' : 'Control Interno',
         'Número de Inventario' => $pieza['no_inventario'] ?? '-',
         'Tipo de Acervo Numismático' => $pieza['tipo_obra'] ?? '-',
         'Denominación' => $pieza['denominacion'] ?? '-',
@@ -3374,6 +3575,7 @@ class adminController extends Controller implements ControllerInterface
       // General
       $propiedades = [
         'Código Interno' => $pieza['codigo_interno'] ?? '-',
+        'Tipo de Control' => ((int)($pieza['es_sicopa'] ?? 0) === 1) ? 'SICOPA' : 'Control Interno',
         'No. Inventario' => $pieza['no_inventario'] ?? '-',
         'Tipo de Obra' => $pieza['tipo'] ?? '-',
         'Lote' => $pieza['lote'] ?? '-',
@@ -3696,13 +3898,13 @@ class adminController extends Controller implements ControllerInterface
 
       $listSubqueries = [];
       if ($tipo === 'todos' || $tipo === 'general') {
-        $listSubqueries[] = "SELECT 'general' AS tipo, id_acervo_general AS id, codigo_interno, nombre_titulo_pieza AS titulo, fotografia, estatus_revision, observacion_revision, fecha_revision, created_at, updated_at, id_usuario_creador, id_usuario_revisor, ubicacion_fisica FROM acervo_general" . $subWhereSql;
+        $listSubqueries[] = "SELECT 'general' AS tipo, id_acervo_general AS id, codigo_interno, es_sicopa, nombre_titulo_pieza AS titulo, fotografia, documento_respaldo, estado_conservacion, estatus_revision, observacion_revision, campos_cambios_solicitados, datos_anteriores_edicion, fecha_revision, created_at, updated_at, id_usuario_creador, id_usuario_revisor, ubicacion_fisica FROM acervo_general" . $subWhereSql;
       }
       if ($tipo === 'todos' || $tipo === 'arqueologico') {
-        $listSubqueries[] = "SELECT 'arqueologico' AS tipo, id_acervo_arq AS id, codigo_interno, nombre_titulo_pieza AS titulo, fotografia, estatus_revision, observacion_revision, fecha_revision, created_at, updated_at, id_usuario_creador, id_usuario_revisor, ubicacion_fisica FROM acervo_arqueologico" . $subWhereSql;
+        $listSubqueries[] = "SELECT 'arqueologico' AS tipo, id_acervo_arq AS id, codigo_interno, es_sicopa, nombre_titulo_pieza AS titulo, fotografia, documento_respaldo, estado_conservacion, estatus_revision, observacion_revision, campos_cambios_solicitados, datos_anteriores_edicion, fecha_revision, created_at, updated_at, id_usuario_creador, id_usuario_revisor, ubicacion_fisica FROM acervo_arqueologico" . $subWhereSql;
       }
       if ($tipo === 'todos' || $tipo === 'numismatica') {
-        $listSubqueries[] = "SELECT 'numismatica' AS tipo, id_acervo_numismatica AS id, codigo_interno, denominacion AS titulo, fotografia, estatus_revision, observacion_revision, fecha_revision, created_at, updated_at, id_usuario_creador, id_usuario_revisor, ubicacion_fisica FROM acervo_numismatica" . $subWhereSql;
+        $listSubqueries[] = "SELECT 'numismatica' AS tipo, id_acervo_numismatica AS id, codigo_interno, es_sicopa, denominacion AS titulo, fotografia, documento_respaldo, estado_conservacion, estatus_revision, observacion_revision, campos_cambios_solicitados, datos_anteriores_edicion, fecha_revision, created_at, updated_at, id_usuario_creador, id_usuario_revisor, ubicacion_fisica FROM acervo_numismatica" . $subWhereSql;
       }
 
       $subQuery = implode(' UNION ALL ', $listSubqueries);
@@ -3768,9 +3970,48 @@ class adminController extends Controller implements ControllerInterface
       $stmt->execute();
       $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
+      require_once APP . 'models/restauracionModel.php';
       foreach ($rows as &$r) {
         $r['fotografia_url'] = !empty($r['fotografia']) ? 'assets/uploads/' . $r['fotografia'] : '';
+        $r['documento_respaldo_url'] = !empty($r['documento_respaldo']) ? 'assets/uploads/' . ltrim($r['documento_respaldo'], '/') : '';
+        $esRest = RestauracionModel::esEstadoEnRestauracion($r['estado_conservacion'] ?? '');
+        $r['es_para_restauracion'] = $esRest;
+
+        $datosOrigFila = !empty($r['datos_anteriores_edicion']) ? json_decode($r['datos_anteriores_edicion'], true) : null;
+        $yaEnRest = $esRest && (
+          (is_array($datosOrigFila) && RestauracionModel::esEstadoEnRestauracion($datosOrigFila['estado_conservacion'] ?? ''))
+          || (RestauracionModel::getActivaPorPieza($r['tipo'], (int)$r['id']) !== null)
+        );
+        $r['ya_en_restauracion'] = $yaEnRest;
+
+        $obsActual = trim((string)($r['observacion_revision'] ?? ''));
+        $esObsGenericaSolicitud = ($obsActual === 'Solicitud de cambio de estado de conservación a "En Restauración".');
+
+        if ($esRest && ($r['estatus_revision'] ?? '') === 'pendiente') {
+          if ($yaEnRest) {
+            if ($obsActual === '' || $esObsGenericaSolicitud) {
+              $piezaCompleta = RestauracionModel::obtenerDetallePieza($r['tipo'], (int)$r['id']);
+              if (is_array($datosOrigFila) && is_array($piezaCompleta)) {
+                $cambiosFila = $this->calcularCambiosEdicion($datosOrigFila, $piezaCompleta);
+                if (!empty($cambiosFila)) {
+                  $r['observacion_revision'] = 'Pieza actualmente en restauración. Campos editados: ' . implode(', ', array_column($cambiosFila, 'etiqueta')) . '.';
+                } else {
+                  $r['observacion_revision'] = 'Pieza actualmente en restauración (edición enviada a revisión).';
+                }
+              } else {
+                $r['observacion_revision'] = 'Pieza actualmente en restauración (edición enviada a revisión).';
+              }
+            }
+          } elseif ($obsActual === '') {
+            $r['observacion_revision'] = 'Solicitud de cambio de estado de conservación a "En Restauración".';
+          }
+        }
+        unset($r['datos_anteriores_edicion']);
+
+        $decodedCampos = !empty($r['campos_cambios_solicitados']) ? json_decode($r['campos_cambios_solicitados'], true) : [];
+        $r['campos_cambios_lista'] = is_array($decodedCampos) ? $decodedCampos : [];
       }
+      unset($r);
 
       header('Content-Type: application/json');
       echo json_encode([
@@ -3829,8 +4070,56 @@ class adminController extends Controller implements ControllerInterface
         exit;
       }
       $row['fotografia_url'] = !empty($row['fotografia']) ? 'assets/uploads/' . $row['fotografia'] : '';
+      $row['documento_respaldo_url'] = !empty($row['documento_respaldo']) ? 'assets/uploads/' . ltrim($row['documento_respaldo'], '/') : '';
+      $row['es_sicopa'] = ((int)($row['es_sicopa'] ?? 0) === 1) ? 1 : 0;
+      $row['tipo_control_label'] = ($row['es_sicopa'] === 1) ? 'SICOPA' : 'Control Interno';
       $row['tipo_acervo_label'] = $info['nombre'];
       $row['tipo_acervo'] = $tipo;
+
+      // Calcular diferencias respecto a la versión previa aprobada (cuando es edición)
+      $row['es_edicion'] = false;
+      $row['cambios_realizados'] = [];
+      $datosOrigDet = null;
+      if (!empty($row['datos_anteriores_edicion'])) {
+        $datosOrig = json_decode($row['datos_anteriores_edicion'], true);
+        if (is_array($datosOrig) && !empty($datosOrig)) {
+          $datosOrigDet = $datosOrig;
+          $row['es_edicion'] = true;
+          $row['cambios_realizados'] = $this->calcularCambiosEdicion($datosOrig, $row);
+        }
+      }
+
+      // Información de solicitud de restauración pendiente si existe
+      require_once APP . 'models/restauracionModel.php';
+      $solRest = RestauracionModel::getPendientePorPieza($tipo, $id);
+      if ($solRest) {
+        $solRest['documento_pdf_url'] = !empty($solRest['documento_pdf']) ? 'assets/uploads/' . ltrim($solRest['documento_pdf'], '/') : '';
+        $row['solicitud_restauracion_pendiente'] = $solRest;
+      } else {
+        $row['solicitud_restauracion_pendiente'] = null;
+      }
+      $esRestActual = RestauracionModel::esEstadoEnRestauracion($row['estado_conservacion'] ?? '');
+      $yaEnRest = $esRestActual && ($solRest === null) && (
+        (is_array($datosOrigDet) && RestauracionModel::esEstadoEnRestauracion($datosOrigDet['estado_conservacion'] ?? ''))
+        || (RestauracionModel::getActivaPorPieza($tipo, $id) !== null)
+      );
+      $row['es_para_restauracion'] = ($solRest !== null) || $esRestActual;
+      $row['ya_en_restauracion'] = $yaEnRest;
+
+      if ($yaEnRest && ($row['estatus_revision'] ?? '') === 'pendiente') {
+        $obsDet = trim((string)($row['observacion_revision'] ?? ''));
+        if ($obsDet === '' || $obsDet === 'Solicitud de cambio de estado de conservación a "En Restauración".') {
+          if (!empty($row['cambios_realizados'])) {
+            $row['observacion_revision'] = 'Pieza actualmente en restauración. Campos editados: ' . implode(', ', array_column($row['cambios_realizados'], 'etiqueta')) . '.';
+          } else {
+            $row['observacion_revision'] = 'Pieza actualmente en restauración (edición enviada a revisión).';
+          }
+        }
+      }
+
+      $decodedCamposDet = !empty($row['campos_cambios_solicitados']) ? json_decode($row['campos_cambios_solicitados'], true) : [];
+      $row['campos_cambios_lista'] = is_array($decodedCamposDet) ? $decodedCamposDet : [];
+
       header('Content-Type: application/json');
       echo json_encode(['status' => 200, 'data' => $row]);
     } else {
@@ -3838,6 +4127,201 @@ class adminController extends Controller implements ControllerInterface
       echo json_encode(['status' => 404, 'msg' => 'Pieza no encontrada']);
     }
     exit;
+  }
+
+  private function calcularCambiosEdicion(array $antes, array $despues): array
+  {
+    $etiquetas = [
+      'codigo_interno'        => 'Código Interno',
+      'es_sicopa'             => 'Tipo de Control',
+      'no_inventario'         => 'No. de Inventario',
+      'no_inventario_scyt'    => 'No. de Inventario SCyT',
+      'no_registro_inah'      => 'No. de Registro INAH',
+      'otros'                 => 'Otros registros',
+      'nombre_titulo_pieza'   => 'Nombre / Título de la Pieza',
+      'denominacion'          => 'Denominación',
+      'tipo_obra'             => 'Tipo de Obra',
+      'autor'                 => 'Autor',
+      'ensayador'             => 'Ensayador',
+      'anio'                  => 'Año',
+      'epoca'                 => 'Época',
+      'fecha_epoca'           => 'Fecha / Época',
+      'tecnica'               => 'Técnica',
+      'tecnica_manufactura'   => 'Técnica de Manufactura',
+      'tecnica_decorativa'    => 'Técnica Decorativa',
+      'origen'                => 'Origen',
+      'procedencia'           => 'Procedencia',
+      'material'              => 'Material',
+      'forma'                 => 'Forma',
+      'cm'                    => 'Medidas (Bidimensional / cm)',
+      'medidas'               => 'Medidas (Tridimensional)',
+      'dimensiones'           => 'Dimensiones',
+      'lote'                  => 'Lote',
+      'numero_pieza_por_lote' => 'Número de Pieza por Lote',
+      'peso'                  => 'Peso',
+      'coleccion'             => 'Colección',
+      'obtencion'             => 'Obtención',
+      'tipo'                  => 'Tipo',
+      'ubicacion_fisica'      => 'Ubicación Física',
+      'ubicacion_topografica' => 'Ubicación Topográfica',
+      'estado_conservacion'   => 'Estado de Conservación',
+      'fotografia'            => 'Fotografía',
+      'documento_respaldo'    => 'Documento de Respaldo (PDF)',
+      'observaciones'         => 'Observaciones',
+      'descripcion'           => 'Descripción',
+      'representacion'        => 'Representación',
+      'descripcion_cara_a'    => 'Descripción Anverso (Cara A)',
+      'descripcion_cara_b'    => 'Descripción Reverso (Cara B)'
+    ];
+
+    $ignorar = [
+      'id_acervo_general', 'id_acervo_arq', 'id_acervo_numismatica',
+      'id_modulo', 'status', 'estatus_revision', 'observacion_revision', 'campos_cambios_solicitados', 'campos_cambios_lista',
+      'fecha_revision', 'id_usuario_revisor', 'id_usuario_creador',
+      'datos_anteriores_edicion', 'created_at', 'updated_at',
+      'creador_username', 'revisor_username',
+      'fotografia_url', 'documento_respaldo_url',
+      'tipo_control_label', 'tipo_acervo_label', 'tipo_acervo',
+      'titulo_normalizado', 'inventario_normalizado',
+      'es_edicion', 'cambios_realizados', 'solicitud_restauracion_pendiente', 'es_para_restauracion', 'ya_en_restauracion'
+    ];
+
+    $campos = array_unique(array_merge(array_keys($antes), array_keys($despues)));
+    $cambios = [];
+
+    foreach ($campos as $campo) {
+      if (in_array($campo, $ignorar, true)) {
+        continue;
+      }
+
+      $rawAntes = $antes[$campo] ?? null;
+      $rawDespues = $despues[$campo] ?? null;
+
+      if ($campo === 'es_sicopa') {
+        $normAntes = ((int)$rawAntes === 1) ? 'SICOPA' : 'Control Interno';
+        $normDespues = ((int)$rawDespues === 1) ? 'SICOPA' : 'Control Interno';
+      } else {
+        $normAntes = trim((string)($rawAntes ?? ''));
+        $normDespues = trim((string)($rawDespues ?? ''));
+      }
+
+      if ($normAntes === $normDespues) {
+        continue;
+      }
+
+      if ($campo === 'fotografia' || $campo === 'documento_respaldo') {
+        $dispAntes = $normAntes !== '' ? basename($normAntes) : 'Sin archivo';
+        $dispDespues = $normDespues !== '' ? basename($normDespues) : 'Sin archivo';
+      } else {
+        $dispAntes = $normAntes !== '' ? $normAntes : '(Vacío)';
+        $dispDespues = $normDespues !== '' ? $normDespues : '(Vacío)';
+      }
+
+      $cambios[] = [
+        'campo'    => $campo,
+        'etiqueta' => $etiquetas[$campo] ?? ucfirst(str_replace('_', ' ', $campo)),
+        'antes'    => $dispAntes,
+        'despues'  => $dispDespues
+      ];
+    }
+
+    return $cambios;
+  }
+
+  /**
+   * Valida que cuando una pieza está en 'cambios_solicitados' con campos específicos marcados,
+   * el usuario haya modificado efectivamente TODOS los campos señalados antes de reenviarla.
+   * Devuelve un arreglo con las etiquetas de los campos que aún no fueron modificados.
+   */
+  private function validarCamposMarcadosModificados(array $piezaRow, array $data, array $files = []): array
+  {
+    if (($piezaRow['estatus_revision'] ?? '') !== 'cambios_solicitados') {
+      return [];
+    }
+    if (empty($piezaRow['campos_cambios_solicitados'])) {
+      return [];
+    }
+
+    $campos = json_decode($piezaRow['campos_cambios_solicitados'], true);
+    if (!is_array($campos) || empty($campos)) {
+      return [];
+    }
+
+    $faltantes = [];
+    foreach ($campos as $item) {
+      if (!is_array($item) || empty($item['campo'])) {
+        continue;
+      }
+      $campo = (string)$item['campo'];
+      $etiqueta = trim((string)($item['etiqueta'] ?? $campo));
+      $modificado = false;
+
+      if ($campo === 'fotografia') {
+        $subioNueva = isset($files['fotografia']) && ($files['fotografia']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK;
+        $fotoAntes = trim((string)($piezaRow['fotografia'] ?? ''));
+        $fotoDespues = trim((string)($data['fotografia'] ?? ''));
+        $modificado = $subioNueva || ($fotoAntes !== $fotoDespues);
+      } elseif ($campo === 'documento_respaldo') {
+        $subioPdf = isset($files['documento_respaldo']) && ($files['documento_respaldo']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK;
+        $docAntes = trim((string)($piezaRow['documento_respaldo'] ?? ''));
+        $docDespues = trim((string)($data['documento_respaldo'] ?? ''));
+        $modificado = $subioPdf || ($docAntes !== $docDespues);
+      } elseif ($campo === 'es_sicopa') {
+        $antes = ((int)($piezaRow['es_sicopa'] ?? 0) === 1) ? 1 : 0;
+        $despues = ((int)($data['es_sicopa'] ?? 0) === 1) ? 1 : 0;
+        $modificado = ($antes !== $despues);
+      } else {
+        $antes = trim((string)($piezaRow[$campo] ?? ''));
+        $despues = trim((string)($data[$campo] ?? ''));
+        $modificado = ($antes !== $despues);
+      }
+
+      if (!$modificado) {
+        $faltantes[] = $etiqueta;
+      }
+    }
+
+    return $faltantes;
+  }
+
+  /**
+   * Construye la observación automática de revisión al editar una pieza.
+   * Si la pieza ya estaba aprobada en restauración, no muestra "solicitud de cambio a En Restauración",
+   * sino que indica que ya está en restauración y lista los campos que se están editando.
+   */
+  private function resolverObservacionEdicionRestauracion(string $tipoAcervo, int $idPieza, array $piezaRow, array $data): ?string
+  {
+    require_once APP . 'models/restauracionModel.php';
+    $nuevoEsRest = RestauracionModel::esEstadoEnRestauracion($data['estado_conservacion'] ?? '');
+    if (!$nuevoEsRest) {
+      return null;
+    }
+
+    $baseAntes = $piezaRow;
+    if (!empty($piezaRow['datos_anteriores_edicion'])) {
+      $origDecoded = json_decode($piezaRow['datos_anteriores_edicion'], true);
+      if (is_array($origDecoded) && !empty($origDecoded)) {
+        $baseAntes = $origDecoded;
+      }
+    }
+
+    $yaEstabaEnRest = RestauracionModel::esEstadoEnRestauracion($baseAntes['estado_conservacion'] ?? '')
+      || (RestauracionModel::getActivaPorPieza($tipoAcervo, $idPieza) !== null);
+
+    if (!$yaEstabaEnRest) {
+      return 'Solicitud de cambio de estado de conservación a "En Restauración".';
+    }
+
+    $despues = array_merge($piezaRow, $data);
+    $cambios = $this->calcularCambiosEdicion($baseAntes, $despues);
+    if (!empty($cambios)) {
+      $etiquetas = array_map(function ($c) {
+        return $c['etiqueta'];
+      }, $cambios);
+      return 'Pieza actualmente en restauración. Campos editados: ' . implode(', ', $etiquetas) . '.';
+    }
+
+    return 'Pieza actualmente en restauración (edición enviada a revisión).';
   }
 
   public function autorizar_pieza()
@@ -3886,14 +4370,34 @@ class adminController extends Controller implements ControllerInterface
         exit;
       }
 
+      require_once APP . 'models/restauracionModel.php';
+      if (RestauracionModel::esEstadoEnRestauracion($datosAntes['estado_conservacion'] ?? '')) {
+        $prestamoActivoAprob = RestauracionModel::getPrestamoActivoPieza($tipo, $id);
+        if ($prestamoActivoAprob) {
+          if ($db->inTransaction()) {
+            $db->rollBack();
+          }
+          header('Content-Type: application/json');
+          echo json_encode([
+            'status' => 409,
+            'msg'    => 'No es posible autorizar el ingreso a "En Restauración" porque la pieza tiene un préstamo activo vigente (Folio: ' . $prestamoActivoAprob['folio'] . (!empty($prestamoActivoAprob['lugar_destino']) ? ' en ' . $prestamoActivoAprob['lugar_destino'] : '') . '). Debe registrarse la devolución del préstamo primero.'
+          ]);
+          exit;
+        }
+      }
+
       $user_id = get_user('id');
 
+      $estadoAnteriorEdicion = null;
       // Si era una edición y cambió la fotografía, limpiamos la foto previa que fue reemplazada
       if (!empty($datosAntes['datos_anteriores_edicion'])) {
         $datosOrig = json_decode($datosAntes['datos_anteriores_edicion'], true);
-        if (!empty($datosOrig['fotografia']) && !empty($datosAntes['fotografia']) && $datosOrig['fotografia'] !== $datosAntes['fotografia']) {
-          if (is_file(UPLOADS . $datosOrig['fotografia'])) {
-            @unlink(UPLOADS . $datosOrig['fotografia']);
+        if (is_array($datosOrig)) {
+          $estadoAnteriorEdicion = $datosOrig['estado_conservacion'] ?? null;
+          if (!empty($datosOrig['fotografia']) && !empty($datosAntes['fotografia']) && $datosOrig['fotografia'] !== $datosAntes['fotografia']) {
+            if (is_file(UPLOADS . $datosOrig['fotografia'])) {
+              @unlink(UPLOADS . $datosOrig['fotografia']);
+            }
           }
         }
       }
@@ -3903,6 +4407,7 @@ class adminController extends Controller implements ControllerInterface
         SET status = 1, 
             estatus_revision = 'aprobado', 
             datos_anteriores_edicion = NULL,
+            campos_cambios_solicitados = NULL,
             id_usuario_revisor = :revisor, 
             fecha_revision = NOW(),
             updated_at = NOW()
@@ -3933,6 +4438,17 @@ class adminController extends Controller implements ControllerInterface
         $db->commit();
       }
 
+      // Sincronizar módulo de Restauración únicamente tras la aprobación oficial
+      require_once APP . 'models/restauracionModel.php';
+      RestauracionModel::sincronizarAlAprobarPieza(
+        $tipo,
+        $id,
+        $datosDespues ?: $datosAntes,
+        $estadoAnteriorEdicion,
+        $user_id ? (int)$user_id : null,
+        (string)(get_user('username') ?: 'Sistema')
+      );
+
       header('Content-Type: application/json');
       echo json_encode([
         'status' => 200,
@@ -3959,17 +4475,48 @@ class adminController extends Controller implements ControllerInterface
     $tipo = $_POST['tipo'] ?? 'general';
     $id = isset($_POST['id']) ? (int)$_POST['id'] : 0;
     $observacion = isset($_POST['observacion']) ? trim($_POST['observacion']) : '';
+    $camposRaw = isset($_POST['campos_cambios']) ? trim((string)$_POST['campos_cambios']) : '';
+
+    $camposLimpios = [];
+    if ($camposRaw !== '') {
+      $decoded = json_decode($camposRaw, true);
+      if (is_array($decoded)) {
+        $vistos = [];
+        foreach ($decoded as $item) {
+          if (!is_array($item)) continue;
+          $campoKey = trim((string)($item['campo'] ?? ''));
+          if ($campoKey === '' || isset($vistos[$campoKey])) continue;
+          $vistos[$campoKey] = true;
+          $etiqueta = trim((string)($item['etiqueta'] ?? $campoKey));
+          $notaCampo = trim((string)($item['nota'] ?? ''));
+          $camposLimpios[] = [
+            'campo'    => $campoKey,
+            'etiqueta' => $etiqueta !== '' ? $etiqueta : $campoKey,
+            'nota'     => $notaCampo
+          ];
+        }
+      }
+    }
 
     if ($id <= 0) {
       header('Content-Type: application/json');
       echo json_encode(['status' => 400, 'msg' => 'ID inválido']);
       exit;
     }
-    if (empty($observacion)) {
+    if (empty($observacion) && empty($camposLimpios)) {
       header('Content-Type: application/json');
-      echo json_encode(['status' => 400, 'msg' => 'Debe ingresar una observación detallando los cambios o correcciones requeridas.']);
+      echo json_encode(['status' => 400, 'msg' => 'Debe seleccionar al menos un campo a corregir o ingresar una observación detallando los cambios requeridos.']);
       exit;
     }
+
+    if (empty($observacion) && !empty($camposLimpios)) {
+      $resumen = array_map(function ($c) {
+        return $c['nota'] !== '' ? ($c['etiqueta'] . ': ' . $c['nota']) : $c['etiqueta'];
+      }, $camposLimpios);
+      $observacion = 'Corregir los siguientes campos: ' . implode(' | ', $resumen);
+    }
+
+    $camposJson = !empty($camposLimpios) ? json_encode($camposLimpios, JSON_UNESCAPED_UNICODE) : null;
 
     $info = $this->resolverTablaAcervo($tipo);
     $db = Db::connect();
@@ -3996,15 +4543,17 @@ class adminController extends Controller implements ControllerInterface
       SET status = 0, 
           estatus_revision = 'cambios_solicitados', 
           observacion_revision = :observacion,
+          campos_cambios_solicitados = :campos_cambios,
           id_usuario_revisor = :revisor, 
           fecha_revision = NOW(),
           updated_at = NOW()
       WHERE {$info['pk']} = :id
     ");
     $stmt->execute([
-      'observacion' => $observacion,
-      'revisor' => $user_id,
-      'id' => $id
+      'observacion'    => $observacion,
+      'campos_cambios' => $camposJson,
+      'revisor'        => $user_id,
+      'id'             => $id
     ]);
 
     $stmtDespues = $db->prepare("SELECT * FROM {$info['tabla']} WHERE {$info['pk']} = :id LIMIT 1");
@@ -4093,6 +4642,7 @@ class adminController extends Controller implements ControllerInterface
         $datosOriginales['estatus_revision'] = 'aprobado';
         $datosOriginales['datos_anteriores_edicion'] = null;
         $datosOriginales['observacion_revision'] = null;
+        $datosOriginales['campos_cambios_solicitados'] = null;
         $datosOriginales['id_usuario_revisor'] = $user_id;
         $datosOriginales['fecha_revision'] = date('Y-m-d H:i:s');
         $datosOriginales['updated_at'] = date('Y-m-d H:i:s');
@@ -4123,6 +4673,15 @@ class adminController extends Controller implements ControllerInterface
           null,
           $datosAntes,
           $datosDespues
+        );
+
+        require_once APP . 'models/restauracionModel.php';
+        RestauracionModel::cancelarPendientePorRechazo(
+          $tipo,
+          $id,
+          $observacion,
+          $user_id ? (int)$user_id : null,
+          (string)(get_user('username') ?: 'Sistema')
         );
 
         header('Content-Type: application/json');
@@ -4167,6 +4726,15 @@ class adminController extends Controller implements ControllerInterface
       $datosDespues
     );
 
+    require_once APP . 'models/restauracionModel.php';
+    RestauracionModel::cancelarPendientePorRechazo(
+      $tipo,
+      $id,
+      $observacion,
+      $user_id ? (int)$user_id : null,
+      (string)(get_user('username') ?: 'Sistema')
+    );
+
     header('Content-Type: application/json');
     echo json_encode([
       'status' => 200,
@@ -4200,13 +4768,13 @@ class adminController extends Controller implements ControllerInterface
 
       $subqueries = [];
       if ($tipo === 'todos' || $tipo === 'general') {
-        $subqueries[] = "SELECT 'general' AS tipo, id_acervo_general AS id, codigo_interno, nombre_titulo_pieza AS titulo, fotografia, estatus_revision, observacion_revision, fecha_revision, created_at, updated_at, id_usuario_creador, id_usuario_revisor FROM acervo_general WHERE " . $userFilter;
+        $subqueries[] = "SELECT 'general' AS tipo, id_acervo_general AS id, codigo_interno, es_sicopa, nombre_titulo_pieza AS titulo, fotografia, documento_respaldo, estado_conservacion, estatus_revision, observacion_revision, campos_cambios_solicitados, datos_anteriores_edicion, fecha_revision, created_at, updated_at, id_usuario_creador, id_usuario_revisor FROM acervo_general WHERE " . $userFilter;
       }
       if ($tipo === 'todos' || $tipo === 'arqueologico') {
-        $subqueries[] = "SELECT 'arqueologico' AS tipo, id_acervo_arq AS id, codigo_interno, nombre_titulo_pieza AS titulo, fotografia, estatus_revision, observacion_revision, fecha_revision, created_at, updated_at, id_usuario_creador, id_usuario_revisor FROM acervo_arqueologico WHERE " . $userFilter;
+        $subqueries[] = "SELECT 'arqueologico' AS tipo, id_acervo_arq AS id, codigo_interno, es_sicopa, nombre_titulo_pieza AS titulo, fotografia, documento_respaldo, estado_conservacion, estatus_revision, observacion_revision, campos_cambios_solicitados, datos_anteriores_edicion, fecha_revision, created_at, updated_at, id_usuario_creador, id_usuario_revisor FROM acervo_arqueologico WHERE " . $userFilter;
       }
       if ($tipo === 'todos' || $tipo === 'numismatica') {
-        $subqueries[] = "SELECT 'numismatica' AS tipo, id_acervo_numismatica AS id, codigo_interno, denominacion AS titulo, fotografia, estatus_revision, observacion_revision, fecha_revision, created_at, updated_at, id_usuario_creador, id_usuario_revisor FROM acervo_numismatica WHERE " . $userFilter;
+        $subqueries[] = "SELECT 'numismatica' AS tipo, id_acervo_numismatica AS id, codigo_interno, es_sicopa, denominacion AS titulo, fotografia, documento_respaldo, estado_conservacion, estatus_revision, observacion_revision, campos_cambios_solicitados, datos_anteriores_edicion, fecha_revision, created_at, updated_at, id_usuario_creador, id_usuario_revisor FROM acervo_numismatica WHERE " . $userFilter;
       }
 
       $unionSql = implode(' UNION ALL ', $subqueries);
@@ -4279,9 +4847,44 @@ class adminController extends Controller implements ControllerInterface
       $stmt->execute($params);
       $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
+      require_once APP . 'models/restauracionModel.php';
       foreach ($rows as &$r) {
         $r['fotografia_url'] = !empty($r['fotografia']) ? 'assets/uploads/' . $r['fotografia'] : '';
+        $r['documento_respaldo_url'] = !empty($r['documento_respaldo']) ? 'assets/uploads/' . ltrim($r['documento_respaldo'], '/') : '';
+        $esRest = RestauracionModel::esEstadoEnRestauracion($r['estado_conservacion'] ?? '');
+        $r['es_para_restauracion'] = $esRest;
+
+        $datosOrigMr = !empty($r['datos_anteriores_edicion']) ? json_decode($r['datos_anteriores_edicion'], true) : null;
+        $yaEnRestMr = $esRest && (
+          (is_array($datosOrigMr) && RestauracionModel::esEstadoEnRestauracion($datosOrigMr['estado_conservacion'] ?? ''))
+          || (RestauracionModel::getActivaPorPieza($r['tipo'], (int)$r['id']) !== null)
+        );
+        $r['ya_en_restauracion'] = $yaEnRestMr;
+
+        $obsMr = trim((string)($r['observacion_revision'] ?? ''));
+        if ($esRest && ($r['estatus_revision'] ?? '') === 'pendiente') {
+          if ($yaEnRestMr) {
+            if ($obsMr === '' || $obsMr === 'Solicitud de cambio de estado de conservación a "En Restauración".') {
+              $piezaCompMr = RestauracionModel::obtenerDetallePieza($r['tipo'], (int)$r['id']);
+              if (is_array($datosOrigMr) && is_array($piezaCompMr)) {
+                $cambiosMr = $this->calcularCambiosEdicion($datosOrigMr, $piezaCompMr);
+                $r['observacion_revision'] = !empty($cambiosMr)
+                  ? 'Pieza actualmente en restauración. Campos editados: ' . implode(', ', array_column($cambiosMr, 'etiqueta')) . '.'
+                  : 'Pieza actualmente en restauración (edición enviada a revisión).';
+              } else {
+                $r['observacion_revision'] = 'Pieza actualmente en restauración (edición enviada a revisión).';
+              }
+            }
+          } elseif ($obsMr === '') {
+            $r['observacion_revision'] = 'Solicitud de cambio de estado de conservación a "En Restauración".';
+          }
+        }
+        unset($r['datos_anteriores_edicion']);
+
+        $decodedCamposMr = !empty($r['campos_cambios_solicitados']) ? json_decode($r['campos_cambios_solicitados'], true) : [];
+        $r['campos_cambios_lista'] = is_array($decodedCamposMr) ? $decodedCamposMr : [];
       }
+      unset($r);
 
       header('Content-Type: application/json');
       echo json_encode([
@@ -4587,19 +5190,34 @@ class adminController extends Controller implements ControllerInterface
         exit;
       }
 
-      // Validar carga obligatoria del oficio o documento de autorización
+      // Bloquear préstamo o transferencia si la pieza está en restauración (o pendiente de revisión para restauración)
+      $restEnCurso = PrestamosModel::getRestauracionEnCursoPieza($tipoAcervo, $idPieza, $pieza);
+      if ($restEnCurso) {
+        $folioRestTxt = !empty($restEnCurso['folio']) ? ' (Folio: ' . $restEnCurso['folio'] . ')' : '';
+        $msgRestBloqueo = (($restEnCurso['estatus'] ?? '') === 'pendiente_revision')
+          ? 'No es posible prestar ni transferir esta pieza porque tiene una solicitud pendiente de ingreso a restauración' . $folioRestTxt . '.'
+          : 'No es posible prestar ni transferir esta pieza porque se encuentra actualmente En Restauración' . $folioRestTxt . '. Debe finalizarse la restauración antes de mover la pieza.';
+        header('Content-Type: application/json');
+        echo json_encode([
+          'status' => 409,
+          'msg'    => $msgRestBloqueo,
+          'restauracion_en_curso' => $restEnCurso
+        ]);
+        exit;
+      }
+
+      // Validar carga obligatoria del oficio de autorización (únicamente PDF)
       if (!isset($_FILES['archivo_oficio']) || $_FILES['archivo_oficio']['error'] !== UPLOAD_ERR_OK) {
         header('Content-Type: application/json');
-        echo json_encode(['status' => 400, 'msg' => 'Debe adjuntar obligatoriamente el oficio o documento oficial que autoriza el préstamo o transferencia (.pdf, .doc, .docx, .jpg, .png).']);
+        echo json_encode(['status' => 400, 'msg' => 'Debe adjuntar obligatoriamente el oficio o documento oficial que autoriza el préstamo o transferencia en formato PDF (.pdf).']);
         exit;
       }
 
       $fileOficio = $_FILES['archivo_oficio'];
       $extOficio = strtolower(pathinfo($fileOficio['name'], PATHINFO_EXTENSION));
-      $allowedOficioExts = ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'];
-      if (!in_array($extOficio, $allowedOficioExts, true)) {
+      if ($extOficio !== 'pdf') {
         header('Content-Type: application/json');
-        echo json_encode(['status' => 400, 'msg' => 'Formato de oficio no válido. Se permiten únicamente archivos PDF, Word (.doc, .docx) o imágenes (.jpg, .png).']);
+        echo json_encode(['status' => 400, 'msg' => 'Formato de oficio no válido. Se permiten únicamente archivos en formato PDF (.pdf).']);
         exit;
       }
 
@@ -4607,23 +5225,34 @@ class adminController extends Controller implements ControllerInterface
       if (class_exists('finfo')) {
         $finfo = new finfo(FILEINFO_MIME_TYPE);
         $realMimeOficio = $finfo->file($fileOficio['tmp_name']);
-        $allowedMimesOficio = [
-          'application/pdf',
-          'application/msword',
-          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-          'image/jpeg',
-          'image/png'
-        ];
-        if (!in_array($realMimeOficio, $allowedMimesOficio, true)) {
+        if (!in_array($realMimeOficio, ['application/pdf', 'application/x-pdf'], true)) {
           header('Content-Type: application/json');
-          echo json_encode(['status' => 400, 'msg' => 'El contenido del archivo no corresponde a un documento u oficio válido (.pdf, .doc, .docx, .jpg, .png).']);
+          echo json_encode(['status' => 400, 'msg' => 'El contenido del archivo no corresponde a un documento PDF válido (.pdf).']);
           exit;
         }
       }
 
+      // Validación de firma binaria %PDF-
+      $fhOficio = @fopen($fileOficio['tmp_name'], 'rb');
+      $headerOficio = $fhOficio ? fread($fhOficio, 1024) : '';
+      if ($fhOficio) {
+        fclose($fhOficio);
+      }
+      if ($headerOficio === false || strpos($headerOficio, '%PDF-') === false) {
+        header('Content-Type: application/json');
+        echo json_encode(['status' => 400, 'msg' => 'El archivo seleccionado no es un documento PDF auténtico.']);
+        exit;
+      }
+
+      if (($fileOficio['size'] ?? 0) <= 0) {
+        header('Content-Type: application/json');
+        echo json_encode(['status' => 400, 'msg' => 'El archivo PDF seleccionado está vacío.']);
+        exit;
+      }
+
       if ($fileOficio['size'] > 20 * 1024 * 1024) {
         header('Content-Type: application/json');
-        echo json_encode(['status' => 400, 'msg' => 'El archivo de oficio supera el tamaño máximo permitido (20 MB).']);
+        echo json_encode(['status' => 400, 'msg' => 'El archivo PDF supera el tamaño máximo permitido (20 MB).']);
         exit;
       }
 
@@ -4816,6 +5445,18 @@ class adminController extends Controller implements ControllerInterface
         exit;
       }
 
+      // Verificar que la pieza no se encuentre en restauración
+      $restEnCursoAcept = PrestamosModel::getRestauracionEnCursoPieza($mov['tipo_acervo'], $mov['id_pieza']);
+      if ($restEnCursoAcept) {
+        $folioRestTxt = !empty($restEnCursoAcept['folio']) ? ' (Folio: ' . $restEnCursoAcept['folio'] . ')' : '';
+        header('Content-Type: application/json');
+        echo json_encode([
+          'status' => 409,
+          'msg'    => 'No es posible aceptar este movimiento porque la pieza se encuentra actualmente En Restauración' . $folioRestTxt . '. Debe finalizarse la restauración antes de autorizar préstamos o transferencias.'
+        ]);
+        exit;
+      }
+
       $idUser = (int)(get_user('id') ?: (isset($_SESSION['user']['id']) ? $_SESSION['user']['id'] : 1));
       $tipoMovimiento = $mov['tipo_movimiento'];
       $nuevoEstatus = ($tipoMovimiento === 'transferencia') ? 'completada' : 'activo';
@@ -4986,6 +5627,7 @@ class adminController extends Controller implements ControllerInterface
       $idMovimiento = isset($_POST['id_movimiento']) ? (int)$_POST['id_movimiento'] : 0;
       $fechaDevolucion = isset($_POST['fecha_devolucion_real']) ? trim($_POST['fecha_devolucion_real']) : date('Y-m-d H:i:s');
       $lugarDevolucion = isset($_POST['lugar_devolucion']) ? trim($_POST['lugar_devolucion']) : '';
+      $noOficioDevolucion = isset($_POST['no_oficio_devolucion']) ? trim($_POST['no_oficio_devolucion']) : null;
       $condicionesDevolucion = isset($_POST['condiciones_devolucion']) ? trim($_POST['condiciones_devolucion']) : '';
       $observacionesDevolucion = isset($_POST['observaciones_devolucion']) ? trim($_POST['observaciones_devolucion']) : '';
 
@@ -5014,6 +5656,95 @@ class adminController extends Controller implements ControllerInterface
         exit;
       }
 
+      if (!user_can_return_movement($mov)) {
+        header('Content-Type: application/json');
+        echo json_encode([
+          'status' => 403,
+          'msg' => 'Acceso denegado. La devolución solo puede ser registrada por la sede de destino (' . ($mov['lugar_destino'] ?? 'receptor') . '), no por la sede de origen.'
+        ]);
+        exit;
+      }
+
+      // Validar que la fecha real de devolución no sea anterior a la fecha de salida
+      $fechaDevDia = substr($fechaDevolucion, 0, 10);
+      if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fechaDevDia)) {
+        header('Content-Type: application/json');
+        echo json_encode(['status' => 400, 'msg' => 'Debe indicar una fecha real de devolución válida.']);
+        exit;
+      }
+      $fechaSalidaDia = !empty($mov['fecha_salida']) ? substr((string)$mov['fecha_salida'], 0, 10) : '';
+      if ($fechaSalidaDia !== '' && $fechaDevDia < $fechaSalidaDia) {
+        header('Content-Type: application/json');
+        echo json_encode([
+          'status' => 400,
+          'msg' => 'La fecha real de devolución no puede ser anterior a la fecha de salida del préstamo (' . date('d/m/Y', strtotime($fechaSalidaDia)) . ').'
+        ]);
+        exit;
+      }
+
+      // Validar carga obligatoria del oficio de devolución (únicamente PDF)
+      if (!isset($_FILES['archivo_oficio_devolucion']) || $_FILES['archivo_oficio_devolucion']['error'] !== UPLOAD_ERR_OK) {
+        header('Content-Type: application/json');
+        echo json_encode(['status' => 400, 'msg' => 'Debe adjuntar obligatoriamente el oficio de devolución en formato PDF (.pdf).']);
+        exit;
+      }
+
+      $fileOficioDev = $_FILES['archivo_oficio_devolucion'];
+      $extOficioDev = strtolower(pathinfo($fileOficioDev['name'], PATHINFO_EXTENSION));
+      if ($extOficioDev !== 'pdf') {
+        header('Content-Type: application/json');
+        echo json_encode(['status' => 400, 'msg' => 'Formato de oficio de devolución no válido. Se permiten únicamente archivos en formato PDF (.pdf).']);
+        exit;
+      }
+
+      if (class_exists('finfo')) {
+        $finfoDev = new finfo(FILEINFO_MIME_TYPE);
+        $realMimeDev = $finfoDev->file($fileOficioDev['tmp_name']);
+        if (!in_array($realMimeDev, ['application/pdf', 'application/x-pdf'], true)) {
+          header('Content-Type: application/json');
+          echo json_encode(['status' => 400, 'msg' => 'El contenido del archivo de devolución no corresponde a un documento PDF válido (.pdf).']);
+          exit;
+        }
+      }
+
+      $fhDev = @fopen($fileOficioDev['tmp_name'], 'rb');
+      $headerDev = $fhDev ? fread($fhDev, 1024) : '';
+      if ($fhDev) {
+        fclose($fhDev);
+      }
+      if ($headerDev === false || strpos($headerDev, '%PDF-') === false) {
+        header('Content-Type: application/json');
+        echo json_encode(['status' => 400, 'msg' => 'El archivo seleccionado para devolución no es un documento PDF auténtico.']);
+        exit;
+      }
+
+      if (($fileOficioDev['size'] ?? 0) <= 0) {
+        header('Content-Type: application/json');
+        echo json_encode(['status' => 400, 'msg' => 'El archivo PDF de devolución está vacío.']);
+        exit;
+      }
+
+      if ($fileOficioDev['size'] > 20 * 1024 * 1024) {
+        header('Content-Type: application/json');
+        echo json_encode(['status' => 400, 'msg' => 'El archivo PDF de devolución supera el tamaño máximo permitido (20 MB).']);
+        exit;
+      }
+
+      $uploadDirOficiosDev = ROOT . 'assets' . DS . 'uploads' . DS . 'oficios_movimientos' . DS;
+      if (!is_dir($uploadDirOficiosDev)) {
+        @mkdir($uploadDirOficiosDev, 0755, true);
+      }
+      $folioLimpioDev = preg_replace('/[^A-Za-z0-9_-]/', '_', (string)$mov['folio']);
+      $nombreArchivoDevGuardado = 'oficio_devolucion_' . strtolower($folioLimpioDev) . '_' . time() . '.pdf';
+      $rutaDestinoOficioDev = $uploadDirOficiosDev . $nombreArchivoDevGuardado;
+
+      if (!move_uploaded_file($fileOficioDev['tmp_name'], $rutaDestinoOficioDev)) {
+        header('Content-Type: application/json');
+        echo json_encode(['status' => 500, 'msg' => 'Error al guardar el oficio PDF de devolución en el servidor.']);
+        exit;
+      }
+      @chmod($rutaDestinoOficioDev, 0644);
+
       // El lugar de reincorporación es inmutable y corresponde forzosamente a la sede de origen de la pieza
       $lugarDevolucion = !empty($mov['lugar_origen']) ? $mov['lugar_origen'] : (!empty($lugarDevolucion) ? $lugarDevolucion : 'Sede de Origen');
 
@@ -5031,6 +5762,8 @@ class adminController extends Controller implements ControllerInterface
         'estatus' => 'devuelto',
         'fecha_devolucion_real' => $fechaDevolucion,
         'lugar_devolucion' => $lugarDevolucion,
+        'no_oficio_devolucion' => !empty($noOficioDevolucion) ? $noOficioDevolucion : null,
+        'archivo_oficio_devolucion' => $nombreArchivoDevGuardado,
         'condiciones_devolucion' => $condicionesDevolucion,
         'observaciones' => $obsFinal,
         'id_usuario_devolucion' => $idUser
@@ -5043,10 +5776,11 @@ class adminController extends Controller implements ControllerInterface
 
       // Auditoría
       $descAudit = sprintf(
-        'Devolución de préstamo registrada para folio %s. Pieza %s reincorporada en %s',
+        'Devolución de préstamo registrada para folio %s. Pieza %s reincorporada en %s (Oficio PDF: %s)',
         $mov['folio'],
         $mov['codigo_interno_pieza'],
-        $lugarDevolucion
+        $lugarDevolucion,
+        $nombreArchivoDevGuardado
       );
       registrar_auditoria('UPDATE', 'prestamos_transferencias', $idMovimiento, $descAudit);
 
@@ -5063,6 +5797,9 @@ class adminController extends Controller implements ControllerInterface
       $db = Db::connect();
       if ($db->inTransaction()) {
         $db->rollBack();
+      }
+      if (isset($rutaDestinoOficioDev) && is_file($rutaDestinoOficioDev)) {
+        @unlink($rutaDestinoOficioDev);
       }
       header('Content-Type: application/json');
       echo json_encode([
@@ -5188,8 +5925,26 @@ class adminController extends Controller implements ControllerInterface
           echo json_encode(['status' => 403, 'msg' => 'No tiene autorización para cancelar este movimiento fuera de su museo asignado.']);
           exit;
         }
+      }
+
+      if ($mov['estatus'] === 'cancelado') {
         header('Content-Type: application/json');
-        echo json_encode(['status' => 400, 'msg' => 'El movimiento ya se encuentra cancelado']);
+        echo json_encode(['status' => 400, 'msg' => 'El movimiento ya se encuentra cancelado.']);
+        exit;
+      }
+
+      if ($mov['estatus'] === 'activo' && !is_super_admin()) {
+        header('Content-Type: application/json');
+        echo json_encode([
+          'status' => 403,
+          'msg' => 'No es posible cancelar un movimiento que ya fue aceptado. Solo un Super Administrador puede cancelar un préstamo activo.'
+        ]);
+        exit;
+      }
+
+      if (!in_array($mov['estatus'], ['activo', 'pendiente_aprobacion'], true)) {
+        header('Content-Type: application/json');
+        echo json_encode(['status' => 400, 'msg' => 'Solo es posible cancelar movimientos pendientes de aprobación (o activos únicamente por un Super Administrador).']);
         exit;
       }
 
@@ -5322,7 +6077,8 @@ class adminController extends Controller implements ControllerInterface
       $pieza['fotografia_url'] = !empty($pieza['fotografia']) ? 'assets/uploads/' . $pieza['fotografia'] : '';
       $pieza['origen_detectado'] = PrestamosModel::resolverOrigenPieza($pieza['ubicacion_fisica'] ?? '', $tipoAcervo, $idPieza);
       $pieza['movimiento_en_curso'] = PrestamosModel::getMovimientoEnCursoPieza($tipoAcervo, $idPieza);
-      $pieza['disponible_para_movimiento'] = ($pieza['movimiento_en_curso'] === null);
+      $pieza['restauracion_en_curso'] = PrestamosModel::getRestauracionEnCursoPieza($tipoAcervo, $idPieza, $pieza);
+      $pieza['disponible_para_movimiento'] = ($pieza['movimiento_en_curso'] === null && $pieza['restauracion_en_curso'] === null);
 
       // Consultar historial de movimientos en prestamos_transferencias
       $db = Db::connect();
@@ -5439,6 +6195,464 @@ class adminController extends Controller implements ControllerInterface
     exit;
   }
 
+  // =========================================================================
+  // MÓDULO DE RESTAURACIÓN DE ACERVO (HISTORIAL Y BITÁCORA DE OBSERVACIONES)
+  // =========================================================================
+
+  public function restauracion()
+  {
+    if (!user_can_view_acervo()) {
+      Flasher::error('Acceso denegado. No cuenta con permisos para consultar el módulo de restauración.');
+      Redirect::to('admin');
+      exit;
+    }
+
+    $estadosConservacion = obtenerOpcionesEstadoConservacion();
+    // Excluir "En Restauración" de las opciones de cierre
+    $estadosFinalizacion = [];
+    foreach ($estadosConservacion as $val => $label) {
+      $norm = str_replace(['á', 'é', 'í', 'ó', 'ú'], ['a', 'e', 'i', 'o', 'u'], mb_strtolower(trim((string)$val), 'UTF-8'));
+      if ($norm !== 'en restauracion') {
+        $estadosFinalizacion[$val] = $label;
+      }
+    }
+
+    $canGestionar = is_admin_user() || user_can_edit_acervo();
+
+    $this->setTitle('Restauración de Acervo');
+    $this->addToData('slug', 'restauracion');
+    $this->addToData('can_gestionar', $canGestionar);
+    $this->addToData('estados_finalizacion', $estadosFinalizacion);
+    $this->addToData('is_super_admin', is_super_admin());
+    $this->addToData('user_museum_name', get_user_museum_name());
+    $this->setView('restauracion/restauracion');
+    $this->render();
+  }
+
+  public function get_restauracion_data()
+  {
+    header('Content-Type: application/json');
+    if (!user_can_view_acervo()) {
+      echo json_encode(['status' => 403, 'msg' => 'Acceso denegado.']);
+      exit;
+    }
+
+    try {
+      require_once APP . 'models/restauracionModel.php';
+      $filtros = [
+        'tipo_acervo'          => isset($_REQUEST['tipo_acervo']) ? trim((string)$_REQUEST['tipo_acervo']) : 'todos',
+        'estatus'              => isset($_REQUEST['estatus']) ? trim((string)$_REQUEST['estatus']) : 'todos',
+        'search'               => isset($_REQUEST['search']) ? trim((string)$_REQUEST['search']) : '',
+        'es_super_admin'       => is_super_admin(),
+        'nombre_museo_usuario' => get_user_museum_name()
+      ];
+      $page = isset($_REQUEST['page']) ? max(1, (int)$_REQUEST['page']) : 1;
+      $perPage = isset($_REQUEST['per_page']) ? max(5, min(100, (int)$_REQUEST['per_page'])) : 15;
+
+      $res = RestauracionModel::getHistorial($filtros, $page, $perPage);
+      echo json_encode([
+        'status'      => 200,
+        'data'        => $res['data'],
+        'kpis'        => $res['kpis'],
+        'total'       => $res['total'],
+        'page'        => $res['page'],
+        'per_page'    => $res['per_page'],
+        'total_pages' => $res['total_pages']
+      ]);
+    } catch (Throwable $e) {
+      echo json_encode(['status' => 500, 'msg' => 'Error al consultar historial de restauración: ' . $e->getMessage()]);
+    }
+    exit;
+  }
+
+  public function get_restauracion_detalle()
+  {
+    header('Content-Type: application/json');
+    if (!user_can_view_acervo()) {
+      echo json_encode(['status' => 403, 'msg' => 'Acceso denegado.']);
+      exit;
+    }
+
+    try {
+      $id = isset($_REQUEST['id_restauracion']) ? (int)$_REQUEST['id_restauracion'] : (isset($_REQUEST['id']) ? (int)$_REQUEST['id'] : 0);
+      if ($id <= 0) {
+        echo json_encode(['status' => 400, 'msg' => 'ID de restauración inválido.']);
+        exit;
+      }
+
+      require_once APP . 'models/restauracionModel.php';
+      $detalle = RestauracionModel::getDetalle($id);
+      if (!$detalle) {
+        echo json_encode(['status' => 404, 'msg' => 'Registro de restauración no encontrado.']);
+        exit;
+      }
+
+      echo json_encode(['status' => 200, 'data' => $detalle]);
+    } catch (Throwable $e) {
+      echo json_encode(['status' => 500, 'msg' => 'Error al consultar el detalle: ' . $e->getMessage()]);
+    }
+    exit;
+  }
+
+  public function buscar_piezas_para_restauracion()
+  {
+    header('Content-Type: application/json');
+    if (!user_can_view_acervo()) {
+      echo json_encode(['status' => 403, 'msg' => 'Acceso denegado.']);
+      exit;
+    }
+
+    try {
+      require_once APP . 'models/restauracionModel.php';
+      $q = isset($_REQUEST['q']) ? trim((string)$_REQUEST['q']) : '';
+      $tipo = isset($_REQUEST['tipo_acervo']) ? trim((string)$_REQUEST['tipo_acervo']) : 'todos';
+      $limit = isset($_REQUEST['limit']) ? (int)$_REQUEST['limit'] : 20;
+
+      $piezas = RestauracionModel::buscarPiezasParaRestauracion(
+        $q,
+        $tipo,
+        $limit,
+        is_super_admin(),
+        get_user_museum_name()
+      );
+      echo json_encode(['status' => 200, 'data' => $piezas]);
+    } catch (Throwable $e) {
+      echo json_encode(['status' => 500, 'msg' => 'Error al buscar piezas: ' . $e->getMessage()]);
+    }
+    exit;
+  }
+
+  public function post_crear_restauracion()
+  {
+    header('Content-Type: application/json');
+    if (!is_admin_user() && !user_can_edit_acervo()) {
+      echo json_encode(['status' => 403, 'msg' => 'No cuenta con permisos para ingresar piezas a restauración.']);
+      exit;
+    }
+
+    if (!Csrf::validate($_POST['csrf'] ?? null)) {
+      echo json_encode(['status' => 403, 'msg' => 'Token de seguridad inválido o expirado. Recargue la página e intente de nuevo.']);
+      exit;
+    }
+
+    try {
+      require_once APP . 'models/restauracionModel.php';
+      $tipoAcervo = trim((string)($_POST['tipo_acervo'] ?? ''));
+      $idPieza = (int)($_POST['id_pieza'] ?? 0);
+      $responsable = trim((string)($_POST['responsable_restauracion'] ?? ''));
+      $fechaEstimada = trim((string)($_POST['fecha_estimada_fin'] ?? ''));
+      $motivo = trim((string)($_POST['motivo_ingreso'] ?? ''));
+
+      if (!in_array($tipoAcervo, ['general', 'arqueologico', 'numismatica'], true) || $idPieza <= 0) {
+        echo json_encode(['status' => 400, 'msg' => 'Debe seleccionar una pieza válida del catálogo.']);
+        exit;
+      }
+
+      if (!is_admin_user() && !user_can_edit_acervo($tipoAcervo)) {
+        echo json_encode(['status' => 403, 'msg' => 'No cuenta con permisos para modificar piezas de este tipo de acervo.']);
+        exit;
+      }
+
+      $pieza = RestauracionModel::obtenerDetallePieza($tipoAcervo, $idPieza);
+      if (!$pieza) {
+        echo json_encode(['status' => 404, 'msg' => 'La pieza seleccionada no existe.']);
+        exit;
+      }
+
+      if (!$this->check_museo_tenancy($pieza)) {
+        echo json_encode(['status' => 403, 'msg' => 'Violación de custodia: no puede enviar a restauración piezas de otro recinto cultural.']);
+        exit;
+      }
+
+      if (!isset($_FILES['documento_pdf']) || $_FILES['documento_pdf']['error'] === UPLOAD_ERR_NO_FILE) {
+        echo json_encode(['status' => 400, 'msg' => 'Debe adjuntar obligatoriamente el oficio de restauración / dictamen inicial en formato PDF (.pdf).']);
+        exit;
+      }
+      $documentoPdf = procesar_documento_pdf_seguro($_FILES['documento_pdf'], 'documentos_restauracion');
+
+      $creado = RestauracionModel::crearSolicitudParaRevision([
+        'tipo_acervo'              => $tipoAcervo,
+        'id_pieza'                 => $idPieza,
+        'responsable_restauracion' => $responsable,
+        'fecha_estimada_fin'       => $fechaEstimada,
+        'motivo_ingreso'           => $motivo,
+        'documento_pdf'            => $documentoPdf
+      ]);
+
+      $meta = RestauracionModel::getTablaMeta($tipoAcervo);
+      registrar_auditoria(
+        'RESTAURACION_SOLICITUD',
+        'restauracion_historial',
+        $creado['id_restauracion'],
+        'Solicitud de restauración (' . $creado['folio'] . ') enviada a Revisión de Acervo para pieza ' . ($pieza['codigo_interno'] ?? '#' . $idPieza),
+        $meta ? $meta['id_modulo'] : null
+      );
+
+      echo json_encode([
+        'status'          => 200,
+        'msg'             => 'Solicitud ' . $creado['folio'] . ' enviada a Revisión de Acervo. La pieza pasará a "En Restauración" una vez que sea autorizada.',
+        'id_restauracion' => $creado['id_restauracion'],
+        'folio'           => $creado['folio']
+      ]);
+    } catch (Throwable $e) {
+      echo json_encode(['status' => 400, 'msg' => $e->getMessage()]);
+    }
+    exit;
+  }
+
+  public function post_agregar_nota_restauracion()
+  {
+    header('Content-Type: application/json');
+    if (!is_admin_user() && !user_can_edit_acervo()) {
+      echo json_encode(['status' => 403, 'msg' => 'No cuenta con permisos para registrar notas u observaciones.']);
+      exit;
+    }
+
+    if (!Csrf::validate($_POST['csrf'] ?? null)) {
+      echo json_encode(['status' => 403, 'msg' => 'Token de seguridad inválido o expirado.']);
+      exit;
+    }
+
+    try {
+      require_once APP . 'models/restauracionModel.php';
+      $idRest = (int)($_POST['id_restauracion'] ?? 0);
+      $tipoNota = trim((string)($_POST['tipo_nota'] ?? 'observacion'));
+      $nota = trim((string)($_POST['nota'] ?? ''));
+
+      if ($idRest <= 0 || $nota === '') {
+        echo json_encode(['status' => 400, 'msg' => 'Escriba una observación o nota válida.']);
+        exit;
+      }
+
+      $detalle = RestauracionModel::getDetalle($idRest);
+      if (!$detalle) {
+        echo json_encode(['status' => 404, 'msg' => 'Registro de restauración no encontrado.']);
+        exit;
+      }
+
+      if (($detalle['estatus'] ?? '') === 'pendiente_revision') {
+        echo json_encode(['status' => 400, 'msg' => 'No es posible agregar notas ni observaciones mientras la solicitud esté pendiente de autorización en Revisión de Acervo.']);
+        exit;
+      }
+
+      if (RestauracionModel::requiereDatosIngreso($detalle)) {
+        echo json_encode(['status' => 400, 'msg' => 'Primero debe completar los datos iniciales de restauración (Responsable/Taller y Fecha estimada de conclusión) antes de registrar notas u observaciones.']);
+        exit;
+      }
+
+      if (!empty($detalle['pieza_actual']) && !$this->check_museo_tenancy($detalle['pieza_actual'])) {
+        echo json_encode(['status' => 403, 'msg' => 'Violación de custodia: no puede comentar piezas de otro recinto cultural.']);
+        exit;
+      }
+
+      $documentoPdf = null;
+      if (isset($_FILES['documento_pdf']) && $_FILES['documento_pdf']['error'] !== UPLOAD_ERR_NO_FILE) {
+        $documentoPdf = procesar_documento_pdf_seguro($_FILES['documento_pdf'], 'documentos_restauracion');
+      }
+
+      $idNota = RestauracionModel::agregarNota($idRest, $nota, $tipoNota, null, null, $documentoPdf);
+      $meta = RestauracionModel::getTablaMeta($detalle['tipo_acervo']);
+      registrar_auditoria(
+        'RESTAURACION_NOTA',
+        'restauracion_notas',
+        $idNota,
+        'Nota (' . $tipoNota . ') en restauración ' . $detalle['folio'],
+        $meta ? $meta['id_modulo'] : null
+      );
+
+      $actualizado = RestauracionModel::getDetalle($idRest);
+      echo json_encode([
+        'status' => 200,
+        'msg'    => 'Observación registrada correctamente en la bitácora.',
+        'data'   => $actualizado
+      ]);
+    } catch (Throwable $e) {
+      echo json_encode(['status' => 400, 'msg' => $e->getMessage()]);
+    }
+    exit;
+  }
+
+  public function post_finalizar_restauracion()
+  {
+    header('Content-Type: application/json');
+    if (!is_admin_user() && !user_can_edit_acervo()) {
+      echo json_encode(['status' => 403, 'msg' => 'No cuenta con permisos para finalizar procesos de restauración.']);
+      exit;
+    }
+
+    if (!Csrf::validate($_POST['csrf'] ?? null)) {
+      echo json_encode(['status' => 403, 'msg' => 'Token de seguridad inválido o expirado.']);
+      exit;
+    }
+
+    try {
+      require_once APP . 'models/restauracionModel.php';
+      $idRest = (int)($_POST['id_restauracion'] ?? 0);
+      $estadoPosterior = trim((string)($_POST['estado_posterior'] ?? ''));
+      $observaciones = trim((string)($_POST['observaciones_cierre'] ?? ''));
+
+      $detalle = RestauracionModel::getDetalle($idRest);
+      if (!$detalle) {
+        echo json_encode(['status' => 404, 'msg' => 'Registro de restauración no encontrado.']);
+        exit;
+      }
+
+      if (($detalle['estatus'] ?? '') === 'pendiente_revision') {
+        echo json_encode(['status' => 400, 'msg' => 'No es posible finalizar una solicitud que aún está pendiente de autorización en Revisión de Acervo.']);
+        exit;
+      }
+
+      if (RestauracionModel::requiereDatosIngreso($detalle)) {
+        echo json_encode(['status' => 400, 'msg' => 'Primero debe completar los datos iniciales de restauración (Responsable/Taller y Fecha estimada de conclusión) antes de finalizar el proceso.']);
+        exit;
+      }
+
+      if (!empty($detalle['pieza_actual']) && !$this->check_museo_tenancy($detalle['pieza_actual'])) {
+        echo json_encode(['status' => 403, 'msg' => 'Violación de custodia: no puede finalizar procesos de otro recinto cultural.']);
+        exit;
+      }
+
+      $documentoPdf = null;
+      if (isset($_FILES['documento_pdf']) && $_FILES['documento_pdf']['error'] !== UPLOAD_ERR_NO_FILE) {
+        $documentoPdf = procesar_documento_pdf_seguro($_FILES['documento_pdf'], 'documentos_restauracion');
+      }
+
+      RestauracionModel::finalizar($idRest, $estadoPosterior, $observaciones, null, null, true, $documentoPdf);
+      $meta = RestauracionModel::getTablaMeta($detalle['tipo_acervo']);
+      registrar_auditoria(
+        'RESTAURACION_FINALIZADA',
+        'restauracion_historial',
+        $idRest,
+        'Finalización de restauración ' . $detalle['folio'] . ' -> Estado posterior: ' . $estadoPosterior,
+        $meta ? $meta['id_modulo'] : null
+      );
+
+      echo json_encode([
+        'status' => 200,
+        'msg'    => 'Restauración finalizada. El estado de conservación de la pieza se actualizó a "' . $estadoPosterior . '".'
+      ]);
+    } catch (Throwable $e) {
+      echo json_encode(['status' => 400, 'msg' => $e->getMessage()]);
+    }
+    exit;
+  }
+
+  public function post_cancelar_restauracion()
+  {
+    header('Content-Type: application/json');
+    if (!is_admin_user() && !user_can_edit_acervo()) {
+      echo json_encode(['status' => 403, 'msg' => 'No cuenta con permisos para cancelar procesos de restauración.']);
+      exit;
+    }
+
+    if (!Csrf::validate($_POST['csrf'] ?? null)) {
+      echo json_encode(['status' => 403, 'msg' => 'Token de seguridad inválido o expirado.']);
+      exit;
+    }
+
+    try {
+      require_once APP . 'models/restauracionModel.php';
+      $idRest = (int)($_POST['id_restauracion'] ?? 0);
+      $motivo = trim((string)($_POST['motivo'] ?? ''));
+
+      $detalle = RestauracionModel::getDetalle($idRest);
+      if (!$detalle) {
+        echo json_encode(['status' => 404, 'msg' => 'Registro de restauración no encontrado.']);
+        exit;
+      }
+
+      if (!empty($detalle['pieza_actual']) && !$this->check_museo_tenancy($detalle['pieza_actual'])) {
+        echo json_encode(['status' => 403, 'msg' => 'Violación de custodia: no puede cancelar procesos de otro recinto cultural.']);
+        exit;
+      }
+
+      RestauracionModel::cancelar($idRest, $motivo);
+      $meta = RestauracionModel::getTablaMeta($detalle['tipo_acervo']);
+      registrar_auditoria(
+        'RESTAURACION_CANCELADA',
+        'restauracion_historial',
+        $idRest,
+        'Cancelación de restauración ' . $detalle['folio'],
+        $meta ? $meta['id_modulo'] : null
+      );
+
+      echo json_encode([
+        'status' => 200,
+        'msg'    => 'Proceso de restauración cancelado y estado de conservación restituido.'
+      ]);
+    } catch (Throwable $e) {
+      echo json_encode(['status' => 400, 'msg' => $e->getMessage()]);
+    }
+    exit;
+  }
+
+  public function post_completar_datos_restauracion()
+  {
+    header('Content-Type: application/json');
+    if (!is_admin_user() && !user_can_edit_acervo()) {
+      echo json_encode(['status' => 403, 'msg' => 'No cuenta con permisos para editar los datos de restauración.']);
+      exit;
+    }
+
+    if (!Csrf::validate($_POST['csrf'] ?? null)) {
+      echo json_encode(['status' => 403, 'msg' => 'Token de seguridad inválido o expirado.']);
+      exit;
+    }
+
+    try {
+      require_once APP . 'models/restauracionModel.php';
+      $idRest = (int)($_POST['id_restauracion'] ?? 0);
+      $responsable = trim((string)($_POST['responsable_restauracion'] ?? ''));
+      $fechaEstimada = trim((string)($_POST['fecha_estimada_fin'] ?? ''));
+      $motivo = trim((string)($_POST['motivo_ingreso'] ?? ''));
+
+      $detalle = RestauracionModel::getDetalle($idRest);
+      if (!$detalle) {
+        echo json_encode(['status' => 404, 'msg' => 'Registro de restauración no encontrado.']);
+        exit;
+      }
+
+      if (!empty($detalle['pieza_actual']) && !$this->check_museo_tenancy($detalle['pieza_actual'])) {
+        echo json_encode(['status' => 403, 'msg' => 'Violación de custodia: no puede editar expedientes de otro recinto cultural.']);
+        exit;
+      }
+
+      $documentoPdf = null;
+      if (isset($_FILES['documento_pdf']) && $_FILES['documento_pdf']['error'] !== UPLOAD_ERR_NO_FILE) {
+        $documentoPdf = procesar_documento_pdf_seguro($_FILES['documento_pdf'], 'documentos_restauracion');
+      } elseif (empty($detalle['documento_pdf'])) {
+        echo json_encode(['status' => 400, 'msg' => 'Debe adjuntar obligatoriamente el oficio de restauración / dictamen inicial en formato PDF (.pdf).']);
+        exit;
+      }
+
+      RestauracionModel::completarDatosIngreso($idRest, [
+        'responsable_restauracion' => $responsable,
+        'fecha_estimada_fin'       => $fechaEstimada,
+        'motivo_ingreso'           => $motivo,
+        'documento_pdf'            => $documentoPdf
+      ]);
+
+      $meta = RestauracionModel::getTablaMeta($detalle['tipo_acervo']);
+      registrar_auditoria(
+        'RESTAURACION_DATOS_INGRESO',
+        'restauracion_historial',
+        $idRest,
+        'Datos iniciales completados en restauración ' . $detalle['folio'] . ' (Responsable: ' . $responsable . ', Est.: ' . $fechaEstimada . ')',
+        $meta ? $meta['id_modulo'] : null
+      );
+
+      $actualizado = RestauracionModel::getDetalle($idRest);
+      echo json_encode([
+        'status' => 200,
+        'msg'    => 'Datos iniciales de restauración guardados correctamente. Ahora puede registrar observaciones y dar seguimiento.',
+        'data'   => $actualizado
+      ]);
+    } catch (Throwable $e) {
+      echo json_encode(['status' => 400, 'msg' => $e->getMessage()]);
+    }
+    exit;
+  }
+
 }
 
 function crearEncabezadoSeccionFormulario(string $id, string $icono, string $titulo, bool $esPrimera = false): array
@@ -5460,12 +6674,46 @@ function crearEncabezadoSeccionFormulario(string $id, string $icono, string $tit
   ];
 }
 
+function crearCampoControlSicopaFormulario(string $idPrefix): array
+{
+  $id0 = 'es_sicopa_' . $idPrefix . '_0';
+  $id1 = 'es_sicopa_' . $idPrefix . '_1';
+  return [
+    'type' => 'custom',
+    'name' => 'es_sicopa_container_' . $idPrefix,
+    'label' => null,
+    'required' => false,
+    'id' => 'es_sicopa_container_' . $idPrefix,
+    'class' => '',
+    'content' => '
+      <div class="col-12 mb-3">
+        <label class="form-label font-weight-bold text-gray-800 d-block">Tipo de control <span class="text-danger">*</span></label>
+        <div class="d-flex flex-wrap align-items-center gap-4 mt-1">
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="es_sicopa" id="' . $id0 . '" value="0" checked>
+            <label class="form-check-label fw-semibold text-dark" for="' . $id0 . '">
+              <i class="bx bx-clipboard me-1 text-secondary"></i> Control Interno
+            </label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="es_sicopa" id="' . $id1 . '" value="1">
+            <label class="form-check-label fw-semibold text-dark" for="' . $id1 . '">
+              <i class="bx bx-check-shield me-1 text-primary"></i> SICOPA
+            </label>
+          </div>
+        </div>
+      </div>
+    '
+  ];
+}
+
 function obtenerCamposAcervoGeneral()
 {
   $opcionesMuseos = obtenerOpcionesMuseos();
 
   $campos = [
     crearEncabezadoSeccionFormulario('sec-gen-identificacion', 'bx bx-info-circle', 'Identificación y Control', true),
+    crearCampoControlSicopaFormulario('gen'),
     [
       'type' => 'text',
       'name' => 'codigo_interno',
@@ -5730,6 +6978,7 @@ function obtenerCamposAcervoArqueologico()
 
   $campos = [
     crearEncabezadoSeccionFormulario('sec-arq-identificacion', 'bx bx-info-circle', 'Identificación y Control', true),
+    crearCampoControlSicopaFormulario('arq'),
     [
       'type' => 'text',
       'name' => 'codigo_interno',
@@ -5979,6 +7228,7 @@ function obtenerCamposAcervoNumismatica()
 
   $campos = [
     crearEncabezadoSeccionFormulario('sec-num-identificacion', 'bx bx-info-circle', 'Identificación y Datación', true),
+    crearCampoControlSicopaFormulario('num'),
     [
       'type' => 'text',
       'name' => 'codigo_interno',

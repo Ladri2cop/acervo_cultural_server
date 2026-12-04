@@ -205,10 +205,12 @@ document.addEventListener('DOMContentLoaded', function () {
       const fotoUrl = p.fotografia_url ? p.fotografia_url : 'assets/images/preview.svg';
       const badgeTipo = obtenerBadgeTipo(p.tipo);
       const semaforoBadge = obtenerSemaforoBadge(p.estatus_revision);
-      const obsHtml = renderizarObservacionSnippet(p.observacion_revision, p.revisor_username, p.fecha_revision);
+      const obsHtml = renderizarObservacionSnippet(p.observacion_revision, p.revisor_username, p.fecha_revision, p.campos_cambios_lista);
       const esEdicion = !!(p.updated_at && p.created_at && p.updated_at !== p.created_at);
       const fechaMostrar = p.updated_at || p.created_at;
       const fechaFormateada = fechaMostrar ? fechaMostrar.substring(0, 16) : 'S/F';
+
+      const docPdfUrl = p.documento_respaldo_url ? p.documento_respaldo_url : (p.documento_respaldo ? `assets/uploads/${String(p.documento_respaldo).replace(/^\/+/, '')}` : '');
 
       let opcionesDropdown = `
         <li>
@@ -217,6 +219,16 @@ document.addEventListener('DOMContentLoaded', function () {
           </a>
         </li>
       `;
+
+      if (docPdfUrl) {
+        opcionesDropdown += `
+          <li>
+            <a class="dropdown-item" href="${escapeHtml(docPdfUrl)}" target="_blank" rel="noopener">
+              <i class='bx text-danger bx__iconmenu bxs-file-pdf'></i> Ver Documento PDF
+            </a>
+          </li>
+        `;
+      }
 
       if (p.estatus_revision !== 'aprobado') {
         opcionesDropdown += `
@@ -259,6 +271,7 @@ document.addEventListener('DOMContentLoaded', function () {
           <!-- Código Interno -->
           <td>
             <span class="fw-bold text-dark font-monospace">${escapeHtml(p.codigo_interno || 'S/C')}</span>
+            <div class="mt-1">${obtenerBadgeTipoControl(p.es_sicopa)}</div>
           </td>
 
           <!-- Título / Denominación -->
@@ -266,6 +279,10 @@ document.addEventListener('DOMContentLoaded', function () {
             <a href="javascript:void(0)" class="text-decoration-none fw-semibold text-primary" onclick="window.abrirModalDetalleRevision('${p.tipo}', ${p.id})">
               ${escapeHtml(p.titulo || 'Sin Título')}
             </a>
+            ${p.ya_en_restauracion
+              ? `<span class="badge bg-warning text-dark ms-1" title="Esta pieza ya se encuentra en restauración"><i class='bx bx-wrench'></i> En Restauración (Activa)</span>`
+              : (p.es_para_restauracion ? `<span class="badge bg-warning text-dark ms-1" title="Solicitud vinculada a Restauración"><i class='bx bx-wrench'></i> En Restauración</span>` : '')}
+            ${docPdfUrl ? `<a href="${escapeHtml(docPdfUrl)}" target="_blank" rel="noopener" class="badge bg-danger text-white text-decoration-none ms-1" title="Abrir documento de respaldo PDF"><i class='bx bxs-file-pdf'></i> PDF</a>` : ''}
             ${p.ubicacion_fisica ? `<div class="small text-muted"><i class='bx bx-map-pin'></i> ${escapeHtml(p.ubicacion_fisica)}</div>` : ''}
           </td>
 
@@ -307,6 +324,14 @@ document.addEventListener('DOMContentLoaded', function () {
     tbody.innerHTML = html;
   }
 
+  // Generador de badge del Tipo de Control (0 = Control Interno, 1 = SICOPA)
+  function obtenerBadgeTipoControl(esSicopa) {
+    if (parseInt(esSicopa, 10) === 1) {
+      return '<span class="badge bg-primary text-white"><i class="bx bx-check-shield me-1"></i>SICOPA</span>';
+    }
+    return '<span class="badge bg-secondary text-white"><i class="bx bx-clipboard me-1"></i>Control Interno</span>';
+  }
+
   // Generador de badge del Tipo de Acervo
   function obtenerBadgeTipo(tipo) {
     switch (tipo) {
@@ -343,16 +368,25 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
 
-  // Snippet para mostrar la observación con tooltip/modal
-  function renderizarObservacionSnippet(obs, revisor, fecha) {
-    if (!obs || obs.trim() === '') {
+  // Renderizar observación completa sin recortar + badges de campos marcados
+  function renderizarObservacionSnippet(obs, revisor, fecha, camposLista) {
+    const campos = Array.isArray(camposLista) ? camposLista : [];
+    const tieneObs = obs && obs.trim() !== '';
+    if (!tieneObs && campos.length === 0) {
       return '<span class="text-muted small fst-italic">Sin observaciones</span>';
     }
-    const cleanObs = escapeHtml(obs);
-    const shortObs = cleanObs.length > 55 ? cleanObs.substring(0, 52) + '...' : cleanObs;
+    const cleanObs = tieneObs ? escapeHtml(obs) : '';
+    let camposBadges = '';
+    if (campos.length > 0) {
+      camposBadges = `<div class="mt-1 d-flex flex-wrap gap-1">` + campos.map(c => {
+        const notaTxt = c.nota ? `: ${escapeHtml(c.nota)}` : '';
+        return `<span class="badge bg-warning text-dark border border-warning text-wrap text-start" style="font-size: 0.72rem; white-space: normal;"><i class='bx bx-edit-alt me-1'></i><strong>${escapeHtml(c.etiqueta || c.campo)}</strong>${notaTxt}</span>`;
+      }).join('') + `</div>`;
+    }
     return `
-      <div class="small p-1 rounded bg-light border" title="${cleanObs}">
-        <span class="text-dark">${shortObs}</span>
+      <div class="small p-2 rounded bg-light border" style="white-space: pre-line; word-break: break-word;">
+        ${cleanObs ? `<span class="text-dark">${cleanObs}</span>` : ''}
+        ${camposBadges}
         ${revisor ? `<div class="text-muted text-xs mt-1" style="font-size: 0.72rem;"><i class='bx bx-user-check'></i> ${escapeHtml(revisor)}</div>` : ''}
       </div>
     `;
@@ -495,14 +529,191 @@ document.addEventListener('DOMContentLoaded', function () {
       });
   }
 
+  // Catálogo de campos revisables por tipo de acervo
+  const CAMPOS_POR_TIPO = {
+    general: [
+      { campo: 'fotografia', etiqueta: 'Fotografía' },
+      { campo: 'documento_respaldo', etiqueta: 'Documento PDF de Respaldo' },
+      { campo: 'es_sicopa', etiqueta: 'Tipo de Control (Control Interno / SICOPA)' },
+      { campo: 'codigo_interno', etiqueta: 'Código Interno' },
+      { campo: 'no_inventario', etiqueta: 'No. de Inventario' },
+      { campo: 'nombre_titulo_pieza', etiqueta: 'Nombre / Título de la Pieza' },
+      { campo: 'autor', etiqueta: 'Autor' },
+      { campo: 'anio', etiqueta: 'Año' },
+      { campo: 'epoca', etiqueta: 'Época' },
+      { campo: 'tipo', etiqueta: 'Tipo' },
+      { campo: 'tecnica', etiqueta: 'Técnica' },
+      { campo: 'material', etiqueta: 'Material' },
+      { campo: 'origen', etiqueta: 'Origen' },
+      { campo: 'cm', etiqueta: 'Medidas (Bidimensional / cm)' },
+      { campo: 'medidas', etiqueta: 'Medidas (Tridimensional)' },
+      { campo: 'lote', etiqueta: 'Lote' },
+      { campo: 'peso', etiqueta: 'Peso' },
+      { campo: 'ubicacion_fisica', etiqueta: 'Ubicación Física' },
+      { campo: 'ubicacion_topografica', etiqueta: 'Ubicación Topográfica' },
+      { campo: 'estado_conservacion', etiqueta: 'Estado de Conservación' },
+      { campo: 'descripcion', etiqueta: 'Descripción' },
+      { campo: 'observaciones', etiqueta: 'Observaciones' }
+    ],
+    arqueologico: [
+      { campo: 'fotografia', etiqueta: 'Fotografía' },
+      { campo: 'documento_respaldo', etiqueta: 'Documento PDF de Respaldo' },
+      { campo: 'es_sicopa', etiqueta: 'Tipo de Control (Control Interno / SICOPA)' },
+      { campo: 'codigo_interno', etiqueta: 'Código Interno' },
+      { campo: 'no_inventario_scyt', etiqueta: 'No. de Inventario SCyT' },
+      { campo: 'no_registro_inah', etiqueta: 'No. de Registro INAH' },
+      { campo: 'otros', etiqueta: 'Otros Registros' },
+      { campo: 'nombre_titulo_pieza', etiqueta: 'Nombre / Título de la Pieza' },
+      { campo: 'numero_pieza_por_lote', etiqueta: 'No. de Pieza por Lote' },
+      { campo: 'epoca', etiqueta: 'Época' },
+      { campo: 'procedencia', etiqueta: 'Procedencia' },
+      { campo: 'material', etiqueta: 'Material' },
+      { campo: 'medidas', etiqueta: 'Medidas' },
+      { campo: 'forma', etiqueta: 'Forma' },
+      { campo: 'tecnica_manufactura', etiqueta: 'Técnica de Manufactura' },
+      { campo: 'tecnica_decorativa', etiqueta: 'Técnica Decorativa' },
+      { campo: 'obtencion', etiqueta: 'Obtención' },
+      { campo: 'ubicacion_fisica', etiqueta: 'Ubicación Física' },
+      { campo: 'ubicacion_topografica', etiqueta: 'Ubicación Topográfica' },
+      { campo: 'estado_conservacion', etiqueta: 'Estado de Conservación' },
+      { campo: 'descripcion', etiqueta: 'Descripción' },
+      { campo: 'representacion', etiqueta: 'Representación' },
+      { campo: 'observaciones', etiqueta: 'Observaciones' }
+    ],
+    numismatica: [
+      { campo: 'fotografia', etiqueta: 'Fotografía' },
+      { campo: 'documento_respaldo', etiqueta: 'Documento PDF de Respaldo' },
+      { campo: 'es_sicopa', etiqueta: 'Tipo de Control (Control Interno / SICOPA)' },
+      { campo: 'codigo_interno', etiqueta: 'Código Interno' },
+      { campo: 'no_inventario', etiqueta: 'No. de Inventario' },
+      { campo: 'denominacion', etiqueta: 'Denominación' },
+      { campo: 'tipo_obra', etiqueta: 'Tipo de Obra' },
+      { campo: 'ensayador', etiqueta: 'Ensayador' },
+      { campo: 'fecha_epoca', etiqueta: 'Fecha / Época' },
+      { campo: 'tecnica', etiqueta: 'Técnica' },
+      { campo: 'material', etiqueta: 'Material' },
+      { campo: 'cm', etiqueta: 'Medidas (Bidimensional / cm)' },
+      { campo: 'medidas', etiqueta: 'Medidas (Tridimensional)' },
+      { campo: 'ubicacion_fisica', etiqueta: 'Ubicación Física' },
+      { campo: 'ubicacion_topografica', etiqueta: 'Ubicación Topográfica' },
+      { campo: 'estado_conservacion', etiqueta: 'Estado de Conservación' },
+      { campo: 'descripcion_cara_a', etiqueta: 'Descripción Anverso (Cara A)' },
+      { campo: 'descripcion_cara_b', etiqueta: 'Descripción Reverso (Cara B)' },
+      { campo: 'observaciones', etiqueta: 'Observaciones' }
+    ]
+  };
+
+  let camposSeleccionadosModal = new Map();
+  let camposMarcadosExpediente = new Map();
+  let expedienteActualMeta = null;
+
+  function renderizarSelectorCamposModal(tipo) {
+    const grid = document.getElementById('cambios_campos_grid');
+    if (!grid) return;
+    const lista = CAMPOS_POR_TIPO[tipo] || CAMPOS_POR_TIPO.general;
+    grid.innerHTML = lista.map(item => {
+      const activo = camposSeleccionadosModal.has(item.campo);
+      return `
+        <button type="button"
+                class="btn btn-sm btn-outline-secondary chip-campo-cambio ${activo ? 'activo' : ''}"
+                data-campo="${escapeHtml(item.campo)}"
+                data-etiqueta="${escapeHtml(item.etiqueta)}">
+          <i class='bx ${activo ? 'bx-check-square' : 'bx-square'} me-1'></i>${escapeHtml(item.etiqueta)}
+        </button>
+      `;
+    }).join('');
+
+    grid.querySelectorAll('.chip-campo-cambio').forEach(btn => {
+      btn.addEventListener('click', function () {
+        const campo = this.getAttribute('data-campo');
+        const etiqueta = this.getAttribute('data-etiqueta');
+        if (camposSeleccionadosModal.has(campo)) {
+          camposSeleccionadosModal.delete(campo);
+        } else {
+          camposSeleccionadosModal.set(campo, { campo, etiqueta, nota: '' });
+        }
+        renderizarSelectorCamposModal(tipo);
+        renderizarListaNotasCamposModal();
+      });
+    });
+
+    renderizarListaNotasCamposModal();
+  }
+
+  function renderizarListaNotasCamposModal() {
+    const wrap = document.getElementById('cambios_campos_notas_wrap');
+    const list = document.getElementById('cambios_campos_notas_list');
+    const counter = document.getElementById('cambios_contador_campos');
+    if (counter) {
+      const n = camposSeleccionadosModal.size;
+      counter.textContent = `${n} seleccionado${n === 1 ? '' : 's'}`;
+    }
+    if (!wrap || !list) return;
+
+    if (camposSeleccionadosModal.size === 0) {
+      wrap.classList.add('d-none');
+      list.innerHTML = '';
+      return;
+    }
+
+    wrap.classList.remove('d-none');
+    let html = '';
+    camposSeleccionadosModal.forEach((item, campo) => {
+      html += `
+        <div class="p-2 rounded border border-warning bg-warning bg-opacity-10">
+          <div class="d-flex align-items-center justify-content-between mb-1">
+            <span class="small fw-bold text-dark">
+              <i class='bx bx-error-circle text-warning me-1'></i>${escapeHtml(item.etiqueta)}
+            </span>
+            <button type="button" class="btn btn-sm btn-link text-danger p-0 btn-quitar-campo-cambio" data-campo="${escapeHtml(campo)}" title="Quitar campo">
+              <i class='bx bx-x fs-5'></i>
+            </button>
+          </div>
+          <input type="text"
+                 class="form-control form-control-sm input-nota-campo-cambio"
+                 data-campo="${escapeHtml(campo)}"
+                 value="${escapeHtml(item.nota || '')}"
+                 placeholder="Nota opcional para este campo (ej. corregir ortografía, completar dato)...">
+        </div>
+      `;
+    });
+    list.innerHTML = html;
+
+    list.querySelectorAll('.input-nota-campo-cambio').forEach(inp => {
+      inp.addEventListener('input', function () {
+        const c = this.getAttribute('data-campo');
+        if (camposSeleccionadosModal.has(c)) {
+          camposSeleccionadosModal.get(c).nota = this.value;
+        }
+      });
+    });
+
+    list.querySelectorAll('.btn-quitar-campo-cambio').forEach(btn => {
+      btn.addEventListener('click', function () {
+        const c = this.getAttribute('data-campo');
+        camposSeleccionadosModal.delete(c);
+        const tipo = document.getElementById('cambios_pieza_tipo').value || 'general';
+        renderizarSelectorCamposModal(tipo);
+      });
+    });
+  }
+
   // 2. Abrir Modal de Solicitar Cambios (Amarillo)
-  window.abrirModalCambios = function (tipo, id, codigo, titulo) {
+  window.abrirModalCambios = function (tipo, id, codigo, titulo, usarMarcadosExpediente = false) {
     document.getElementById('cambios_pieza_id').value = id;
     document.getElementById('cambios_pieza_tipo').value = tipo;
     document.getElementById('cambios_pieza_info').innerHTML = `
       <strong>${escapeHtml(codigo || 'S/C')}</strong> — ${escapeHtml(titulo || 'Sin Título')}
     `;
     document.getElementById('cambios_observacion').value = '';
+
+    camposSeleccionadosModal = new Map();
+    if (usarMarcadosExpediente && camposMarcadosExpediente.size > 0) {
+      camposMarcadosExpediente.forEach((v, k) => {
+        camposSeleccionadosModal.set(k, { campo: v.campo, etiqueta: v.etiqueta, nota: v.nota || '' });
+      });
+    }
+    renderizarSelectorCamposModal(tipo);
 
     const modal = new bootstrap.Modal(document.getElementById('modalSolicitarCambios'));
     modal.show();
@@ -516,9 +727,14 @@ document.addEventListener('DOMContentLoaded', function () {
       const id = document.getElementById('cambios_pieza_id').value;
       const tipo = document.getElementById('cambios_pieza_tipo').value;
       const observacion = document.getElementById('cambios_observacion').value.trim();
+      const camposArr = Array.from(camposSeleccionadosModal.values()).map(item => ({
+        campo: item.campo,
+        etiqueta: item.etiqueta,
+        nota: (item.nota || '').trim()
+      }));
 
-      if (!observacion) {
-        toastr.warning('Por favor ingrese las observaciones detallando qué debe corregir el capturista.');
+      if (!observacion && camposArr.length === 0) {
+        toastr.warning('Seleccione al menos un campo a corregir o ingrese una observación general.');
         return;
       }
 
@@ -526,6 +742,7 @@ document.addEventListener('DOMContentLoaded', function () {
       formData.append('id', id);
       formData.append('tipo', tipo);
       formData.append('observacion', observacion);
+      formData.append('campos_cambios', JSON.stringify(camposArr));
       if (window.Bee && window.Bee.csrf) formData.append('csrf', window.Bee.csrf);
 
       const btnSubmit = document.getElementById('btn-confirmar-cambios');
@@ -699,8 +916,63 @@ document.addEventListener('DOMContentLoaded', function () {
 
   function renderizarCuerpoDetalleRevision(p, bodyEl, footerAcciones) {
     const fotoUrl = p.fotografia_url ? p.fotografia_url : 'assets/images/preview.svg';
+    const docPdfUrl = p.documento_respaldo_url ? p.documento_respaldo_url : (p.documento_respaldo ? `assets/uploads/${String(p.documento_respaldo).replace(/^\/+/, '')}` : '');
+    const docPdfNombre = p.documento_respaldo ? String(p.documento_respaldo).split('/').pop() : 'documento_respaldo.pdf';
     const semaforoBadge = obtenerSemaforoBadge(p.estatus_revision);
     const titulo = p.nombre_titulo_pieza || p.denominacion || 'Sin Título';
+    const piezaId = p.id_acervo_general || p.id_acervo_arq || p.id_acervo_numismatica;
+    const puedeMarcarCampos = (p.estatus_revision !== 'aprobado');
+
+    // Inicializar mapa de campos marcados en este expediente
+    camposMarcadosExpediente = new Map();
+    expedienteActualMeta = { tipo: p.tipo_acervo, id: piezaId, codigo: p.codigo_interno || '', titulo };
+    if (Array.isArray(p.campos_cambios_lista)) {
+      p.campos_cambios_lista.forEach(c => {
+        if (c && c.campo) {
+          camposMarcadosExpediente.set(c.campo, {
+            campo: c.campo,
+            etiqueta: c.etiqueta || c.campo,
+            nota: c.nota || ''
+          });
+        }
+      });
+    }
+
+    function renderCampoRevisable(campoKey, etiqueta, valorHtml, colClass = 'col-sm-6') {
+      const marcado = camposMarcadosExpediente.has(campoKey);
+      const notaVal = marcado ? (camposMarcadosExpediente.get(campoKey).nota || '') : '';
+      if (!puedeMarcarCampos) {
+        return `
+          <div class="${colClass}">
+            <span class="text-muted d-block">${escapeHtml(etiqueta)}:</span>
+            ${valorHtml}
+          </div>
+        `;
+      }
+      return `
+        <div class="${colClass}">
+          <div class="campo-revisable-item ${marcado ? 'campo-marcado' : ''}"
+               data-rev-campo="${escapeHtml(campoKey)}"
+               data-rev-etiqueta="${escapeHtml(etiqueta)}"
+               title="Clic para marcar o desmarcar este campo como cambio requerido">
+            <div class="d-flex justify-content-between align-items-start gap-1">
+              <span class="text-muted d-block">${escapeHtml(etiqueta)}:</span>
+              <span class="badge ${marcado ? 'bg-warning text-dark' : 'bg-light text-muted border'} badge-estado-campo-rev" style="font-size: 0.68rem;">
+                <i class='bx ${marcado ? 'bx-check' : 'bx-edit-alt'}'></i> ${marcado ? 'Marcado' : 'Marcar'}
+              </span>
+            </div>
+            <div>${valorHtml}</div>
+            <div class="mt-2 box-nota-campo-rev ${marcado ? '' : 'd-none'}" onclick="event.stopPropagation();">
+              <input type="text"
+                     class="form-control form-control-sm input-nota-expediente"
+                     data-rev-campo="${escapeHtml(campoKey)}"
+                     value="${escapeHtml(notaVal)}"
+                     placeholder="Nota opcional para este campo...">
+            </div>
+          </div>
+        </div>
+      `;
+    }
 
     let estadoAlert = '';
     if (p.estatus_revision === 'aprobado') {
@@ -715,15 +987,25 @@ document.addEventListener('DOMContentLoaded', function () {
         </div>
       `;
     } else if (p.estatus_revision === 'cambios_solicitados') {
+      const camposSolic = Array.isArray(p.campos_cambios_lista) ? p.campos_cambios_lista : [];
+      const listaCamposHtml = camposSolic.length > 0
+        ? `<div class="mt-2 d-flex flex-column gap-1">` + camposSolic.map(c => `
+            <div class="p-2 bg-white rounded border border-warning small">
+              <strong class="text-dark"><i class='bx bx-error-circle text-warning me-1'></i>${escapeHtml(c.etiqueta || c.campo)}</strong>
+              ${c.nota ? `<div class="text-muted mt-1" style="white-space: pre-line;">${escapeHtml(c.nota)}</div>` : ''}
+            </div>
+          `).join('') + `</div>`
+        : '';
       estadoAlert = `
-        <div class="alert alert-warning border-0 shadow-sm d-flex align-items-center mb-3">
-          <i class='bx bxs-error-circle fa-2x me-3 text-warning'></i>
-          <div>
+        <div class="alert alert-warning border-0 shadow-sm d-flex align-items-start mb-3">
+          <i class='bx bxs-error-circle fa-2x me-3 text-warning mt-1'></i>
+          <div class="w-100">
             <strong>Cambios y Correcciones Solicitados (Amarillo)</strong><br>
             <span class="small">Se solicitaron correcciones al capturista antes de autorizar.</span>
-            <div class="p-2 bg-white rounded mt-2 border text-dark font-monospace small">
+            <div class="p-2 bg-white rounded mt-2 border text-dark small" style="white-space: pre-line;">
               ${escapeHtml(p.observacion_revision || 'Sin detalle de observaciones')}
             </div>
+            ${listaCamposHtml}
             ${p.revisor_username ? `<div class="small text-muted mt-1">Revisor: <strong>${escapeHtml(p.revisor_username)}</strong> el ${escapeHtml(p.fecha_revision || '')}</div>` : ''}
           </div>
         </div>
@@ -743,31 +1025,174 @@ document.addEventListener('DOMContentLoaded', function () {
         </div>
       `;
     } else {
+      const obsPendiente = (p.observacion_revision && String(p.observacion_revision).trim() !== '')
+        ? String(p.observacion_revision).trim()
+        : (p.ya_en_restauracion
+          ? 'Pieza actualmente en restauración (edición enviada a revisión).'
+          : (p.es_para_restauracion ? 'Solicitud de cambio de estado de conservación a "En Restauración".' : ''));
       estadoAlert = `
-        <div class="alert alert-primary border-0 shadow-sm d-flex align-items-center mb-3">
-          <i class='bx bxs-time-five fa-2x me-3 text-primary'></i>
-          <div>
+        <div class="alert alert-primary border-0 shadow-sm d-flex align-items-start mb-3">
+          <i class='bx bxs-time-five fa-2x me-3 text-primary mt-1'></i>
+          <div class="w-100">
             <strong>Registro en Espera de Dictamen (Pendiente)</strong><br>
-            <span class="small">Revise minuciosamente los campos y ortografía para dictaminar si se aprueba, requiere cambios o se rechaza.</span>
+            <span class="small">Revise minuciosamente los campos y cambios realizados para dictaminar si se aprueba, requiere cambios o se rechaza.</span>
+            ${obsPendiente ? `
+              <div class="p-2 bg-white rounded mt-2 border text-dark small" style="white-space: pre-line;">
+                <strong><i class='bx bx-message-square-detail text-primary me-1'></i>${p.ya_en_restauracion ? 'Estado de restauración / edición:' : 'Observación automática / motivo:'}</strong>
+                ${escapeHtml(obsPendiente)}
+              </div>
+            ` : ''}
           </div>
         </div>
       `;
     }
 
+    // Bloque de solicitud de restauración vinculada (si aplica)
+    let bloqueRestauracion = '';
+    if (p.solicitud_restauracion_pendiente) {
+      const sr = p.solicitud_restauracion_pendiente;
+      bloqueRestauracion = `
+        <div class="card border-warning shadow-sm mb-3">
+          <div class="card-header bg-warning text-dark py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <h6 class="m-0 font-weight-bold small">
+              <i class='bx bx-wrench me-1'></i> Solicitud de Ingreso a Restauración
+            </h6>
+            <span class="badge bg-dark text-white">${escapeHtml(sr.folio || '')}</span>
+          </div>
+          <div class="card-body py-2 px-3 small">
+            <div class="row g-2">
+              <div class="col-md-4"><strong>Responsable / Taller:</strong> ${escapeHtml(sr.responsable_restauracion || 'Sin asignar')}</div>
+              <div class="col-md-4"><strong>Fecha estimada fin:</strong> ${escapeHtml(sr.fecha_estimada_fin || 'Sin definir')}</div>
+              <div class="col-md-4"><strong>Estado anterior:</strong> ${escapeHtml(sr.estado_anterior || 'No especificado')}</div>
+              ${sr.motivo_ingreso ? `<div class="col-12"><strong>Motivo / Diagnóstico inicial:</strong> ${escapeHtml(sr.motivo_ingreso)}</div>` : ''}
+              ${sr.documento_pdf_url ? `
+                <div class="col-12 mt-1">
+                  <a href="${escapeHtml(sr.documento_pdf_url)}" target="_blank" rel="noopener" class="btn btn-outline-danger btn-sm py-0 px-2">
+                    <i class='bx bxs-file-pdf me-1'></i> Ver PDF de dictamen / solicitud de restauración
+                  </a>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Bloque comparativo de cambios realizados en la pieza (para cualquier edición)
+    let bloqueCambios = '';
+    const cambios = Array.isArray(p.cambios_realizados) ? p.cambios_realizados : [];
+    if (p.es_edicion) {
+      if (cambios.length > 0) {
+        let filasCambios = '';
+        cambios.forEach(c => {
+          filasCambios += `
+            <tr>
+              <td class="fw-semibold text-dark small" style="width: 26%;">${escapeHtml(c.etiqueta || c.campo)}</td>
+              <td class="small" style="width: 37%; background-color: #fff5f5;">
+                <span class="text-danger" style="white-space: pre-line;">${escapeHtml(c.antes)}</span>
+              </td>
+              <td class="small" style="width: 37%; background-color: #f0fff4;">
+                <span class="text-success fw-semibold" style="white-space: pre-line;">${escapeHtml(c.despues)}</span>
+              </td>
+            </tr>
+          `;
+        });
+        bloqueCambios = `
+          <div class="card border-info shadow-sm mb-3">
+            <div class="card-header bg-light py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+              <h6 class="m-0 font-weight-bold text-info small">
+                <i class='bx bx-git-compare me-1'></i> Cambios Realizados en la Pieza
+              </h6>
+              <span class="badge bg-info text-white">${cambios.length} campo${cambios.length === 1 ? '' : 's'} modificado${cambios.length === 1 ? '' : 's'}</span>
+            </div>
+            <div class="card-body p-0">
+              <div class="table-responsive">
+                <table class="table table-sm table-bordered align-middle mb-0">
+                  <thead class="table-light small text-uppercase text-secondary">
+                    <tr>
+                      <th>Campo</th>
+                      <th><i class='bx bx-minus-circle text-danger me-1'></i>Valor Anterior</th>
+                      <th><i class='bx bx-plus-circle text-success me-1'></i>Valor Nuevo</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${filasCambios}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+      } else {
+        bloqueCambios = `
+          <div class="alert alert-light border small py-2 px-3 mb-3 text-muted">
+            <i class='bx bx-git-compare me-1'></i>
+            <strong>Edición de pieza existente:</strong> No se detectaron diferencias en los campos respecto a la versión previamente aprobada.
+          </div>
+        `;
+      }
+    } else if (p.estatus_revision !== 'aprobado') {
+      bloqueCambios = `
+        <div class="alert alert-light border small py-2 px-3 mb-3 text-muted">
+          <i class='bx bx-plus-circle text-primary me-1'></i>
+          <strong>Registro nuevo:</strong> Primera captura de esta pieza en el sistema (sin versión previa aprobada para comparar).
+        </div>
+      `;
+    }
+
+    const campoTituloKey = (p.tipo_acervo === 'numismatica') ? 'denominacion' : 'nombre_titulo_pieza';
+    const campoTituloLabel = (p.tipo_acervo === 'numismatica') ? 'Denominación' : 'Nombre / Título de la Pieza';
+    const campoInvKey = (p.tipo_acervo === 'arqueologico') ? 'no_inventario_scyt' : 'no_inventario';
+    const campoInvLabel = (p.tipo_acervo === 'arqueologico') ? 'No. de Inventario SCyT' : 'No. de Inventario';
+    const campoEpocaKey = (p.tipo_acervo === 'numismatica') ? 'fecha_epoca' : 'epoca';
+    const campoTecnicaKey = (p.tipo_acervo === 'arqueologico') ? 'tecnica_manufactura' : 'tecnica';
+
+    const fotoMarcada = camposMarcadosExpediente.has('fotografia');
+    const fotoNota = fotoMarcada ? (camposMarcadosExpediente.get('fotografia').nota || '') : '';
+    const pdfMarcado = camposMarcadosExpediente.has('documento_respaldo');
+    const pdfNota = pdfMarcado ? (camposMarcadosExpediente.get('documento_respaldo').nota || '') : '';
+
+    const barraTipMarcado = puedeMarcarCampos ? `
+      <div class="alert alert-light border border-warning py-2 px-3 mb-3 small d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <span>
+          <i class='bx bx-pointer text-warning me-1'></i>
+          <strong>Marcar campos para corrección:</strong> Haz clic sobre cualquier campo de la ficha (incluida la fotografía o el PDF) para señalarlo y añadirle una nota antes de pulsar <strong>Solicitar Cambios</strong>.
+        </span>
+        <span class="badge bg-warning text-dark" id="exp-contador-campos-marcados">${camposMarcadosExpediente.size} campo${camposMarcadosExpediente.size === 1 ? '' : 's'} marcado${camposMarcadosExpediente.size === 1 ? '' : 's'}</span>
+      </div>
+    ` : '';
+
     bodyEl.innerHTML = `
       ${estadoAlert}
+      ${bloqueRestauracion}
+      ${bloqueCambios}
+      ${barraTipMarcado}
 
       <div class="row g-4">
         <!-- Columna Izquierda: Fotografía e Identificación -->
         <div class="col-12 col-md-4 text-center">
-          <div class="card shadow-sm border">
+          <div class="card shadow-sm border ${puedeMarcarCampos ? 'campo-revisable-item p-0 ' + (fotoMarcada ? 'campo-marcado' : '') : ''}"
+               ${puedeMarcarCampos ? `data-rev-campo="fotografia" data-rev-etiqueta="Fotografía"` : ''}>
             <div class="card-body p-2">
-              <a href="${fotoUrl}" target="_blank" title="Ver imagen original en grande">
-                <img src="${fotoUrl}" class="img-fluid rounded" alt="Fotografía de la pieza" style="max-height: 320px; object-fit: contain;">
+              ${puedeMarcarCampos ? `
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="small text-muted fw-bold">Fotografía</span>
+                  <span class="badge ${fotoMarcada ? 'bg-warning text-dark' : 'bg-light text-muted border'} badge-estado-campo-rev" style="font-size: 0.68rem;">
+                    <i class='bx ${fotoMarcada ? 'bx-check' : 'bx-edit-alt'}'></i> ${fotoMarcada ? 'Marcado' : 'Marcar'}
+                  </span>
+                </div>
+              ` : ''}
+              <a href="${fotoUrl}" target="_blank" title="Ver imagen original en grande" onclick="event.stopPropagation();">
+                <img src="${fotoUrl}" class="img-fluid rounded" alt="Fotografía de la pieza" style="max-height: 300px; object-fit: contain;">
               </a>
               <div class="mt-2 text-muted small">
                 <i class='bx bx-zoom-in'></i> Clic en la foto para ampliar
               </div>
+              ${puedeMarcarCampos ? `
+                <div class="mt-2 box-nota-campo-rev text-start ${fotoMarcada ? '' : 'd-none'}" onclick="event.stopPropagation();">
+                  <input type="text" class="form-control form-control-sm input-nota-expediente" data-rev-campo="fotografia" value="${escapeHtml(fotoNota)}" placeholder="Nota opcional sobre la fotografía...">
+                </div>
+              ` : ''}
             </div>
           </div>
 
@@ -779,9 +1204,50 @@ document.addEventListener('DOMContentLoaded', function () {
             </div>
             <div class="card-body p-2 small">
               <div class="mb-1"><strong>Colección:</strong> ${escapeHtml(p.tipo_acervo_label)}</div>
+              <div class="mb-1"><strong>Tipo de Control:</strong> ${obtenerBadgeTipoControl(p.es_sicopa)}</div>
               <div class="mb-1"><strong>Capturado por:</strong> ${escapeHtml(p.creador_username || 'No registrado')}</div>
               <div class="mb-1"><strong>Fecha de registro:</strong> ${escapeHtml(p.created_at || 'S/F')}</div>
               <div class="mb-1"><strong>Semáforo:</strong> ${semaforoBadge}</div>
+            </div>
+          </div>
+
+          <div class="card shadow-sm border mt-3 text-start ${puedeMarcarCampos ? 'campo-revisable-item p-0 ' + (pdfMarcado ? 'campo-marcado' : '') : ''}"
+               ${puedeMarcarCampos ? `data-rev-campo="documento_respaldo" data-rev-etiqueta="Documento PDF de Respaldo"` : ''}>
+            <div class="card-header bg-light py-2 d-flex justify-content-between align-items-center">
+              <h6 class="m-0 font-weight-bold text-dark small">
+                <i class='bx bxs-file-pdf text-danger'></i> Documentación de Respaldo (PDF)
+              </h6>
+              ${puedeMarcarCampos ? `
+                <span class="badge ${pdfMarcado ? 'bg-warning text-dark' : 'bg-light text-muted border'} badge-estado-campo-rev" style="font-size: 0.68rem;">
+                  <i class='bx ${pdfMarcado ? 'bx-check' : 'bx-edit-alt'}'></i> ${pdfMarcado ? 'Marcado' : 'Marcar'}
+                </span>
+              ` : ''}
+            </div>
+            <div class="card-body p-2 small">
+              ${docPdfUrl ? `
+                <div class="d-flex align-items-center mb-2 text-truncate">
+                  <i class='bx bxs-file-pdf text-danger fs-4 me-2 flex-shrink-0'></i>
+                  <span class="font-monospace text-dark text-truncate" title="${escapeHtml(docPdfNombre)}">${escapeHtml(docPdfNombre)}</span>
+                </div>
+                <div class="d-flex flex-wrap gap-2" onclick="event.stopPropagation();">
+                  <a href="${escapeHtml(docPdfUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-danger fw-semibold flex-grow-1">
+                    <i class='bx bx-show me-1'></i>Ver PDF
+                  </a>
+                  <a href="${escapeHtml(docPdfUrl)}" download="${escapeHtml(docPdfNombre)}" class="btn btn-sm btn-danger fw-semibold flex-grow-1">
+                    <i class='bx bx-download me-1'></i>Descargar
+                  </a>
+                </div>
+                <button type="button" class="btn btn-sm btn-light border w-100 mt-2 fw-semibold" id="btn-toggle-preview-pdf-revision" onclick="event.stopPropagation();">
+                  <i class='bx bx-window-open me-1'></i>Previsualizar aquí
+                </button>
+              ` : `
+                <span class="text-muted fst-italic">Sin documento de respaldo PDF adjunto.</span>
+              `}
+              ${puedeMarcarCampos ? `
+                <div class="mt-2 box-nota-campo-rev ${pdfMarcado ? '' : 'd-none'}" onclick="event.stopPropagation();">
+                  <input type="text" class="form-control form-control-sm input-nota-expediente" data-rev-campo="documento_respaldo" value="${escapeHtml(pdfNota)}" placeholder="Nota opcional sobre el PDF...">
+                </div>
+              ` : ''}
             </div>
           </div>
         </div>
@@ -796,91 +1262,37 @@ document.addEventListener('DOMContentLoaded', function () {
             </div>
             <div class="card-body p-3">
               <div class="row g-2 small">
-                <div class="col-sm-6">
-                  <span class="text-muted d-block">Código Interno:</span>
-                  <span class="fw-bold font-monospace">${escapeHtml(p.codigo_interno || '-')}</span>
-                </div>
-                <div class="col-sm-6">
-                  <span class="text-muted d-block">Número de Inventario:</span>
-                  <span class="fw-bold">${escapeHtml(p.no_inventario || p.no_inventario_scyt || '-')}</span>
-                </div>
+                ${renderCampoRevisable('es_sicopa', 'Tipo de Control', obtenerBadgeTipoControl(p.es_sicopa), 'col-sm-4')}
+                ${renderCampoRevisable('codigo_interno', 'Código Interno', `<span class="fw-bold font-monospace">${escapeHtml(p.codigo_interno || '-')}</span>`, 'col-sm-4')}
+                ${renderCampoRevisable(campoInvKey, campoInvLabel, `<span class="fw-bold">${escapeHtml(p.no_inventario || p.no_inventario_scyt || '-')}</span>`, 'col-sm-4')}
+                ${renderCampoRevisable(campoTituloKey, campoTituloLabel, `<span class="fw-bold fs-6 text-dark">${escapeHtml(titulo)}</span>`, 'col-sm-12')}
 
-                <div class="col-sm-12">
-                  <span class="text-muted d-block">Nombre o Título:</span>
-                  <span class="fw-bold fs-6 text-dark">${escapeHtml(titulo)}</span>
-                </div>
+                ${p.tipo_acervo === 'general' ? renderCampoRevisable('autor', 'Autor', `<span class="fw-bold">${escapeHtml(p.autor || '-')}</span>`, 'col-sm-6') : ''}
+                ${p.tipo_acervo === 'general' ? renderCampoRevisable('anio', 'Año', `<span>${escapeHtml(p.anio || '-')}</span>`, 'col-sm-6') : ''}
+                ${p.tipo_acervo === 'numismatica' ? renderCampoRevisable('tipo_obra', 'Tipo de Obra', `<span>${escapeHtml(p.tipo_obra || '-')}</span>`, 'col-sm-6') : ''}
+                ${p.tipo_acervo === 'numismatica' ? renderCampoRevisable('ensayador', 'Ensayador', `<span>${escapeHtml(p.ensayador || '-')}</span>`, 'col-sm-6') : ''}
+                ${p.tipo_acervo === 'arqueologico' ? renderCampoRevisable('no_registro_inah', 'No. de Registro INAH', `<span>${escapeHtml(p.no_registro_inah || '-')}</span>`, 'col-sm-6') : ''}
 
-                ${p.autor ? `
-                <div class="col-sm-6">
-                  <span class="text-muted d-block">Autor:</span>
-                  <span class="fw-bold">${escapeHtml(p.autor)}</span>
-                </div>` : ''}
+                ${renderCampoRevisable(campoEpocaKey, 'Época / Periodo', `<span>${escapeHtml(p.epoca || p.fecha_epoca || '-')}</span>`, 'col-sm-6')}
+                ${p.tipo_acervo === 'arqueologico' ? renderCampoRevisable('procedencia', 'Procedencia', `<span>${escapeHtml(p.procedencia || '-')}</span>`, 'col-sm-6') : ''}
+                ${p.tipo_acervo === 'general' ? renderCampoRevisable('origen', 'Origen', `<span>${escapeHtml(p.origen || '-')}</span>`, 'col-sm-6') : ''}
+                ${renderCampoRevisable('material', 'Material', `<span>${escapeHtml(p.material || '-')}</span>`, 'col-sm-6')}
+                ${renderCampoRevisable(campoTecnicaKey, p.tipo_acervo === 'arqueologico' ? 'Técnica de Manufactura' : 'Técnica', `<span>${escapeHtml(p.tecnica || p.tecnica_manufactura || '-')}</span>`, 'col-sm-6')}
+                ${p.tipo_acervo === 'arqueologico' ? renderCampoRevisable('tecnica_decorativa', 'Técnica Decorativa', `<span>${escapeHtml(p.tecnica_decorativa || '-')}</span>`, 'col-sm-6') : ''}
+                ${p.tipo_acervo === 'general' ? renderCampoRevisable('tipo', 'Tipo', `<span>${escapeHtml(p.tipo || '-')}</span>`, 'col-sm-6') : ''}
 
-                ${p.epoca || p.fecha_epoca ? `
-                <div class="col-sm-6">
-                  <span class="text-muted d-block">Época / Periodo:</span>
-                  <span>${escapeHtml(p.epoca || p.fecha_epoca)}</span>
-                </div>` : ''}
+                ${p.cm ? renderCampoRevisable('cm', 'Centímetros (Bidimensional)', `<span class="fw-bold text-dark">${escapeHtml(p.cm)}</span>`, 'col-sm-6') : ''}
+                ${p.medidas ? renderCampoRevisable('medidas', 'Medidas (Tridimensional)', `<span class="fw-bold text-dark">${escapeHtml(p.medidas)}</span>`, 'col-sm-6') : ''}
+                ${!p.cm && !p.medidas ? renderCampoRevisable('medidas', 'Medidas / Dimensiones', `<span class="fw-bold text-dark">${escapeHtml(p.dimensiones || '-')}</span>`, 'col-sm-6') : ''}
 
-                ${p.procedencia ? `
-                <div class="col-sm-6">
-                  <span class="text-muted d-block">Procedencia:</span>
-                  <span>${escapeHtml(p.procedencia)}</span>
-                </div>` : ''}
-
-                ${p.material ? `
-                <div class="col-sm-6">
-                  <span class="text-muted d-block">Material:</span>
-                  <span>${escapeHtml(p.material)}</span>
-                </div>` : ''}
-
-                ${p.tecnica || p.tecnica_manufactura ? `
-                <div class="col-sm-6">
-                  <span class="text-muted d-block">Técnica:</span>
-                  <span>${escapeHtml(p.tecnica || p.tecnica_manufactura)}</span>
-                </div>` : ''}
-
-                ${p.cm ? `
-                <div class="col-sm-6">
-                  <span class="text-muted d-block">Centímetros (Bidimensional):</span>
-                  <span class="fw-bold text-dark">${escapeHtml(p.cm)}</span>
-                </div>` : ''}
-
-                ${p.medidas ? `
-                <div class="col-sm-6">
-                  <span class="text-muted d-block">Medidas (Tridimensional):</span>
-                  <span class="fw-bold text-dark">${escapeHtml(p.medidas)}</span>
-                </div>` : ''}
-
-                ${p.dimensiones ? `
-                <div class="col-sm-6">
-                  <span class="text-muted d-block">Dimensiones:</span>
-                  <span class="fw-bold text-dark">${escapeHtml(p.dimensiones)}</span>
-                </div>` : ''}
-
-                ${p.ubicacion_topografica ? `
-                <div class="col-sm-6">
-                  <span class="text-muted d-block">Ubicación Topográfica:</span>
-                  <span><i class='bx bx-map text-primary'></i> ${escapeHtml(p.ubicacion_topografica)}</span>
-                </div>` : ''}
-
-                ${p.ubicacion_fisica ? `
-                <div class="col-sm-6">
-                  <span class="text-muted d-block">Ubicación Física:</span>
-                  <span><i class='bx bx-map-pin text-danger'></i> ${escapeHtml(p.ubicacion_fisica)}</span>
-                </div>` : ''}
-
-                ${p.estado_conservacion ? `
-                <div class="col-sm-6">
-                  <span class="text-muted d-block">Estado de Conservación:</span>
-                  <span class="badge bg-light text-dark border">${escapeHtml(p.estado_conservacion)}</span>
-                </div>` : ''}
+                ${renderCampoRevisable('ubicacion_topografica', 'Ubicación Topográfica', `<span><i class='bx bx-map text-primary'></i> ${escapeHtml(p.ubicacion_topografica || '-')}</span>`, 'col-sm-6')}
+                ${renderCampoRevisable('ubicacion_fisica', 'Ubicación Física', `<span><i class='bx bx-map-pin text-danger'></i> ${escapeHtml(p.ubicacion_fisica || '-')}</span>`, 'col-sm-6')}
+                ${renderCampoRevisable('estado_conservacion', 'Estado de Conservación', `<span class="badge bg-light text-dark border">${escapeHtml(p.estado_conservacion || '-')}</span>`, 'col-sm-6')}
               </div>
             </div>
           </div>
 
           <!-- Bloques de Texto / Descripciones -->
-          ${p.descripcion || p.descripcion_cara_a || p.observaciones ? `
           <div class="card shadow-sm border">
             <div class="card-header bg-light py-2">
               <h6 class="m-0 font-weight-bold text-dark small">
@@ -888,50 +1300,139 @@ document.addEventListener('DOMContentLoaded', function () {
               </h6>
             </div>
             <div class="card-body p-3 small">
-              ${p.descripcion ? `
-                <div class="mb-3">
-                  <span class="text-muted fw-bold d-block">Descripción de la Pieza:</span>
-                  <p class="mb-0 text-dark" style="white-space: pre-wrap;">${escapeHtml(p.descripcion)}</p>
-                </div>` : ''}
+              <div class="row g-2">
+                ${p.tipo_acervo !== 'numismatica' ? renderCampoRevisable('descripcion', 'Descripción de la Pieza', `<p class="mb-0 text-dark" style="white-space: pre-wrap;">${escapeHtml(p.descripcion || '-')}</p>`, 'col-12') : ''}
+                ${p.tipo_acervo === 'arqueologico' ? renderCampoRevisable('representacion', 'Representación', `<p class="mb-0 text-dark" style="white-space: pre-wrap;">${escapeHtml(p.representacion || '-')}</p>`, 'col-12') : ''}
+                ${p.tipo_acervo === 'numismatica' ? renderCampoRevisable('descripcion_cara_a', 'Descripción Anverso (Cara A)', `<p class="mb-0 text-dark" style="white-space: pre-wrap;">${escapeHtml(p.descripcion_cara_a || '-')}</p>`, 'col-12') : ''}
+                ${p.tipo_acervo === 'numismatica' ? renderCampoRevisable('descripcion_cara_b', 'Descripción Reverso (Cara B)', `<p class="mb-0 text-dark" style="white-space: pre-wrap;">${escapeHtml(p.descripcion_cara_b || '-')}</p>`, 'col-12') : ''}
+                ${renderCampoRevisable('observaciones', 'Observaciones de Registro', `<p class="mb-0 text-dark" style="white-space: pre-wrap;">${escapeHtml(p.observaciones || '-')}</p>`, 'col-12')}
+              </div>
+            </div>
+          </div>
 
-              ${p.descripcion_cara_a ? `
-                <div class="mb-3">
-                  <span class="text-muted fw-bold d-block">Descripción Cara A:</span>
-                  <p class="mb-0 text-dark" style="white-space: pre-wrap;">${escapeHtml(p.descripcion_cara_a)}</p>
-                </div>` : ''}
-
-              ${p.descripcion_cara_b ? `
-                <div class="mb-3">
-                  <span class="text-muted fw-bold d-block">Descripción Cara B:</span>
-                  <p class="mb-0 text-dark" style="white-space: pre-wrap;">${escapeHtml(p.descripcion_cara_b)}</p>
-                </div>` : ''}
-
-              ${p.observaciones ? `
-                <div>
-                  <span class="text-muted fw-bold d-block">Observaciones de Registro:</span>
-                  <p class="mb-0 text-dark" style="white-space: pre-wrap;">${escapeHtml(p.observaciones)}</p>
-                </div>` : ''}
+          ${docPdfUrl ? `
+          <div class="card shadow-sm border mt-3 d-none" id="contenedor-preview-pdf-revision">
+            <div class="card-header bg-light py-2 d-flex justify-content-between align-items-center">
+              <h6 class="m-0 font-weight-bold text-danger small">
+                <i class='bx bxs-file-pdf'></i> Vista Previa — ${escapeHtml(docPdfNombre)}
+              </h6>
+              <button type="button" class="btn-close btn-sm" aria-label="Ocultar vista previa" id="btn-cerrar-preview-pdf-revision"></button>
+            </div>
+            <div class="card-body p-0">
+              <iframe id="iframe-preview-pdf-revision" src="" style="width: 100%; height: 480px; border: 0;" title="Vista previa documento de respaldo PDF"></iframe>
             </div>
           </div>` : ''}
         </div>
       </div>
     `;
 
+    // Toggle vista previa embebida del PDF de respaldo dentro del expediente de revisión
+    if (docPdfUrl) {
+      const btnTogglePdf = document.getElementById('btn-toggle-preview-pdf-revision');
+      const btnCerrarPdf = document.getElementById('btn-cerrar-preview-pdf-revision');
+      const boxPdf = document.getElementById('contenedor-preview-pdf-revision');
+      const iframePdf = document.getElementById('iframe-preview-pdf-revision');
+
+      if (btnTogglePdf && boxPdf && iframePdf) {
+        btnTogglePdf.addEventListener('click', function () {
+          const estaOculto = boxPdf.classList.contains('d-none');
+          if (estaOculto) {
+            if (!iframePdf.getAttribute('src')) {
+              iframePdf.setAttribute('src', docPdfUrl);
+            }
+            boxPdf.classList.remove('d-none');
+            btnTogglePdf.innerHTML = "<i class='bx bx-hide me-1'></i>Ocultar vista previa";
+            boxPdf.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          } else {
+            boxPdf.classList.add('d-none');
+            btnTogglePdf.innerHTML = "<i class='bx bx-window-open me-1'></i>Previsualizar aquí";
+          }
+        });
+      }
+      if (btnCerrarPdf && boxPdf && btnTogglePdf) {
+        btnCerrarPdf.addEventListener('click', function () {
+          boxPdf.classList.add('d-none');
+          btnTogglePdf.innerHTML = "<i class='bx bx-window-open me-1'></i>Previsualizar aquí";
+        });
+      }
+    }
+
+    // Eventos interactivos de marcado de campos dentro de Ver Expediente
+    function actualizarContadorExpediente() {
+      const n = camposMarcadosExpediente.size;
+      const badgeExp = document.getElementById('exp-contador-campos-marcados');
+      if (badgeExp) {
+        badgeExp.textContent = `${n} campo${n === 1 ? '' : 's'} marcado${n === 1 ? '' : 's'}`;
+      }
+      const btnFooterCambios = document.getElementById('btn-footer-solicitar-cambios');
+      if (btnFooterCambios) {
+        btnFooterCambios.innerHTML = n > 0
+          ? `<i class='bx bx-edit-alt me-1 fs-6'></i> Solicitar Cambios (${n})`
+          : `<i class='bx bx-edit-alt me-1 fs-6'></i> Solicitar Cambios (Amarillo)`;
+      }
+    }
+
+    if (puedeMarcarCampos) {
+      bodyEl.querySelectorAll('.campo-revisable-item').forEach(el => {
+        el.addEventListener('click', function () {
+          const campoKey = this.getAttribute('data-rev-campo');
+          const etiqueta = this.getAttribute('data-rev-etiqueta') || campoKey;
+          const badge = this.querySelector('.badge-estado-campo-rev');
+          const boxNota = this.querySelector('.box-nota-campo-rev');
+          const inpNota = this.querySelector('.input-nota-expediente');
+
+          if (camposMarcadosExpediente.has(campoKey)) {
+            camposMarcadosExpediente.delete(campoKey);
+            this.classList.remove('campo-marcado');
+            if (badge) {
+              badge.className = 'badge bg-light text-muted border badge-estado-campo-rev';
+              badge.innerHTML = `<i class='bx bx-edit-alt'></i> Marcar`;
+            }
+            if (boxNota) boxNota.classList.add('d-none');
+          } else {
+            camposMarcadosExpediente.set(campoKey, {
+              campo: campoKey,
+              etiqueta: etiqueta,
+              nota: inpNota ? inpNota.value : ''
+            });
+            this.classList.add('campo-marcado');
+            if (badge) {
+              badge.className = 'badge bg-warning text-dark badge-estado-campo-rev';
+              badge.innerHTML = `<i class='bx bx-check'></i> Marcado`;
+            }
+            if (boxNota) boxNota.classList.remove('d-none');
+            if (inpNota) setTimeout(() => inpNota.focus(), 30);
+          }
+          actualizarContadorExpediente();
+        });
+      });
+
+      bodyEl.querySelectorAll('.input-nota-expediente').forEach(inp => {
+        inp.addEventListener('input', function () {
+          const campoKey = this.getAttribute('data-rev-campo');
+          if (camposMarcadosExpediente.has(campoKey)) {
+            camposMarcadosExpediente.get(campoKey).nota = this.value;
+          }
+        });
+      });
+    }
+
     // Botones de acción en el footer del modal
+    const nMarcados = camposMarcadosExpediente.size;
     footerAcciones.innerHTML = `
       <div class="d-inline-flex align-items-center gap-2 flex-wrap" role="group">
         ${p.estatus_revision !== 'rechazado' ? `
-          <button type="button" class="btn btn-danger btn-sm px-3 shadow-sm d-inline-flex align-items-center" onclick="window.abrirModalRechazo('${p.tipo_acervo}', ${p.id_acervo_general || p.id_acervo_arq || p.id_acervo_numismatica}, '${escapeJs(p.codigo_interno)}', '${escapeJs(titulo)}')">
+          <button type="button" class="btn btn-danger btn-sm px-3 shadow-sm d-inline-flex align-items-center" onclick="window.abrirModalRechazo('${p.tipo_acervo}', ${piezaId}, '${escapeJs(p.codigo_interno)}', '${escapeJs(titulo)}')">
             <i class='bx bx-x-circle me-1 fs-6'></i> Rechazar (Rojo)
           </button>
         ` : ''}
-        ${p.estatus_revision !== 'cambios_solicitados' ? `
-          <button type="button" class="btn btn-warning btn-sm text-dark font-weight-bold px-3 shadow-sm d-inline-flex align-items-center" onclick="window.abrirModalCambios('${p.tipo_acervo}', ${p.id_acervo_general || p.id_acervo_arq || p.id_acervo_numismatica}, '${escapeJs(p.codigo_interno)}', '${escapeJs(titulo)}')">
-            <i class='bx bx-edit-alt me-1 fs-6'></i> Solicitar Cambios (Amarillo)
+        ${p.estatus_revision !== 'aprobado' ? `
+          <button type="button" id="btn-footer-solicitar-cambios" class="btn btn-warning btn-sm text-dark font-weight-bold px-3 shadow-sm d-inline-flex align-items-center" onclick="window.abrirModalCambios('${p.tipo_acervo}', ${piezaId}, '${escapeJs(p.codigo_interno)}', '${escapeJs(titulo)}', true)">
+            <i class='bx bx-edit-alt me-1 fs-6'></i> ${nMarcados > 0 ? `Solicitar Cambios (${nMarcados})` : 'Solicitar Cambios (Amarillo)'}
           </button>
         ` : ''}
         ${p.estatus_revision !== 'aprobado' ? `
-          <button type="button" class="btn btn-success btn-sm font-weight-bold px-3 shadow-sm d-inline-flex align-items-center" onclick="window.confirmarAprobacion('${p.tipo_acervo}', ${p.id_acervo_general || p.id_acervo_arq || p.id_acervo_numismatica}, '${escapeJs(titulo)}')">
+          <button type="button" class="btn btn-success btn-sm font-weight-bold px-3 shadow-sm d-inline-flex align-items-center" onclick="window.confirmarAprobacion('${p.tipo_acervo}', ${piezaId}, '${escapeJs(titulo)}')">
             <i class='bx bx-check-double me-1 fs-6'></i> Aprobar y Publicar (Verde)
           </button>
         ` : ''}

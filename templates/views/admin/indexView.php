@@ -6,6 +6,12 @@
   $totalGeneral      = (int)($d->totalGeneral ?? 0);
   $totalArq          = (int)($d->totalArq ?? 0);
   $totalNum          = (int)($d->totalNum ?? 0);
+  $totalControlInterno    = (int)($d->totalControlInterno ?? 0);
+  $controlInternoDesglose = (array)($d->controlInternoDesglose ?? ['gen' => 0, 'arq' => 0, 'num' => 0]);
+  $totalSicopa            = (int)($d->totalSicopa ?? 0);
+  $sicopaDesglose         = (array)($d->sicopaDesglose ?? ['gen' => 0, 'arq' => 0, 'num' => 0]);
+  $pctControlInterno      = $totalAprobados > 0 ? round(($totalControlInterno / $totalAprobados) * 100, 1) : 0;
+  $pctSicopa              = $totalAprobados > 0 ? round(($totalSicopa / $totalAprobados) * 100, 1) : 0;
   $totalPendientes   = (int)($d->totalPendientes ?? 0);
   $totalCambios      = (int)($d->totalCambios ?? 0);
   $totalRechazados   = (int)($d->totalRechazados ?? 0);
@@ -202,6 +208,61 @@
           </div>
           <div class="p-3 rounded-circle bg-primary text-white shadow-sm">
             <i class="fas fa-coins fa-lg"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- FILA 2.1: KPIs por Tipo de Control (Control Interno vs SICOPA) -->
+<div class="row">
+
+  <!-- Control Interno (es_sicopa = 0) -->
+  <div class="col-xl-6 col-md-6 mb-4">
+    <div class="card shadow h-100 border-0" style="border-left: 4px solid #5a5c69 !important;">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-xs font-weight-bold text-secondary text-uppercase mb-1">
+              Control Interno
+            </div>
+            <div class="h4 mb-0 font-weight-bold text-gray-800"><?php echo number_format($totalControlInterno); ?></div>
+            <small class="text-muted d-block mt-1">
+              <?php echo $pctControlInterno; ?>% del inventario aprobado &bull;
+              Gen: <strong><?php echo number_format((int)($controlInternoDesglose['gen'] ?? 0)); ?></strong> &bull;
+              Arq: <strong><?php echo number_format((int)($controlInternoDesglose['arq'] ?? 0)); ?></strong> &bull;
+              Num: <strong><?php echo number_format((int)($controlInternoDesglose['num'] ?? 0)); ?></strong>
+            </small>
+          </div>
+          <div class="p-3 rounded-circle bg-secondary text-white shadow-sm">
+            <i class="fas fa-clipboard-list fa-lg"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SICOPA (es_sicopa = 1) -->
+  <div class="col-xl-6 col-md-6 mb-4">
+    <div class="card shadow h-100 border-0" style="border-left: 4px solid #2e59d9 !important;">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
+              SICOPA
+            </div>
+            <div class="h4 mb-0 font-weight-bold text-gray-800"><?php echo number_format($totalSicopa); ?></div>
+            <small class="text-muted d-block mt-1">
+              <?php echo $pctSicopa; ?>% del inventario aprobado &bull;
+              Gen: <strong><?php echo number_format((int)($sicopaDesglose['gen'] ?? 0)); ?></strong> &bull;
+              Arq: <strong><?php echo number_format((int)($sicopaDesglose['arq'] ?? 0)); ?></strong> &bull;
+              Num: <strong><?php echo number_format((int)($sicopaDesglose['num'] ?? 0)); ?></strong>
+            </small>
+          </div>
+          <div class="p-3 rounded-circle bg-primary text-white shadow-sm">
+            <i class="fas fa-shield-alt fa-lg"></i>
           </div>
         </div>
       </div>

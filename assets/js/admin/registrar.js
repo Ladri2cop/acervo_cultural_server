@@ -66,7 +66,8 @@ $(document).ready(function () {
         if (data.status === true || data.status === 200) {
           if (contenedor) contenedor.innerHTML = data.html;
           if (formCard) formCard.style.display = "block";
-          inicializarVistaPrevia(); // Ejecutar script para vista previa
+          inicializarVistaPrevia(); // Ejecutar script para vista previa de fotografía
+          inicializarCampoDocumentoPdf(); // Validación y vista previa de documento PDF opcional
           inicializarCamposDinamicos(); // Lógica de dimensiones y ubicación física
           inicializarEnvioFormulario();
         } else {
@@ -111,7 +112,7 @@ $(document).ready(function () {
 });
 
 function inicializarVistaPrevia() {
-  const imageInput = document.querySelector('input[type="file"]');
+  const imageInput = document.getElementById("imageInput") || document.querySelector('input[type="file"][name="fotografia"]');
   const previewContainer = document.getElementById("previewContainer");
   const previewText = document.getElementById("previewText");
   const previewIcon = previewContainer ? previewContainer.querySelector("i") : null;
@@ -152,6 +153,67 @@ function inicializarVistaPrevia() {
       previewContainer.classList.remove("preview-reverse");
     }
   });
+}
+
+function inicializarCampoDocumentoPdf() {
+  const pdfInput = document.getElementById("documento-respaldo-pdf");
+  const btnQuitar = document.getElementById("btn-quitar-documento-pdf");
+  const previewBox = document.getElementById("documento-pdf-preview");
+  const nombreSpan = document.getElementById("documento-pdf-nombre");
+  const tamanoSpan = document.getElementById("documento-pdf-tamano");
+
+  if (!pdfInput) return;
+
+  const limpiarPdf = function () {
+    pdfInput.value = "";
+    if (previewBox) previewBox.classList.add("d-none");
+    if (btnQuitar) btnQuitar.classList.add("d-none");
+    if (nombreSpan) nombreSpan.textContent = "";
+    if (tamanoSpan) tamanoSpan.textContent = "";
+  };
+
+  const formatearBytes = function (bytes) {
+    if (!bytes || bytes <= 0) return "0 KB";
+    if (bytes < 1024 * 1024) {
+      return (bytes / 1024).toFixed(1) + " KB";
+    }
+    return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+  };
+
+  pdfInput.addEventListener("change", function () {
+    const file = this.files && this.files[0] ? this.files[0] : null;
+    if (!file) {
+      limpiarPdf();
+      return;
+    }
+
+    const nombre = (file.name || "").toLowerCase();
+    const tipo = (file.type || "").toLowerCase();
+    const esExtensionPdf = nombre.endsWith(".pdf");
+    const esMimeValido = !tipo || tipo === "application/pdf" || tipo === "application/x-pdf";
+
+    if (!esExtensionPdf || !esMimeValido) {
+      limpiarPdf();
+      toastr.error("Solo se permiten archivos en formato PDF (.pdf).", "Formato no permitido");
+      return;
+    }
+
+    const maxBytes = 20 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      limpiarPdf();
+      toastr.error("El documento PDF excede el tamaño máximo permitido de 20 MB.", "Archivo demasiado grande");
+      return;
+    }
+
+    if (nombreSpan) nombreSpan.textContent = file.name;
+    if (tamanoSpan) tamanoSpan.textContent = formatearBytes(file.size);
+    if (previewBox) previewBox.classList.remove("d-none");
+    if (btnQuitar) btnQuitar.classList.remove("d-none");
+  });
+
+  if (btnQuitar) {
+    btnQuitar.addEventListener("click", limpiarPdf);
+  }
 }
 
 function inicializarCamposDinamicos() {
@@ -585,6 +647,24 @@ function inicializarEnvioFormulario() {
       }
     }
 
+    // Validación previa del documento PDF opcional (solo si el usuario seleccionó uno)
+    const pdfInput = document.getElementById("documento-respaldo-pdf");
+    if (pdfInput && pdfInput.files && pdfInput.files[0]) {
+      const pdfFile = pdfInput.files[0];
+      const nombrePdf = (pdfFile.name || "").toLowerCase();
+      const tipoPdf = (pdfFile.type || "").toLowerCase();
+      if (!nombrePdf.endsWith(".pdf") || (tipoPdf && tipoPdf !== "application/pdf" && tipoPdf !== "application/x-pdf")) {
+        toastr.error("El archivo de respaldo debe estar en formato PDF (.pdf).", "Formato no permitido");
+        pdfInput.focus();
+        return;
+      }
+      if (pdfFile.size > 20 * 1024 * 1024) {
+        toastr.error("El documento PDF excede el tamaño máximo permitido de 20 MB.", "Archivo demasiado grande");
+        pdfInput.focus();
+        return;
+      }
+    }
+
     const formData = new FormData(form); // 👈 Captura todos los campos y archivos
     const endpoint = form.getAttribute("action") || "admin/post_registro";
 
@@ -625,6 +705,14 @@ function inicializarEnvioFormulario() {
           if (previewText) previewText.classList.remove("name-image_success");
           if (previewText) previewText.innerText = "No hay imagen seleccionada";
           if (previewContainer) previewContainer.classList.remove("preview-reverse");
+          const pdfPreview = document.getElementById("documento-pdf-preview");
+          const btnQuitarPdf = document.getElementById("btn-quitar-documento-pdf");
+          const pdfNombre = document.getElementById("documento-pdf-nombre");
+          const pdfTamano = document.getElementById("documento-pdf-tamano");
+          if (pdfPreview) pdfPreview.classList.add("d-none");
+          if (btnQuitarPdf) btnQuitarPdf.classList.add("d-none");
+          if (pdfNombre) pdfNombre.textContent = "";
+          if (pdfTamano) pdfTamano.textContent = "";
         } else {
           toastr.error(
             data.msg || data.message || "No tienes permisos suficientes para realizar esta acción.",
