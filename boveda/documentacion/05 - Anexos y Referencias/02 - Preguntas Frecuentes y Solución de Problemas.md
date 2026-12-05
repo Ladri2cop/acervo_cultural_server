@@ -2,7 +2,7 @@
 title: Preguntas Frecuentes y Solución de Problemas (FAQ)
 type: reference
 project: SIPAC - Sistema de Inventario Para el Acervo Cultural
-date: 2026-12-02
+date: 2026-12-04
 tags:
   - faq
   - soporte
@@ -27,15 +27,25 @@ Esta sección reúne las dudas operativas más comunes de los usuarios y una gu�
 ### P3. ¿Cómo registro una obra que se encuentra en una dependencia fuera de los museos de la Secretaría?
 > **Respuesta**: En el campo **Ubicación Física**, despliega la lista y selecciona la última opción: **"Otro (Especificar sede externa o dependencia)"**. Se habilitará de inmediato un campo de texto adicional para que escribas el nombre exacto de la sede (ejemplo: *Secretaría de Finanzas - Despacho Principal* o *Galería de Arte Bicentenario*).
 
-### P4. Mi pieza fue devuelta con "Cambios Solicitados", ¿dónde veo qué debo corregir?
-> **Respuesta**: Ingresa a tu módulo de registro o catálogo, busca la pieza marcada en amarillo y pulsa en **"Editar Pieza"**. En la parte superior del formulario encontrarás una alerta amarilla destacada con las **Observaciones del Revisor**, detallando los puntos exactos que debes subsanar antes de reenviarla.
+### P4. Mi pieza fue devuelta con "Cambios Solicitados", ¿por qué no me deja guardar si ya edité un campo?
+> **Respuesta**: Cuando el revisor marcó campos específicos en **Ver Expediente**, todos ellos aparecen resaltados en **ámbar** dentro del formulario de edición (y pasan a **verde** al modificarlos). El sistema exige corregir **todos los campos marcados** antes de permitir reenviar la pieza a revisión.
 
 ### P5. ¿Por qué no puedo registrar un préstamo o transferencia para una pieza específica?
-> **Respuesta**: El sistema implementa dos candados estrictos de exclusividad patrimonial (validados tanto en interfaz como en servidor con HTTP `409 Conflict`):
+> **Respuesta**: El sistema implementa candados estrictos de exclusividad patrimonial (validados tanto en interfaz como en servidor con HTTP `409 Conflict`):
 > 1. Solo se pueden movilizar piezas con dictamen **Aprobado**.
-> 2. Una pieza queda bloqueada mientras tenga otro movimiento vigente en estatus **Pendiente de Aprobación (en dictamen)** o **Préstamo Activo** sin devolución registrada.
+> 2. Una pieza queda bloqueada mientras tenga otro movimiento vigente (**Pendiente de Aprobación** o **Préstamo Activo**).
+> 3. Una pieza en **Restauración** (`pendiente_revision` o `en_restauracion`) tampoco puede prestarse ni transferirse hasta que concluya o se cancele su intervención.
 
-### P6. ¿Por qué la exportación masiva a PDF ahora genera solo 1 o 2 archivos?
+### P6. ¿Por qué no puedo cancelar un préstamo que ya fue aceptado?
+> **Respuesta**: Por control jurídico de custodia, las solicitudes en estatus **Pendiente de Aprobación** pueden cancelarse por roles con el permiso `cancelar_prestamo_transferencia`, pero una vez que el préstamo fue aceptado (**Activo**), **únicamente un Super Administrador** puede cancelarlo.
+
+### P7. ¿Qué archivos PDF debo subir en Préstamos, Transferencias y Devoluciones?
+> **Respuesta**: Todos los documentos deben ser estrictamente **PDF (`.pdf`)** válidos (máx. 20 MB):
+> - **Préstamo**: exige dos archivos — **Formato de Salida (PDF)** y **Formato de Ingreso (PDF)** (se pueden incluir 1 o más piezas en el mismo trámite).
+> - **Transferencia**: exige únicamente un archivo — **Oficio de Transferencia (PDF)**.
+> - **Devolución**: exige dos archivos — **Formato de Salida — Devolución (PDF)** y **Formato de Ingreso — Devolución (PDF)**, y si el préstamo fue múltiple con los mismos formatos, permite devolver todas las piezas del lote juntas en una sola operación.
+
+### P8. ¿Por qué la exportación masiva a PDF ahora genera solo 1 o 2 archivos?
 > **Respuesta**: A partir de la versión 2.0.3, `exportar_pdf()` utiliza el motor vectorial directo `Dompdf\Cpdf` en bloques de **10,000 piezas** (~1 segundo por parte), reduciendo drásticamente el número de partes (General: 2 partes, Arqueológico: 2 partes, Numismático: 1 solo PDF completo). Además, las fichas técnicas individuales se abren en visor modal con carga única en `Blob` y descarga instantánea.
 
 ---

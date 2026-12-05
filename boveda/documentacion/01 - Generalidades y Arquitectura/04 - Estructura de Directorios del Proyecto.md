@@ -2,7 +2,7 @@
 title: Estructura de Directorios del Proyecto
 type: technical
 project: SIPAC - Sistema de Inventario Para el Acervo Cultural
-date: 2026-12-02
+date: 2026-12-04
 tags:
   - estructura
   - directorios
@@ -28,16 +28,16 @@ El proyecto sigue una estructura limpia y desacoplada, separando la lógica del 
 │   ├── core/                           # Configuración de identidad, sesión y constantes (settings.php)
 │   ├── controllers/                    # Controladores de negocio (adminController.php, loginController.php, etc.)
 │   ├── functions/                      # Helpers globales (bee_core_functions.php, bee_custom_functions.php, acervo_catalogos.php)
-│   ├── models/                         # Modelos PDO (acervo*Model, prestamosModel, catalogosModel, userModel, optionModel)
+│   ├── models/                         # Modelos PDO (acervo*Model, prestamosModel, restauracionModel, catalogosModel, userModel, optionModel)
 │   ├── composer.json                   # Dependencias PHP (Dompdf, PhpSpreadsheet, OpenSpout, PHPMailer, etc.)
 │   └── vendor/                         # Librerías instaladas vía Composer
 ├── assets/                             # Archivos estáticos consumidos por el cliente
 │   ├── css/admin/                      # Hojas de estilo (sb-admin-2.min.css, custom-admin.css)
 │   ├── favicon/                        # Suite de favicons institucionales multirresolución
 │   ├── images/                         # Logotipos de gobierno/secretaría y avatares institucionales
-│   ├── js/admin/                       # Scripts cliente (admin.js, acervo.js, registrar.js, revision.js, prestamos.js, prestamos_transferencias.js, catalogos.js, Chart.min.js)
+│   ├── js/admin/                       # Scripts cliente (admin.js, acervo.js, registrar.js, revision.js, prestamos.js, prestamos_transferencias.js, restauracion.js, catalogos.js, Chart.min.js)
 │   ├── plugins/                        # Librerías de terceros (DataTables, SweetAlert2, Select2, Toastr)
-│   └── uploads/                        # Almacén de fotografías de acervo y subcarpeta oficios_movimientos/
+│   └── uploads/                        # Fotografías, documentos_acervo/, documentos_restauracion/ y oficios_movimientos/
 ├── templates/                          # Capa de presentación (Vistas HTML/PHP)
 │   ├── includes/admin/                 # Componentes compartidos (header.php, sidebar.php, topbar.php, footer.php, dashboardTop.php, dashboardBottom.php)
 │   └── views/                          # Vistas organizadas por módulo funcional
@@ -46,10 +46,11 @@ El proyecto sigue una estructura limpia y desacoplada, separando la lógica del 
 │       │   ├── auditoria/              # Visor forense de bitácora con paginación compacta
 │       │   ├── catalogos/              # Administración de 8 catálogos maestros (borrado lógico)
 │       │   ├── importar/               # Importador masivo por Excel (.xlsx) y CSV
-│       │   ├── prestamos/              # Préstamos, transferencias y explorador interactivo de colecciones
-│       │   ├── registrar/              # Formularios de alta por bloques con toggle dimensional y filtro Técnica↔Material
-│       │   ├── revision/               # Bandeja de revisión con semáforo
-│       │   ├── roles/                  # Matriz de 29 permisos y 8 roles
+│       │   ├── prestamos/              # Préstamos múltiples, transferencias, devoluciones por lote y explorador de colecciones
+│       │   ├── registrar/              # Formularios de alta por bloques con Control Interno/SICOPA, PDF de respaldo y filtro Técnica↔Material
+│       │   ├── restauracion/           # Módulo de Restauración de Acervo, bitácora, formatos oficiales y cierre con dictamen PDF
+│       │   ├── revision/               # Bandeja de revisión con semáforo, comparativo de cambios y marcado de campos
+│       │   ├── roles/                  # Matriz de 34 permisos y 8 roles
 │       │   ├── usuarios/               # Gestión de cuentas de usuario con herencia de museo
 │       │   ├── indexView.php           # Dashboard en tiempo real con Chart.js
 │       │   └── perfilView.php          # Autoservicio de perfil y cambio de contraseña
@@ -89,7 +90,8 @@ El proyecto sigue una estructura limpia y desacoplada, separando la lógica del 
   - `acervo.js`: Consulta paginada AJAX, edición con filtro dinámico Técnica↔Material, modal *Ver*, visor modal de Ficha Técnica PDF (`Blob`) y exportación masiva a PDF por partes (`fetch` + `Blob`).
   - `registrar.js`: Carga de formularios dinámicos por bloques, conmutador dimensional (2D/3D), toggle de sede externa y filtro dinámico Técnica↔Material.
   - `revision.js`: Bandeja de revisión, evaluaciones de semáforo con SweetAlert2 y seguimiento de *Mis Registros*.
-  - `prestamos.js` y `prestamos_transferencias.js`: Movimientos de préstamos/transferencias, bloqueo simultáneo, visor modal de oficios y explorador interactivo de colecciones y piezas.
+  - `prestamos.js` y `prestamos_transferencias.js`: Préstamos múltiples, transferencias (oficio único PDF), devoluciones individuales o por lote con formatos PDF de salida e ingreso, bloqueo simultáneo/restauración, visor modal de PDFs y explorador de colecciones.
+  - `restauracion.js`: Gestión de procesos de restauración, captura obligatoria de datos iniciales, bitácora cronológica, historial de folios anteriores, paginación y cierre con dictamen final PDF.
   - `catalogos.js`: CRUD reactivo de los 8 catálogos maestros con píldoras por disciplina, baja lógica y restauración.
 
 ### 2.3. Directorio `/templates` (Plantillas de Vista)
@@ -104,7 +106,7 @@ El proyecto sigue una estructura limpia y desacoplada, separando la lógica del 
 ## 3. Permisos en el Sistema de Archivos y Caché Temporal
 
 Para garantizar el funcionamiento sin interrupciones del aplicativo en un servidor Linux:
-- El directorio `assets/uploads/` (y su subcarpeta `assets/uploads/oficios_movimientos/`) debe pertenecer al usuario del servidor web (`www-data:www-data` en Debian/Ubuntu) con permisos de escritura `775`.
+- El directorio `assets/uploads/` (y sus subcarpetas `oficios_movimientos/`, `documentos_acervo/` y `documentos_restauracion/`) debe pertenecer al usuario del servidor web (`www-data:www-data` en Debian/Ubuntu) con permisos de escritura `775`.
 - La caché temporal de imágenes optimizadas, fichas técnicas y reportes masivos se gestiona automáticamente en `/tmp/sipac_pdf_cache/` (`img/`, `fichas/`, `reportes/`) bajo propiedad de `www-data`, con autolimpieza periódica.
 - Los archivos PHP deben mantener permisos de solo lectura para el usuario web (`644` o `664`) para evitar modificación no autorizada de código.
 

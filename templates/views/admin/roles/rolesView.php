@@ -33,11 +33,17 @@ $categorias_definicion = [
     'badge'  => 'bg-danger text-white',
     'slugs'  => ['ver_prestamos_transferencias', 'ver_colecciones_prestamos', 'registrar_prestamo_transferencia', 'dictaminar_prestamo_transferencia', 'devolver_prestamo', 'cancelar_prestamo_transferencia']
   ],
+  'restauracion' => [
+    'titulo' => 'Restauración de Acervo',
+    'icono'  => 'fas fa-tools text-warning',
+    'badge'  => 'bg-warning text-dark',
+    'slugs'  => ['ver_restauracion', 'registrar_restauracion', 'notas_restauracion', 'finalizar_restauracion', 'cancelar_restauracion']
+  ],
   'exportaciones' => [
-    'titulo' => 'Reportes y Exportación',
+    'titulo' => 'Importación, Reportes y Exportación',
     'icono'  => 'fas fa-file-export text-secondary',
     'badge'  => 'bg-secondary text-white',
-    'slugs'  => ['exportar_excel', 'exportar_pdf']
+    'slugs'  => ['importar_acervo', 'exportar_excel', 'exportar_pdf']
   ],
   'administracion' => [
     'titulo' => 'Gestión y Auditoría',

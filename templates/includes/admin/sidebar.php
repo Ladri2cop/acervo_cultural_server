@@ -80,7 +80,7 @@
   </li>
   <?php endif; ?>
 
-  <?php if (user_can_view_acervo()): ?>
+  <?php if (user_can_access_restauracion()): ?>
   <li class="nav-item" data-page="restauracion">
     <a class="nav-link" href="admin/restauracion">
       <i class='bx bx-wrench'></i>

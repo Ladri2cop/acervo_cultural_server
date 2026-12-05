@@ -4179,7 +4179,8 @@ class adminController extends Controller implements ControllerInterface
       'id_modulo', 'status', 'estatus_revision', 'observacion_revision', 'campos_cambios_solicitados', 'campos_cambios_lista',
       'fecha_revision', 'id_usuario_revisor', 'id_usuario_creador',
       'datos_anteriores_edicion', 'created_at', 'updated_at',
-      'creador_username', 'revisor_username',
+      'creador_username', 'creador_email', 'creador_nombre',
+      'revisor_username', 'revisor_email', 'revisor_nombre',
       'fotografia_url', 'documento_respaldo_url',
       'tipo_control_label', 'tipo_acervo_label', 'tipo_acervo',
       'titulo_normalizado', 'inventario_normalizado',
@@ -5091,6 +5092,65 @@ class adminController extends Controller implements ControllerInterface
     exit;
   }
 
+  /**
+   * Valida estrictamente un archivo PDF de oficio/formato de préstamos y lo resguarda en oficios_movimientos/.
+   */
+  private function validarYGuardarOficioPdf(array $file, string $prefijoNombre, string $etiquetaCampo): array
+  {
+    if (!isset($file['error']) || $file['error'] !== UPLOAD_ERR_OK) {
+      throw new InvalidArgumentException("Debe adjuntar obligatoriamente el {$etiquetaCampo} en formato PDF (.pdf).");
+    }
+
+    $ext = strtolower(pathinfo($file['name'] ?? '', PATHINFO_EXTENSION));
+    if ($ext !== 'pdf') {
+      throw new InvalidArgumentException("Formato no válido en {$etiquetaCampo}. Se permiten únicamente archivos PDF (.pdf).");
+    }
+
+    if (class_exists('finfo')) {
+      $finfo = new finfo(FILEINFO_MIME_TYPE);
+      $realMime = $finfo->file($file['tmp_name']);
+      if (!in_array($realMime, ['application/pdf', 'application/x-pdf'], true)) {
+        throw new InvalidArgumentException("El contenido de {$etiquetaCampo} no corresponde a un documento PDF válido (.pdf).");
+      }
+    }
+
+    $fh = @fopen($file['tmp_name'], 'rb');
+    $header = $fh ? fread($fh, 1024) : '';
+    if ($fh) {
+      fclose($fh);
+    }
+    if ($header === false || strpos($header, '%PDF-') === false) {
+      throw new InvalidArgumentException("El archivo seleccionado para {$etiquetaCampo} no es un PDF auténtico.");
+    }
+
+    if (($file['size'] ?? 0) <= 0) {
+      throw new InvalidArgumentException("El archivo PDF de {$etiquetaCampo} está vacío.");
+    }
+
+    if ($file['size'] > 20 * 1024 * 1024) {
+      throw new InvalidArgumentException("El archivo PDF de {$etiquetaCampo} supera el tamaño máximo permitido (20 MB).");
+    }
+
+    $uploadDir = ROOT . 'assets' . DS . 'uploads' . DS . 'oficios_movimientos' . DS;
+    if (!is_dir($uploadDir)) {
+      @mkdir($uploadDir, 0755, true);
+    }
+
+    $prefijoLimpio = preg_replace('/[^A-Za-z0-9_-]/', '_', strtolower($prefijoNombre));
+    $nombreArchivo = $prefijoLimpio . '_' . time() . '_' . substr(bin2hex(random_bytes(3)), 0, 6) . '.pdf';
+    $rutaDestino = $uploadDir . $nombreArchivo;
+
+    if (!move_uploaded_file($file['tmp_name'], $rutaDestino)) {
+      throw new RuntimeException("Error al guardar el archivo de {$etiquetaCampo} en el servidor.");
+    }
+    @chmod($rutaDestino, 0644);
+
+    return [
+      'nombre' => $nombreArchivo,
+      'ruta'   => $rutaDestino
+    ];
+  }
+
   public function post_crear_movimiento()
   {
     if (!user_can_register_prestamos()) {
@@ -5099,10 +5159,10 @@ class adminController extends Controller implements ControllerInterface
       exit;
     }
 
+    $archivosGuardados = [];
+
     try {
       $tipoMovimiento = isset($_POST['tipo_movimiento']) ? trim($_POST['tipo_movimiento']) : '';
-      $tipoAcervo = isset($_POST['tipo_acervo']) ? trim($_POST['tipo_acervo']) : '';
-      $idPieza = isset($_POST['id_pieza']) ? (int)$_POST['id_pieza'] : 0;
       $tipoOrigen = isset($_POST['tipo_origen']) ? trim($_POST['tipo_origen']) : 'museo';
       $lugarOrigen = isset($_POST['lugar_origen']) ? trim($_POST['lugar_origen']) : '';
       $responsableOrigen = isset($_POST['responsable_origen']) ? trim($_POST['responsable_origen']) : '';
@@ -5116,15 +5176,44 @@ class adminController extends Controller implements ControllerInterface
       $condicionesEntrega = isset($_POST['condiciones_entrega']) ? trim($_POST['condiciones_entrega']) : null;
       $observaciones = isset($_POST['observaciones']) ? trim($_POST['observaciones']) : null;
 
-      if (!in_array($tipoMovimiento, ['prestamo', 'transferencia'])) {
+      if (!in_array($tipoMovimiento, ['prestamo', 'transferencia'], true)) {
         header('Content-Type: application/json');
         echo json_encode(['status' => 400, 'msg' => 'Debe seleccionar un tipo de movimiento válido (Préstamo o Transferencia).']);
         exit;
       }
 
-      if (!in_array($tipoAcervo, ['general', 'arqueologico', 'numismatica']) || $idPieza <= 0) {
+      // Resolver lista de piezas (soporta 1 o más piezas mediante POST['piezas'] JSON o fallback individual)
+      $piezasInput = [];
+      if (!empty($_POST['piezas'])) {
+        $decodedPiezas = json_decode((string)$_POST['piezas'], true);
+        if (is_array($decodedPiezas)) {
+          $piezasInput = $decodedPiezas;
+        }
+      }
+      if (empty($piezasInput)) {
+        $tipoAcervoSingle = isset($_POST['tipo_acervo']) ? trim($_POST['tipo_acervo']) : '';
+        $idPiezaSingle = isset($_POST['id_pieza']) ? (int)$_POST['id_pieza'] : 0;
+        if ($tipoAcervoSingle !== '' && $idPiezaSingle > 0) {
+          $piezasInput[] = ['tipo_acervo' => $tipoAcervoSingle, 'id_pieza' => $idPiezaSingle];
+        }
+      }
+
+      $piezasNormalizadas = [];
+      $vistosKeys = [];
+      foreach ($piezasInput as $item) {
+        if (!is_array($item)) continue;
+        $t = trim((string)($item['tipo_acervo'] ?? ''));
+        $pid = (int)($item['id_pieza'] ?? 0);
+        if (!in_array($t, ['general', 'arqueologico', 'numismatica'], true) || $pid <= 0) continue;
+        $key = $t . '_' . $pid;
+        if (isset($vistosKeys[$key])) continue;
+        $vistosKeys[$key] = true;
+        $piezasNormalizadas[] = ['tipo_acervo' => $t, 'id_pieza' => $pid];
+      }
+
+      if (empty($piezasNormalizadas)) {
         header('Content-Type: application/json');
-        echo json_encode(['status' => 400, 'msg' => 'Debe seleccionar una pieza válida del catálogo.']);
+        echo json_encode(['status' => 400, 'msg' => 'Debe seleccionar al menos una pieza válida del catálogo.']);
         exit;
       }
 
@@ -5158,120 +5247,112 @@ class adminController extends Controller implements ControllerInterface
         exit;
       }
 
-      // Validar existencia de pieza y estatus aprobado
-      $pieza = PrestamosModel::obtenerDetallePieza($tipoAcervo, $idPieza);
-      if (!$pieza) {
-        header('Content-Type: application/json');
-        echo json_encode(['status' => 404, 'msg' => 'La pieza seleccionada no fue encontrada en el catálogo.']);
-        exit;
-      }
-
-      // Validar que la pieza no tenga un movimiento pendiente de dictamen ni un préstamo activo vigente
-      $movEnCurso = PrestamosModel::getMovimientoEnCursoPieza($tipoAcervo, $idPieza);
-      if ($movEnCurso) {
-        $msgBloqueo = ($movEnCurso['estatus'] === 'pendiente_aprobacion')
-          ? sprintf(
-              'No se puede registrar el movimiento porque la pieza ya tiene un trámite pendiente de dictamen (Folio: %s hacia %s). Debe dictaminarse o cancelarse antes de realizar otro movimiento.',
-              $movEnCurso['folio'],
-              $movEnCurso['lugar_destino']
-            )
-          : sprintf(
-              'No se puede registrar el movimiento porque la pieza ya se encuentra en préstamo activo (Folio: %s en %s). Una pieza solo puede prestarse a un recinto al mismo tiempo y debe registrarse su devolución primero.',
-              $movEnCurso['folio'],
-              $movEnCurso['lugar_destino']
-            );
-
-        header('Content-Type: application/json');
-        echo json_encode([
-          'status' => 409,
-          'msg'    => $msgBloqueo,
-          'movimiento_en_curso' => $movEnCurso
-        ]);
-        exit;
-      }
-
-      // Bloquear préstamo o transferencia si la pieza está en restauración (o pendiente de revisión para restauración)
-      $restEnCurso = PrestamosModel::getRestauracionEnCursoPieza($tipoAcervo, $idPieza, $pieza);
-      if ($restEnCurso) {
-        $folioRestTxt = !empty($restEnCurso['folio']) ? ' (Folio: ' . $restEnCurso['folio'] . ')' : '';
-        $msgRestBloqueo = (($restEnCurso['estatus'] ?? '') === 'pendiente_revision')
-          ? 'No es posible prestar ni transferir esta pieza porque tiene una solicitud pendiente de ingreso a restauración' . $folioRestTxt . '.'
-          : 'No es posible prestar ni transferir esta pieza porque se encuentra actualmente En Restauración' . $folioRestTxt . '. Debe finalizarse la restauración antes de mover la pieza.';
-        header('Content-Type: application/json');
-        echo json_encode([
-          'status' => 409,
-          'msg'    => $msgRestBloqueo,
-          'restauracion_en_curso' => $restEnCurso
-        ]);
-        exit;
-      }
-
-      // Validar carga obligatoria del oficio de autorización (únicamente PDF)
-      if (!isset($_FILES['archivo_oficio']) || $_FILES['archivo_oficio']['error'] !== UPLOAD_ERR_OK) {
-        header('Content-Type: application/json');
-        echo json_encode(['status' => 400, 'msg' => 'Debe adjuntar obligatoriamente el oficio o documento oficial que autoriza el préstamo o transferencia en formato PDF (.pdf).']);
-        exit;
-      }
-
-      $fileOficio = $_FILES['archivo_oficio'];
-      $extOficio = strtolower(pathinfo($fileOficio['name'], PATHINFO_EXTENSION));
-      if ($extOficio !== 'pdf') {
-        header('Content-Type: application/json');
-        echo json_encode(['status' => 400, 'msg' => 'Formato de oficio no válido. Se permiten únicamente archivos en formato PDF (.pdf).']);
-        exit;
-      }
-
-      // Validación estricta de tipo MIME binario real
-      if (class_exists('finfo')) {
-        $finfo = new finfo(FILEINFO_MIME_TYPE);
-        $realMimeOficio = $finfo->file($fileOficio['tmp_name']);
-        if (!in_array($realMimeOficio, ['application/pdf', 'application/x-pdf'], true)) {
+      // Validar todas las piezas seleccionadas antes de subir archivos o iniciar la transacción
+      $piezasValidadas = [];
+      foreach ($piezasNormalizadas as $pItem) {
+        $t = $pItem['tipo_acervo'];
+        $pid = $pItem['id_pieza'];
+        $pieza = PrestamosModel::obtenerDetallePieza($t, $pid);
+        if (!$pieza) {
           header('Content-Type: application/json');
-          echo json_encode(['status' => 400, 'msg' => 'El contenido del archivo no corresponde a un documento PDF válido (.pdf).']);
+          echo json_encode(['status' => 404, 'msg' => "Una de las piezas seleccionadas ({$t} #{$pid}) no fue encontrada en el catálogo."]);
           exit;
         }
+
+        $etiquetaPieza = trim((string)($pieza['codigo_interno'] ?? '')) ?: ('#' . $pid);
+        $movEnCurso = PrestamosModel::getMovimientoEnCursoPieza($t, $pid);
+        if ($movEnCurso) {
+          $msgBloqueo = ($movEnCurso['estatus'] === 'pendiente_aprobacion')
+            ? sprintf(
+                'No se puede registrar el movimiento porque la pieza %s ya tiene un trámite pendiente de dictamen (Folio: %s hacia %s).',
+                $etiquetaPieza,
+                $movEnCurso['folio'],
+                $movEnCurso['lugar_destino']
+              )
+            : sprintf(
+                'No se puede registrar el movimiento porque la pieza %s ya se encuentra en préstamo activo (Folio: %s en %s).',
+                $etiquetaPieza,
+                $movEnCurso['folio'],
+                $movEnCurso['lugar_destino']
+              );
+          header('Content-Type: application/json');
+          echo json_encode([
+            'status' => 409,
+            'msg'    => $msgBloqueo,
+            'movimiento_en_curso' => $movEnCurso
+          ]);
+          exit;
+        }
+
+        $restEnCurso = PrestamosModel::getRestauracionEnCursoPieza($t, $pid, $pieza);
+        if ($restEnCurso) {
+          $folioRestTxt = !empty($restEnCurso['folio']) ? ' (Folio: ' . $restEnCurso['folio'] . ')' : '';
+          $msgRestBloqueo = (($restEnCurso['estatus'] ?? '') === 'pendiente_revision')
+            ? "No es posible prestar ni transferir la pieza {$etiquetaPieza} porque tiene una solicitud pendiente de ingreso a restauración{$folioRestTxt}."
+            : "No es posible prestar ni transferir la pieza {$etiquetaPieza} porque se encuentra actualmente En Restauración{$folioRestTxt}. Debe finalizarse la restauración antes de mover la pieza.";
+          header('Content-Type: application/json');
+          echo json_encode([
+            'status' => 409,
+            'msg'    => $msgRestBloqueo,
+            'restauracion_en_curso' => $restEnCurso
+          ]);
+          exit;
+        }
+
+        $piezasValidadas[] = [
+          'tipo_acervo' => $t,
+          'id_pieza'    => $pid,
+          'pieza'       => $pieza
+        ];
       }
 
-      // Validación de firma binaria %PDF-
-      $fhOficio = @fopen($fileOficio['tmp_name'], 'rb');
-      $headerOficio = $fhOficio ? fread($fhOficio, 1024) : '';
-      if ($fhOficio) {
-        fclose($fhOficio);
-      }
-      if ($headerOficio === false || strpos($headerOficio, '%PDF-') === false) {
+      // Validar y guardar PDFs obligatorios según tipo de movimiento:
+      // - Préstamo: Formato de Salida (PDF) + Formato de Ingreso (PDF)
+      // - Transferencia: únicamente Oficio de Transferencia (PDF)
+      $esTransferencia = ($tipoMovimiento === 'transferencia');
+      if (!isset($_FILES['archivo_oficio'])) {
         header('Content-Type: application/json');
-        echo json_encode(['status' => 400, 'msg' => 'El archivo seleccionado no es un documento PDF auténtico.']);
+        echo json_encode([
+          'status' => 400,
+          'msg'    => $esTransferencia
+            ? 'Debe adjuntar obligatoriamente el Oficio de Transferencia en PDF (.pdf).'
+            : 'Debe adjuntar obligatoriamente el Formato de Salida en PDF (.pdf).'
+        ]);
+        exit;
+      }
+      if (!$esTransferencia && !isset($_FILES['archivo_oficio_ingreso'])) {
+        header('Content-Type: application/json');
+        echo json_encode(['status' => 400, 'msg' => 'Debe adjuntar obligatoriamente el Formato de Ingreso en PDF (.pdf).']);
         exit;
       }
 
-      if (($fileOficio['size'] ?? 0) <= 0) {
+      $prefijoBase = ($esTransferencia ? 'tra' : 'pre') . '_' . date('Ymd');
+      $nombreArchivoIngreso = null;
+      try {
+        $pdfSalida = $this->validarYGuardarOficioPdf(
+          $_FILES['archivo_oficio'],
+          ($esTransferencia ? 'oficio_transferencia_' : 'formato_salida_') . $prefijoBase,
+          $esTransferencia ? 'Oficio de Transferencia' : 'Formato de Salida'
+        );
+        $archivosGuardados[] = $pdfSalida['ruta'];
+
+        if (!$esTransferencia) {
+          $pdfIngreso = $this->validarYGuardarOficioPdf(
+            $_FILES['archivo_oficio_ingreso'],
+            'formato_ingreso_' . $prefijoBase,
+            'Formato de Ingreso'
+          );
+          $archivosGuardados[] = $pdfIngreso['ruta'];
+          $nombreArchivoIngreso = $pdfIngreso['nombre'];
+        }
+      } catch (InvalidArgumentException $ie) {
+        foreach ($archivosGuardados as $rDel) {
+          if (is_file($rDel)) @unlink($rDel);
+        }
         header('Content-Type: application/json');
-        echo json_encode(['status' => 400, 'msg' => 'El archivo PDF seleccionado está vacío.']);
+        echo json_encode(['status' => 400, 'msg' => $ie->getMessage()]);
         exit;
       }
-
-      if ($fileOficio['size'] > 20 * 1024 * 1024) {
-        header('Content-Type: application/json');
-        echo json_encode(['status' => 400, 'msg' => 'El archivo PDF supera el tamaño máximo permitido (20 MB).']);
-        exit;
-      }
-
-      $uploadDirOficios = ROOT . 'assets' . DS . 'uploads' . DS . 'oficios_movimientos' . DS;
-      if (!is_dir($uploadDirOficios)) {
-        @mkdir($uploadDirOficios, 0755, true);
-      }
-
-      $folio = PrestamosModel::generarFolio($tipoMovimiento);
-      $folioLimpio = preg_replace('/[^A-Za-z0-9_-]/', '_', $folio);
-      $nombreArchivoGuardado = 'oficio_' . strtolower($folioLimpio) . '_' . time() . '.' . $extOficio;
-      $rutaDestinoOficio = $uploadDirOficios . $nombreArchivoGuardado;
-
-      if (!move_uploaded_file($fileOficio['tmp_name'], $rutaDestinoOficio)) {
-        header('Content-Type: application/json');
-        echo json_encode(['status' => 500, 'msg' => 'Error al guardar el archivo de oficio en el servidor.']);
-        exit;
-      }
-      @chmod($rutaDestinoOficio, 0644);
 
       // Resolver IDs de museos origen y destino si aplican
       $idMuseoOrigen = isset($_POST['id_museo_origen']) && (int)$_POST['id_museo_origen'] > 0 ? (int)$_POST['id_museo_origen'] : null;
@@ -5293,96 +5374,114 @@ class adminController extends Controller implements ControllerInterface
 
       $estatus = 'pendiente_aprobacion';
       $idUser = (int)(get_user('id') ?: (isset($_SESSION['user']['id']) ? $_SESSION['user']['id'] : 1));
-
-      $coleccion = isset($_POST['coleccion']) ? trim($_POST['coleccion']) : '';
-      if (empty($coleccion)) {
-        $coleccion = $pieza['coleccion'] ?? '';
-        if (empty($coleccion)) {
-          if ($tipoAcervo === 'general') $coleccion = 'Acervo General';
-          elseif ($tipoAcervo === 'arqueologico') $coleccion = 'Acervo Arqueológico';
-          elseif ($tipoAcervo === 'numismatica') $coleccion = 'Acervo Numismático';
-        }
-      }
-
-      $movData = [
-        'folio' => $folio,
-        'tipo_movimiento' => $tipoMovimiento,
-        'tipo_acervo' => $tipoAcervo,
-        'id_pieza' => $idPieza,
-        'codigo_interno_pieza' => $pieza['codigo_interno'] ?? '',
-        'titulo_pieza' => $pieza['titulo'] ?? ($pieza['nombre_titulo_pieza'] ?? ''),
-        'coleccion' => $coleccion,
-        'tipo_origen' => $tipoOrigen,
-        'lugar_origen' => $lugarOrigen,
-        'id_museo_origen' => $idMuseoOrigen,
-        'responsable_origen' => $responsableOrigen,
-        'tipo_destino' => $tipoDestino,
-        'lugar_destino' => $lugarDestino,
-        'id_museo_destino' => $idMuseoDestino,
-        'responsable_destino' => $responsableDestino,
-        'fecha_salida' => $fechaSalida,
-        'fecha_devolucion_estimada' => ($tipoMovimiento === 'prestamo') ? $fechaDevolucionEstimada : null,
-        'motivo' => $motivo,
-        'no_oficio_autorizacion' => $noOficio,
-        'archivo_oficio' => $nombreArchivoGuardado,
-        'condiciones_entrega' => $condicionesEntrega,
-        'observaciones' => $observaciones,
-        'estatus' => $estatus,
-        'id_usuario_registro' => $idUser
-      ];
+      $coleccionPost = isset($_POST['coleccion']) ? trim($_POST['coleccion']) : '';
+      $loteMovimiento = count($piezasValidadas) > 1
+        ? 'LOTE-' . date('YmdHis') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 6))
+        : null;
 
       $db = Db::connect();
       $db->beginTransaction();
 
-      $idMovimiento = PrestamosModel::addMovimiento($movData);
+      $foliosCreados = [];
+      $idsCreados = [];
 
-      if (!$idMovimiento) {
-        $db->rollBack();
-        // Eliminar archivo subido si falla el insert
-        if (file_exists($rutaDestinoOficio)) {
-          @unlink($rutaDestinoOficio);
+      foreach ($piezasValidadas as $pv) {
+        $t = $pv['tipo_acervo'];
+        $pid = $pv['id_pieza'];
+        $pieza = $pv['pieza'];
+
+        $coleccion = $coleccionPost;
+        if (empty($coleccion)) {
+          $coleccion = $pieza['coleccion'] ?? '';
+          if (empty($coleccion)) {
+            if ($t === 'general') $coleccion = 'Acervo General';
+            elseif ($t === 'arqueologico') $coleccion = 'Acervo Arqueológico';
+            elseif ($t === 'numismatica') $coleccion = 'Acervo Numismático';
+          }
         }
-        header('Content-Type: application/json');
-        echo json_encode(['status' => 500, 'msg' => 'No se pudo guardar el registro del movimiento.']);
-        exit;
+
+        $folio = PrestamosModel::generarFolio($tipoMovimiento);
+
+        $movData = [
+          'folio' => $folio,
+          'lote_movimiento' => $loteMovimiento,
+          'tipo_movimiento' => $tipoMovimiento,
+          'tipo_acervo' => $t,
+          'id_pieza' => $pid,
+          'codigo_interno_pieza' => $pieza['codigo_interno'] ?? '',
+          'titulo_pieza' => $pieza['titulo'] ?? ($pieza['nombre_titulo_pieza'] ?? ''),
+          'coleccion' => $coleccion,
+          'tipo_origen' => $tipoOrigen,
+          'lugar_origen' => $lugarOrigen,
+          'id_museo_origen' => $idMuseoOrigen,
+          'responsable_origen' => $responsableOrigen,
+          'tipo_destino' => $tipoDestino,
+          'lugar_destino' => $lugarDestino,
+          'id_museo_destino' => $idMuseoDestino,
+          'responsable_destino' => $responsableDestino,
+          'fecha_salida' => $fechaSalida,
+          'fecha_devolucion_estimada' => ($tipoMovimiento === 'prestamo') ? $fechaDevolucionEstimada : null,
+          'motivo' => $motivo,
+          'no_oficio_autorizacion' => $noOficio,
+          'archivo_oficio' => $pdfSalida['nombre'],
+          'archivo_oficio_ingreso' => $nombreArchivoIngreso,
+          'condiciones_entrega' => $condicionesEntrega,
+          'observaciones' => $observaciones,
+          'estatus' => $estatus,
+          'id_usuario_registro' => $idUser
+        ];
+
+        $idMovimiento = PrestamosModel::addMovimiento($movData);
+        if (!$idMovimiento) {
+          throw new RuntimeException('No se pudo guardar el registro del movimiento para la pieza ' . ($pieza['codigo_interno'] ?? ('#' . $pid)) . '.');
+        }
+
+        if (!empty($coleccion)) {
+          PrestamosModel::actualizarColeccionPieza($t, $pid, $coleccion);
+        }
+
+        $descAudit = sprintf(
+          'Registro de %s con folio %s para la pieza %s (Origen: %s -> Destino: %s). Pendiente de aceptación por el museo destino.',
+          ucfirst($tipoMovimiento),
+          $folio,
+          $movData['codigo_interno_pieza'],
+          $lugarOrigen,
+          $lugarDestino
+        );
+        registrar_auditoria('INSERT', 'prestamos_transferencias', $idMovimiento, $descAudit);
+
+        $foliosCreados[] = $folio;
+        $idsCreados[] = $idMovimiento;
       }
-
-      // Si se seleccionó una colección del combo box, actualizar en la base de datos la colección de la pieza
-      if (!empty($coleccion)) {
-        PrestamosModel::actualizarColeccionPieza($tipoAcervo, $idPieza, $coleccion);
-      }
-
-      // Nota institucional: La pieza no se reubica físicamente hasta que sea aceptada por el destino
-
-      // Auditoría
-      $descAudit = sprintf(
-        'Registro de %s con folio %s para la pieza %s (Origen: %s -> Destino: %s). Pendiente de aceptación por el museo destino.',
-        ucfirst($tipoMovimiento),
-        $folio,
-        $movData['codigo_interno_pieza'],
-        $lugarOrigen,
-        $lugarDestino
-      );
-      registrar_auditoria('INSERT', 'prestamos_transferencias', $idMovimiento, $descAudit);
 
       if ($db->inTransaction()) {
         $db->commit();
       }
 
+      $totalCreados = count($foliosCreados);
+      $msgExito = $totalCreados === 1
+        ? sprintf('Movimiento registrado exitosamente con folio %s en espera de aprobación por el museo de destino.', $foliosCreados[0])
+        : sprintf('Se registraron %d movimientos exitosamente (Folios: %s) en espera de aprobación por el museo de destino.', $totalCreados, implode(', ', $foliosCreados));
+
       header('Content-Type: application/json');
       echo json_encode([
         'status' => 201,
-        'msg' => sprintf('Movimiento registrado exitosamente con folio %s en espera de aprobación por el museo de destino.', $folio),
-        'folio' => $folio,
-        'id' => $idMovimiento
+        'msg'    => $msgExito,
+        'folio'  => $foliosCreados[0],
+        'folios' => $foliosCreados,
+        'id'     => $idsCreados[0],
+        'ids'    => $idsCreados,
+        'lote'   => $loteMovimiento
       ]);
     } catch (Throwable $e) {
       $db = Db::connect();
       if ($db->inTransaction()) {
         $db->rollBack();
       }
-      if (isset($rutaDestinoOficio) && file_exists($rutaDestinoOficio)) {
-        @unlink($rutaDestinoOficio);
+      foreach ($archivosGuardados as $rDel) {
+        if (is_file($rDel)) {
+          @unlink($rDel);
+        }
       }
       header('Content-Type: application/json');
       echo json_encode([
@@ -5631,175 +5730,211 @@ class adminController extends Controller implements ControllerInterface
       $condicionesDevolucion = isset($_POST['condiciones_devolucion']) ? trim($_POST['condiciones_devolucion']) : '';
       $observacionesDevolucion = isset($_POST['observaciones_devolucion']) ? trim($_POST['observaciones_devolucion']) : '';
 
-      if ($idMovimiento <= 0) {
+      // Permitir devolver 1 o varias piezas que fueron prestadas con los mismos formatos de salida e ingreso
+      $idsSolicitados = [];
+      if (!empty($_POST['ids_movimientos'])) {
+        $rawIds = is_string($_POST['ids_movimientos'])
+          ? json_decode($_POST['ids_movimientos'], true)
+          : $_POST['ids_movimientos'];
+        if (is_array($rawIds)) {
+          foreach ($rawIds as $rid) {
+            $intId = (int)$rid;
+            if ($intId > 0 && !in_array($intId, $idsSolicitados, true)) {
+              $idsSolicitados[] = $intId;
+            }
+          }
+        }
+      }
+      if (empty($idsSolicitados) && $idMovimiento > 0) {
+        $idsSolicitados[] = $idMovimiento;
+      }
+
+      if (empty($idsSolicitados)) {
         header('Content-Type: application/json');
-        echo json_encode(['status' => 400, 'msg' => 'ID de movimiento no válido.']);
+        echo json_encode(['status' => 400, 'msg' => 'Debe seleccionar al menos un préstamo válido para devolver.']);
         exit;
       }
 
-      $mov = PrestamosModel::getById($idMovimiento);
-      if (!$mov) {
+      // Cargar movimiento base para validar pertenencia al mismo lote/formatos
+      $idBase = $idMovimiento > 0 ? $idMovimiento : $idsSolicitados[0];
+      $movBase = PrestamosModel::getById($idBase);
+      if (!$movBase) {
         header('Content-Type: application/json');
         echo json_encode(['status' => 404, 'msg' => 'El movimiento especificado no existe.']);
         exit;
       }
 
-      if ($mov['tipo_movimiento'] !== 'prestamo') {
-        header('Content-Type: application/json');
-        echo json_encode(['status' => 400, 'msg' => 'Solo los préstamos temporales admiten registro de devolución.']);
-        exit;
+      $movimientosADevolver = [];
+      foreach ($idsSolicitados as $mid) {
+        $m = ($mid === (int)$movBase['id_movimiento']) ? $movBase : PrestamosModel::getById($mid);
+        if (!$m) {
+          header('Content-Type: application/json');
+          echo json_encode(['status' => 404, 'msg' => 'Uno de los movimientos seleccionados (ID #' . $mid . ') no existe.']);
+          exit;
+        }
+        if ($m['tipo_movimiento'] !== 'prestamo') {
+          header('Content-Type: application/json');
+          echo json_encode(['status' => 400, 'msg' => 'Solo los préstamos temporales admiten registro de devolución (Folio: ' . $m['folio'] . ').']);
+          exit;
+        }
+        if ($m['estatus'] !== 'activo') {
+          header('Content-Type: application/json');
+          echo json_encode(['status' => 400, 'msg' => 'El préstamo ' . $m['folio'] . ' ya no se encuentra en estatus activo.']);
+          exit;
+        }
+        if (!user_can_return_movement($m)) {
+          header('Content-Type: application/json');
+          echo json_encode([
+            'status' => 403,
+            'msg' => 'Acceso denegado. La devolución del folio ' . $m['folio'] . ' solo puede ser registrada por la sede de destino (' . ($m['lugar_destino'] ?? 'receptor') . '), no por la sede de origen.'
+          ]);
+          exit;
+        }
+        if (count($idsSolicitados) > 1 && !PrestamosModel::pertenecenAlMismoLoteFormatos($movBase, $m)) {
+          header('Content-Type: application/json');
+          echo json_encode([
+            'status' => 400,
+            'msg' => 'Solo se pueden devolver de forma conjunta piezas que fueron prestadas con los mismos formatos de salida e ingreso (Folio incompatible: ' . $m['folio'] . ').'
+          ]);
+          exit;
+        }
+        $movimientosADevolver[] = $m;
       }
 
-      if ($mov['estatus'] !== 'activo') {
-        header('Content-Type: application/json');
-        echo json_encode(['status' => 400, 'msg' => 'El préstamo ya no se encuentra en estatus activo.']);
-        exit;
-      }
-
-      if (!user_can_return_movement($mov)) {
-        header('Content-Type: application/json');
-        echo json_encode([
-          'status' => 403,
-          'msg' => 'Acceso denegado. La devolución solo puede ser registrada por la sede de destino (' . ($mov['lugar_destino'] ?? 'receptor') . '), no por la sede de origen.'
-        ]);
-        exit;
-      }
-
-      // Validar que la fecha real de devolución no sea anterior a la fecha de salida
+      // Validar que la fecha real de devolución no sea anterior a la fecha de salida de ninguna pieza seleccionada
       $fechaDevDia = substr($fechaDevolucion, 0, 10);
       if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fechaDevDia)) {
         header('Content-Type: application/json');
         echo json_encode(['status' => 400, 'msg' => 'Debe indicar una fecha real de devolución válida.']);
         exit;
       }
-      $fechaSalidaDia = !empty($mov['fecha_salida']) ? substr((string)$mov['fecha_salida'], 0, 10) : '';
-      if ($fechaSalidaDia !== '' && $fechaDevDia < $fechaSalidaDia) {
-        header('Content-Type: application/json');
-        echo json_encode([
-          'status' => 400,
-          'msg' => 'La fecha real de devolución no puede ser anterior a la fecha de salida del préstamo (' . date('d/m/Y', strtotime($fechaSalidaDia)) . ').'
-        ]);
-        exit;
-      }
-
-      // Validar carga obligatoria del oficio de devolución (únicamente PDF)
-      if (!isset($_FILES['archivo_oficio_devolucion']) || $_FILES['archivo_oficio_devolucion']['error'] !== UPLOAD_ERR_OK) {
-        header('Content-Type: application/json');
-        echo json_encode(['status' => 400, 'msg' => 'Debe adjuntar obligatoriamente el oficio de devolución en formato PDF (.pdf).']);
-        exit;
-      }
-
-      $fileOficioDev = $_FILES['archivo_oficio_devolucion'];
-      $extOficioDev = strtolower(pathinfo($fileOficioDev['name'], PATHINFO_EXTENSION));
-      if ($extOficioDev !== 'pdf') {
-        header('Content-Type: application/json');
-        echo json_encode(['status' => 400, 'msg' => 'Formato de oficio de devolución no válido. Se permiten únicamente archivos en formato PDF (.pdf).']);
-        exit;
-      }
-
-      if (class_exists('finfo')) {
-        $finfoDev = new finfo(FILEINFO_MIME_TYPE);
-        $realMimeDev = $finfoDev->file($fileOficioDev['tmp_name']);
-        if (!in_array($realMimeDev, ['application/pdf', 'application/x-pdf'], true)) {
+      foreach ($movimientosADevolver as $m) {
+        $fechaSalidaDia = !empty($m['fecha_salida']) ? substr((string)$m['fecha_salida'], 0, 10) : '';
+        if ($fechaSalidaDia !== '' && $fechaDevDia < $fechaSalidaDia) {
           header('Content-Type: application/json');
-          echo json_encode(['status' => 400, 'msg' => 'El contenido del archivo de devolución no corresponde a un documento PDF válido (.pdf).']);
+          echo json_encode([
+            'status' => 400,
+            'msg' => 'La fecha real de devolución no puede ser anterior a la fecha de salida del préstamo ' . $m['folio'] . ' (' . date('d/m/Y', strtotime($fechaSalidaDia)) . ').'
+          ]);
           exit;
         }
       }
 
-      $fhDev = @fopen($fileOficioDev['tmp_name'], 'rb');
-      $headerDev = $fhDev ? fread($fhDev, 1024) : '';
-      if ($fhDev) {
-        fclose($fhDev);
-      }
-      if ($headerDev === false || strpos($headerDev, '%PDF-') === false) {
+      // Validar y guardar AMBOS PDFs obligatorios de devolución (Formato de Salida y Formato de Ingreso)
+      $archivosDevGuardados = [];
+      if (!isset($_FILES['archivo_oficio_devolucion'])) {
         header('Content-Type: application/json');
-        echo json_encode(['status' => 400, 'msg' => 'El archivo seleccionado para devolución no es un documento PDF auténtico.']);
+        echo json_encode(['status' => 400, 'msg' => 'Debe adjuntar obligatoriamente el Formato de Salida de devolución en formato PDF (.pdf).']);
+        exit;
+      }
+      if (!isset($_FILES['archivo_oficio_devolucion_ingreso'])) {
+        header('Content-Type: application/json');
+        echo json_encode(['status' => 400, 'msg' => 'Debe adjuntar obligatoriamente el Formato de Ingreso de devolución en formato PDF (.pdf).']);
         exit;
       }
 
-      if (($fileOficioDev['size'] ?? 0) <= 0) {
+      $folioLimpioDev = preg_replace('/[^A-Za-z0-9_-]/', '_', (string)$movimientosADevolver[0]['folio']);
+      $prefijoLote = count($movimientosADevolver) > 1 ? 'lote_' : '';
+      try {
+        $pdfDevSalida = $this->validarYGuardarOficioPdf(
+          $_FILES['archivo_oficio_devolucion'],
+          'devolucion_salida_' . $prefijoLote . $folioLimpioDev,
+          'Formato de Salida (Devolución)'
+        );
+        $archivosDevGuardados[] = $pdfDevSalida['ruta'];
+
+        $pdfDevIngreso = $this->validarYGuardarOficioPdf(
+          $_FILES['archivo_oficio_devolucion_ingreso'],
+          'devolucion_ingreso_' . $prefijoLote . $folioLimpioDev,
+          'Formato de Ingreso (Devolución)'
+        );
+        $archivosDevGuardados[] = $pdfDevIngreso['ruta'];
+      } catch (InvalidArgumentException $ie) {
+        foreach ($archivosDevGuardados as $rDel) {
+          if (is_file($rDel)) @unlink($rDel);
+        }
         header('Content-Type: application/json');
-        echo json_encode(['status' => 400, 'msg' => 'El archivo PDF de devolución está vacío.']);
+        echo json_encode(['status' => 400, 'msg' => $ie->getMessage()]);
         exit;
       }
-
-      if ($fileOficioDev['size'] > 20 * 1024 * 1024) {
-        header('Content-Type: application/json');
-        echo json_encode(['status' => 400, 'msg' => 'El archivo PDF de devolución supera el tamaño máximo permitido (20 MB).']);
-        exit;
-      }
-
-      $uploadDirOficiosDev = ROOT . 'assets' . DS . 'uploads' . DS . 'oficios_movimientos' . DS;
-      if (!is_dir($uploadDirOficiosDev)) {
-        @mkdir($uploadDirOficiosDev, 0755, true);
-      }
-      $folioLimpioDev = preg_replace('/[^A-Za-z0-9_-]/', '_', (string)$mov['folio']);
-      $nombreArchivoDevGuardado = 'oficio_devolucion_' . strtolower($folioLimpioDev) . '_' . time() . '.pdf';
-      $rutaDestinoOficioDev = $uploadDirOficiosDev . $nombreArchivoDevGuardado;
-
-      if (!move_uploaded_file($fileOficioDev['tmp_name'], $rutaDestinoOficioDev)) {
-        header('Content-Type: application/json');
-        echo json_encode(['status' => 500, 'msg' => 'Error al guardar el oficio PDF de devolución en el servidor.']);
-        exit;
-      }
-      @chmod($rutaDestinoOficioDev, 0644);
-
-      // El lugar de reincorporación es inmutable y corresponde forzosamente a la sede de origen de la pieza
-      $lugarDevolucion = !empty($mov['lugar_origen']) ? $mov['lugar_origen'] : (!empty($lugarDevolucion) ? $lugarDevolucion : 'Sede de Origen');
 
       $idUser = (int)(get_user('id') ?: (isset($_SESSION['user']['id']) ? $_SESSION['user']['id'] : 1));
-
-      $obsFinal = $mov['observaciones'] ?? '';
-      if (!empty($observacionesDevolucion)) {
-        $obsFinal = trim($obsFinal . "\n[Devolución " . date('d/m/Y H:i') . "]: " . $observacionesDevolucion);
-      }
+      $marcaTiempoDev = date('d/m/Y H:i');
 
       $db = Db::connect();
       $db->beginTransaction();
 
-      $updateData = [
-        'estatus' => 'devuelto',
-        'fecha_devolucion_real' => $fechaDevolucion,
-        'lugar_devolucion' => $lugarDevolucion,
-        'no_oficio_devolucion' => !empty($noOficioDevolucion) ? $noOficioDevolucion : null,
-        'archivo_oficio_devolucion' => $nombreArchivoDevGuardado,
-        'condiciones_devolucion' => $condicionesDevolucion,
-        'observaciones' => $obsFinal,
-        'id_usuario_devolucion' => $idUser
-      ];
+      $foliosDevueltos = [];
+      $lugaresRetorno = [];
 
-      PrestamosModel::updateMovimiento($idMovimiento, $updateData);
+      foreach ($movimientosADevolver as $m) {
+        $mid = (int)$m['id_movimiento'];
+        // El lugar de reincorporación es inmutable y corresponde forzosamente a la sede de origen de la pieza
+        $lugarDevMov = !empty($m['lugar_origen']) ? $m['lugar_origen'] : (!empty($lugarDevolucion) ? $lugarDevolucion : 'Sede de Origen');
 
-      // Reincorporar pieza a su ubicación de retorno
-      PrestamosModel::actualizarUbicacionPieza($mov['tipo_acervo'], $mov['id_pieza'], $lugarDevolucion);
+        $obsFinal = $m['observaciones'] ?? '';
+        if (!empty($observacionesDevolucion)) {
+          $obsFinal = trim($obsFinal . "\n[Devolución " . $marcaTiempoDev . "]: " . $observacionesDevolucion);
+        }
 
-      // Auditoría
-      $descAudit = sprintf(
-        'Devolución de préstamo registrada para folio %s. Pieza %s reincorporada en %s (Oficio PDF: %s)',
-        $mov['folio'],
-        $mov['codigo_interno_pieza'],
-        $lugarDevolucion,
-        $nombreArchivoDevGuardado
-      );
-      registrar_auditoria('UPDATE', 'prestamos_transferencias', $idMovimiento, $descAudit);
+        $updateData = [
+          'estatus' => 'devuelto',
+          'fecha_devolucion_real' => $fechaDevolucion,
+          'lugar_devolucion' => $lugarDevMov,
+          'no_oficio_devolucion' => !empty($noOficioDevolucion) ? $noOficioDevolucion : null,
+          'archivo_oficio_devolucion' => $pdfDevSalida['nombre'],
+          'archivo_oficio_devolucion_ingreso' => $pdfDevIngreso['nombre'],
+          'condiciones_devolucion' => $condicionesDevolucion,
+          'observaciones' => $obsFinal,
+          'id_usuario_devolucion' => $idUser
+        ];
+
+        PrestamosModel::updateMovimiento($mid, $updateData);
+
+        // Reincorporar pieza a su ubicación de retorno
+        PrestamosModel::actualizarUbicacionPieza($m['tipo_acervo'], $m['id_pieza'], $lugarDevMov);
+
+        // Auditoría
+        $descAudit = sprintf(
+          'Devolución de préstamo registrada para folio %s. Pieza %s reincorporada en %s (Salida: %s | Ingreso: %s)',
+          $m['folio'],
+          $m['codigo_interno_pieza'],
+          $lugarDevMov,
+          $pdfDevSalida['nombre'],
+          $pdfDevIngreso['nombre']
+        );
+        registrar_auditoria('UPDATE', 'prestamos_transferencias', $mid, $descAudit);
+
+        $foliosDevueltos[] = $m['folio'];
+        $lugaresRetorno[$lugarDevMov] = true;
+      }
 
       if ($db->inTransaction()) {
         $db->commit();
       }
 
+      $totalDevueltas = count($foliosDevueltos);
+      $lugaresTxt = implode(', ', array_keys($lugaresRetorno));
+      $msgExito = $totalDevueltas === 1
+        ? sprintf('Devolución del préstamo %s registrada exitosamente. La pieza ha sido reincorporada a %s.', $foliosDevueltos[0], $lugaresTxt)
+        : sprintf('Devolución múltiple registrada exitosamente para %d piezas (Folios: %s). Las piezas han sido reincorporadas a %s.', $totalDevueltas, implode(', ', $foliosDevueltos), $lugaresTxt);
+
       header('Content-Type: application/json');
       echo json_encode([
         'status' => 200,
-        'msg' => sprintf('Devolución del préstamo %s registrada exitosamente. La pieza ha sido reincorporada a %s.', $mov['folio'], $lugarDevolucion)
+        'msg'    => $msgExito,
+        'folios' => $foliosDevueltos,
+        'total'  => $totalDevueltas
       ]);
     } catch (Throwable $e) {
       $db = Db::connect();
       if ($db->inTransaction()) {
         $db->rollBack();
       }
-      if (isset($rutaDestinoOficioDev) && is_file($rutaDestinoOficioDev)) {
-        @unlink($rutaDestinoOficioDev);
+      if (!empty($archivosDevGuardados)) {
+        foreach ($archivosDevGuardados as $rDel) {
+          if (is_file($rDel)) @unlink($rDel);
+        }
       }
       header('Content-Type: application/json');
       echo json_encode([
@@ -5859,6 +5994,11 @@ class adminController extends Controller implements ControllerInterface
           exit;
         }
       }
+
+      // Incluir préstamos activos del mismo lote/formatos (para devolución conjunta)
+      $mov['piezas_lote_activas'] = ($mov['tipo_movimiento'] === 'prestamo' && $mov['estatus'] === 'activo')
+        ? PrestamosModel::getPrestamosMismoLoteActivos($mov)
+        : [];
 
       header('Content-Type: application/json');
       echo json_encode([
@@ -6201,9 +6341,9 @@ class adminController extends Controller implements ControllerInterface
 
   public function restauracion()
   {
-    if (!user_can_view_acervo()) {
+    if (!user_can_access_restauracion()) {
       Flasher::error('Acceso denegado. No cuenta con permisos para consultar el módulo de restauración.');
-      Redirect::to('admin');
+      Redirect::to(user_can_view_acervo() ? 'admin/acervo' : 'admin');
       exit;
     }
 
@@ -6217,11 +6357,19 @@ class adminController extends Controller implements ControllerInterface
       }
     }
 
-    $canGestionar = is_admin_user() || user_can_edit_acervo();
+    $canRegistrar = user_can_register_restauracion();
+    $canNotas     = user_can_add_notas_restauracion();
+    $canFinalizar = user_can_finish_restauracion();
+    $canCancelar  = user_can_cancel_restauracion();
+    $canGestionar = $canRegistrar || $canNotas || $canFinalizar || $canCancelar;
 
     $this->setTitle('Restauración de Acervo');
     $this->addToData('slug', 'restauracion');
     $this->addToData('can_gestionar', $canGestionar);
+    $this->addToData('can_registrar_restauracion', $canRegistrar);
+    $this->addToData('can_notas_restauracion', $canNotas);
+    $this->addToData('can_finalizar_restauracion', $canFinalizar);
+    $this->addToData('can_cancelar_restauracion', $canCancelar);
     $this->addToData('estados_finalizacion', $estadosFinalizacion);
     $this->addToData('is_super_admin', is_super_admin());
     $this->addToData('user_museum_name', get_user_museum_name());
@@ -6232,7 +6380,7 @@ class adminController extends Controller implements ControllerInterface
   public function get_restauracion_data()
   {
     header('Content-Type: application/json');
-    if (!user_can_view_acervo()) {
+    if (!user_can_access_restauracion()) {
       echo json_encode(['status' => 403, 'msg' => 'Acceso denegado.']);
       exit;
     }
@@ -6268,7 +6416,7 @@ class adminController extends Controller implements ControllerInterface
   public function get_restauracion_detalle()
   {
     header('Content-Type: application/json');
-    if (!user_can_view_acervo()) {
+    if (!user_can_access_restauracion()) {
       echo json_encode(['status' => 403, 'msg' => 'Acceso denegado.']);
       exit;
     }
@@ -6297,7 +6445,7 @@ class adminController extends Controller implements ControllerInterface
   public function buscar_piezas_para_restauracion()
   {
     header('Content-Type: application/json');
-    if (!user_can_view_acervo()) {
+    if (!user_can_register_restauracion()) {
       echo json_encode(['status' => 403, 'msg' => 'Acceso denegado.']);
       exit;
     }
@@ -6325,8 +6473,8 @@ class adminController extends Controller implements ControllerInterface
   public function post_crear_restauracion()
   {
     header('Content-Type: application/json');
-    if (!is_admin_user() && !user_can_edit_acervo()) {
-      echo json_encode(['status' => 403, 'msg' => 'No cuenta con permisos para ingresar piezas a restauración.']);
+    if (!user_can_register_restauracion()) {
+      echo json_encode(['status' => 403, 'msg' => 'No cuenta con permisos para enviar piezas a restauración.']);
       exit;
     }
 
@@ -6345,11 +6493,6 @@ class adminController extends Controller implements ControllerInterface
 
       if (!in_array($tipoAcervo, ['general', 'arqueologico', 'numismatica'], true) || $idPieza <= 0) {
         echo json_encode(['status' => 400, 'msg' => 'Debe seleccionar una pieza válida del catálogo.']);
-        exit;
-      }
-
-      if (!is_admin_user() && !user_can_edit_acervo($tipoAcervo)) {
-        echo json_encode(['status' => 403, 'msg' => 'No cuenta con permisos para modificar piezas de este tipo de acervo.']);
         exit;
       }
 
@@ -6403,8 +6546,8 @@ class adminController extends Controller implements ControllerInterface
   public function post_agregar_nota_restauracion()
   {
     header('Content-Type: application/json');
-    if (!is_admin_user() && !user_can_edit_acervo()) {
-      echo json_encode(['status' => 403, 'msg' => 'No cuenta con permisos para registrar notas u observaciones.']);
+    if (!user_can_add_notas_restauracion()) {
+      echo json_encode(['status' => 403, 'msg' => 'No cuenta con permisos para registrar notas u observaciones en restauración.']);
       exit;
     }
 
@@ -6475,7 +6618,7 @@ class adminController extends Controller implements ControllerInterface
   public function post_finalizar_restauracion()
   {
     header('Content-Type: application/json');
-    if (!is_admin_user() && !user_can_edit_acervo()) {
+    if (!user_can_finish_restauracion()) {
       echo json_encode(['status' => 403, 'msg' => 'No cuenta con permisos para finalizar procesos de restauración.']);
       exit;
     }
@@ -6512,10 +6655,11 @@ class adminController extends Controller implements ControllerInterface
         exit;
       }
 
-      $documentoPdf = null;
-      if (isset($_FILES['documento_pdf']) && $_FILES['documento_pdf']['error'] !== UPLOAD_ERR_NO_FILE) {
-        $documentoPdf = procesar_documento_pdf_seguro($_FILES['documento_pdf'], 'documentos_restauracion');
+      if (!isset($_FILES['documento_pdf']) || $_FILES['documento_pdf']['error'] === UPLOAD_ERR_NO_FILE) {
+        echo json_encode(['status' => 400, 'msg' => 'Debe adjuntar obligatoriamente el informe o dictamen final en formato PDF (.pdf) para finalizar la restauración.']);
+        exit;
       }
+      $documentoPdf = procesar_documento_pdf_seguro($_FILES['documento_pdf'], 'documentos_restauracion');
 
       RestauracionModel::finalizar($idRest, $estadoPosterior, $observaciones, null, null, true, $documentoPdf);
       $meta = RestauracionModel::getTablaMeta($detalle['tipo_acervo']);
@@ -6540,7 +6684,7 @@ class adminController extends Controller implements ControllerInterface
   public function post_cancelar_restauracion()
   {
     header('Content-Type: application/json');
-    if (!is_admin_user() && !user_can_edit_acervo()) {
+    if (!user_can_cancel_restauracion()) {
       echo json_encode(['status' => 403, 'msg' => 'No cuenta con permisos para cancelar procesos de restauración.']);
       exit;
     }
@@ -6589,8 +6733,8 @@ class adminController extends Controller implements ControllerInterface
   public function post_completar_datos_restauracion()
   {
     header('Content-Type: application/json');
-    if (!is_admin_user() && !user_can_edit_acervo()) {
-      echo json_encode(['status' => 403, 'msg' => 'No cuenta con permisos para editar los datos de restauración.']);
+    if (!user_can_register_restauracion()) {
+      echo json_encode(['status' => 403, 'msg' => 'No cuenta con permisos para completar los datos iniciales de restauración.']);
       exit;
     }
 
@@ -6650,6 +6794,49 @@ class adminController extends Controller implements ControllerInterface
     } catch (Throwable $e) {
       echo json_encode(['status' => 400, 'msg' => $e->getMessage()]);
     }
+    exit;
+  }
+
+  public function descargar_formato_restauracion()
+  {
+    if (!user_can_access_restauracion()) {
+      Flasher::error('Acceso denegado.');
+      Redirect::to('admin');
+      exit;
+    }
+
+    $tipo = isset($_GET['tipo']) ? strtolower(trim((string)$_GET['tipo'])) : '';
+    $formatos = [
+      'externa' => [
+        'ruta'   => ROOT . 'boveda' . DS . 'FORMATO VERIFICACIÓN EXTERNA (1).pdf',
+        'nombre' => 'FORMATO_VERIFICACION_EXTERNA.pdf'
+      ],
+      'interna' => [
+        'ruta'   => ROOT . 'boveda' . DS . 'FORMATO VERIFICACIÓN INTERNA.pdf',
+        'nombre' => 'FORMATO_VERIFICACION_INTERNA.pdf'
+      ]
+    ];
+
+    if (!isset($formatos[$tipo]) || !is_file($formatos[$tipo]['ruta'])) {
+      http_response_code(404);
+      header('Content-Type: text/plain; charset=utf-8');
+      echo 'El formato PDF solicitado no fue encontrado en el servidor.';
+      exit;
+    }
+
+    $ruta = $formatos[$tipo]['ruta'];
+    $nombre = $formatos[$tipo]['nombre'];
+
+    while (ob_get_level() > 0) {
+      ob_end_clean();
+    }
+
+    header('Content-Type: application/pdf');
+    header('Content-Disposition: attachment; filename="' . $nombre . '"');
+    header('Content-Length: ' . filesize($ruta));
+    header('Cache-Control: private, max-age=0, must-revalidate');
+    header('Pragma: public');
+    readfile($ruta);
     exit;
   }
 

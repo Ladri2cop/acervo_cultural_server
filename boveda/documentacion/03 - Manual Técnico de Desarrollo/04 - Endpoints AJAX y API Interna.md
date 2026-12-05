@@ -2,7 +2,7 @@
 title: Endpoints AJAX y API Interna
 type: technical
 project: SIPAC - Sistema de Inventario Para el Acervo Cultural
-date: 2026-12-02
+date: 2026-12-04
 tags:
   - ajax
   - api
@@ -35,7 +35,7 @@ Las respuestas de la API utilizan el tipo MIME `application/json; charset=UTF-8`
 - `401 Unauthorized`: Sesión expirada o no autenticada.
 - `403 Forbidden`: Permisos insuficientes (RBAC) para el recurso solicitado.
 - `404 Not Found`: Registro patrimonial o movimiento inexistente.
-- `409 Conflict`: Conflicto de exclusividad (por ejemplo, intentar registrar o aceptar un préstamo/transferencia para una pieza que ya tiene un movimiento `activo` o `pendiente_aprobacion`).
+- `409 Conflict`: Conflicto de exclusividad de custodia (intentar prestar/transferir una pieza con movimiento vigente o en restauración, o enviar a restauración una pieza con préstamo activo/pendiente).
 - `500 Internal Error`: Excepción de base de datos o fallo de servidor.
 
 ---
@@ -169,13 +169,19 @@ sequenceDiagram
 - **Payload**: `id=12&tipo_acervo=general&csrf=...`
 - **Seguridad**: Valida `check_museo_tenancy()` para evitar IDOR; ejecuta transacción atómica con `Db::query()` y registra auditoría.
 
-### 3.4. Solicitar Cambios (Devolución a Capturista)
+### 3.4. Solicitar Cambios (Devolución a Capturista con Campos Marcados)
 - **Ruta**: `POST /admin/solicitar_cambios_pieza`
 - **Payload**:
   - `id`: `12`
   - `tipo_acervo`: `general`
   - `observaciones`: `"Corregir las medidas de profundidad y verificar la técnica."`
-- **Efecto**: Guarda snapshot en `datos_anteriores_edicion`, pasa el estatus a `cambios_solicitados` y valida permisos territoriales con `check_museo_tenancy()`.
+  - `campos_marcados` *(JSON opcional)*: Arreglo de `{ campo, etiqueta, nota }` con los campos específicos señalados desde *Ver Expediente* o el selector del modal.
+- **Efecto**: Guarda snapshot en `datos_anteriores_edicion`, persiste `campos_cambios_solicitados` (bloqueando el reenvío en edición hasta que todos los campos marcados sean efectivamente modificados), pasa el estatus a `cambios_solicitados` y valida `check_museo_tenancy()`.
+
+### 3.4.1. Detalle de Expediente y Comparativo de Cambios
+- **Ruta**: `GET /admin/get_pieza_detalle_revision`
+- **Parámetros Query**: `tipo` (`general` | `arqueologico` | `numismatica`), `id`.
+- **Respuesta**: Ficha completa de la pieza (incluyendo `documento_respaldo_url`, `es_sicopa`, `campos_cambios_lista`, `solicitud_restauracion_pendiente`, `ya_en_restauracion`) y el arreglo `cambios_realizados` calculado mediante `calcularCambiosEdicion()` excluyendo metadatos internos (`creador_email`, etc.).
 
 ### 3.5. Rechazar Pieza
 - **Ruta**: `POST /admin/rechazar_pieza`
@@ -191,34 +197,42 @@ sequenceDiagram
 - **Payload**: `tipo_acervo=general&q=Velasco`
 - **Respuesta**: Lista de coincidencias con ID, código interno, título y ubicación actual para alimentar el combo Select2.
 
-### 4.2. Registro de Nuevo Movimiento
+### 4.2. Registro de Nuevo Movimiento (Individual o Múltiple)
 - **Ruta**: `POST /admin/post_crear_movimiento` (`multipart/form-data`)
 - **Permiso**: `registrar_prestamo_transferencia` (ID 28).
 - **Payload Form**:
   - `tipo_movimiento`: `prestamo` | `transferencia`
-  - `tipo_acervo`: `general` | `arqueologico` | `numismatica`
-  - `id_pieza`: `12`
-  - `coleccion`: Nombre oficial de colección (sincronizado automáticamente en la ficha de la pieza)
+  - `piezas` *(JSON array)*: Lista de 1 o más objetos `[{ "tipo_acervo": "general", "id_pieza": 12 }, ...]` (con compatibilidad hacia atrás para `tipo_acervo` + `id_pieza`).
+  - `coleccion`: Nombre oficial de colección (sincronizado automáticamente en cada pieza)
   - `lugar_origen`, `responsable_origen`, `lugar_destino`, `responsable_destino`
-  - `fecha_salida`, `fecha_devolucion_estimada` (requerida si es préstamo)
+  - `fecha_salida`, `fecha_devolucion_estimada` (requerida si es préstamo; `>= fecha_salida`)
   - `motivo`, `no_oficio_autorizacion`, `condiciones_entrega`
-  - `archivo_oficio` *(archivo obligatorio: `.pdf`, `.doc`, `.docx`, `.jpg`, `.png`, máx. 20 MB)*
-- **Respuesta `409 Conflict`**: Si la pieza ya cuenta con un movimiento `pendiente_aprobacion` o `activo`.
+  - **Archivos estrictamente PDF** (`.pdf`, MIME `application/pdf`, firma `%PDF-`, máx. 20 MB):
+    - Si es **Préstamo**: `archivo_oficio` (**Formato de Salida PDF**, obligatorio) y `archivo_oficio_ingreso` (**Formato de Ingreso PDF**, obligatorio).
+    - Si es **Transferencia**: únicamente `archivo_oficio` (**Oficio de Transferencia PDF**, obligatorio).
+- **Respuesta `201 Created`**: Devuelve `folios[]`, `ids[]` y `lote` (`lote_movimiento` cuando son 2+ piezas).
+- **Respuesta `409 Conflict`**: Si alguna pieza tiene un movimiento `pendiente_aprobacion`/`activo` o se encuentra `En Restauración`.
 
 ### 4.2.1. Dictamen de Movimiento (Aceptar / Declinar)
 - **Rutas**: `POST /admin/post_aceptar_movimiento` y `POST /admin/post_declinar_movimiento`
 - **Permiso**: `dictaminar_prestamo_transferencia` (ID 29) + validación de sede receptora (`id_museo_destino`) o Super Administrador.
 - **Efectos**: Aceptar actualiza el estatus a `activo` o `completada` y traslada la ubicación física; declinar exige `motivo_declinacion` y marca estatus `declinado`.
 
-### 4.3. Registro de Retorno (Devolución)
-- **Ruta**: `POST /admin/post_devolver_prestamo`
+### 4.3. Registro de Retorno (Devolución Individual o por Lote)
+- **Ruta**: `POST /admin/post_devolver_prestamo` (`multipart/form-data`)
+- **Permiso**: `devolver_prestamo` (ID 30) + `user_can_return_movement()` (exclusivo de la sede destino o Super Administrador).
 - **Payload**:
-  - `id_movimiento`: `45`
-  - `condiciones_devolucion`: `"Pieza recibida íntegra, sin alteraciones"`
-  - `lugar_devolucion`: `"Bóveda Central de Toluca"`
+  - `id_movimiento`: ID base del préstamo.
+  - `ids_movimientos` *(JSON array opcional)*: Lista de IDs de préstamos activos pertenecientes al mismo lote/formatos de salida e ingreso para devolución conjunta en una sola transacción.
+  - `fecha_devolucion_real`: Validada `>= fecha_salida` de todas las piezas seleccionadas.
+  - `condiciones_devolucion`: **Condiciones Físicas de Entrega** (obligatorio).
+  - `no_oficio_devolucion`, `observaciones_devolucion` (opcionales).
+  - `archivo_oficio_devolucion`: **Formato de Salida — Devolución (PDF)** (obligatorio).
+  - `archivo_oficio_devolucion_ingreso`: **Formato de Ingreso — Devolución (PDF)** (obligatorio).
 
 ### 4.4. Cancelación de Movimiento
 - **Ruta**: `POST /admin/post_cancelar_movimiento`
+- **Permiso**: `cancelar_prestamo_transferencia` (ID 31) para movimientos en `pendiente_aprobacion`. Para movimientos ya aceptados (`activo`), restringido exclusivamente a **Super Administrador** (`HTTP 403` para otros roles).
 - **Payload**: `id_movimiento=45&motivo_cancelacion="Suspensión del evento por remodelación del recinto destino"`
 
 ### 4.5. Búsqueda de Piezas Disponibles para Movimiento
@@ -347,7 +361,24 @@ sequenceDiagram
 
 ---
 
-## 7. Referencias Cruzadas
+## 7. Endpoints del Módulo de Restauración de Acervo
+
+| Ruta | Método | Permiso Requerido | Descripción |
+| :--- | :---: | :--- | :--- |
+| `/admin/get_restauracion_data` | `GET` | `user_can_access_restauracion()` | Listado paginado (`page`, `per_page`), filtros (`tipo_acervo`, `estatus`, `search`) y KPIs de restauración. |
+| `/admin/get_restauracion_detalle` | `GET` | `user_can_access_restauracion()` | Detalle del folio, notas actuales e historial de folios previos de la misma pieza. |
+| `/admin/buscar_piezas_para_restauracion` | `GET` | `registrar_restauracion` | Buscador de piezas elegibles (bloquea piezas ya en restauración o con préstamo vigente). |
+| `/admin/post_crear_restauracion` | `POST` | `registrar_restauracion` | Crea solicitud en `pendiente_revision` con **Oficio / Dictamen inicial PDF obligatorio** y la turna a Revisión de Acervo. |
+| `/admin/post_completar_datos_restauracion` | `POST` | `registrar_restauracion` | Completa Responsable/Taller, Fecha estimada (`>= fecha_ingreso`) y Dictamen inicial PDF obligatorio cuando ingresó desde Acervo. |
+| `/admin/post_agregar_nota_restauracion` | `POST` | `notas_restauracion` | Registra una nota técnica/avance en `restauracion_notas` (PDF opcional; bloqueado si está `pendiente_revision` o faltan datos iniciales). |
+| `/admin/post_finalizar_restauracion` | `POST` | `finalizar_restauracion` | Concluye el proceso, actualiza `estado_conservacion` y exige **Dictamen Final en PDF obligatorio**. |
+| `/admin/post_cancelar_restauracion` | `POST` | `cancelar_restauracion` | Cancela un proceso activo o pendiente y restituye el `estado_anterior` de la pieza. |
+| `/admin/descargar_formato_restauracion` | `GET` | `user_can_access_restauracion()` | Descarga autenticada de `FORMATO_VERIFICACION_INTERNA.pdf` (`tipo=interna`) o `FORMATO_VERIFICACION_EXTERNA.pdf` (`tipo=externa`). |
+
+---
+
+## 8. Referencias Cruzadas
+- Manual operativo de restauración: [[09 - Gestión de Restauración de Acervo]]
 - Manual operativo de importación: [[08 - Importador Masivo de Acervo por Excel y CSV]]
 - Conoce los scripts que invocan estos servicios: [[05 - Componentes Frontend, Estilos CSS y JavaScript]]
 - Revisa el controlador backend en: [[01 - Controladores y Flujo de Peticiones]]

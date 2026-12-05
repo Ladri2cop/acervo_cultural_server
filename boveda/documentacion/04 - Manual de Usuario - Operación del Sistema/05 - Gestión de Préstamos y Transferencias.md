@@ -2,7 +2,7 @@
 title: Gestión de Préstamos y Transferencias
 type: user-guide
 project: Sistema de Gestión de Acervo Cultural
-date: 2026-12-01
+date: 2026-12-04
 tags:
   - prestamos
   - transferencias
@@ -38,17 +38,20 @@ Para registrar una salida de obra:
 
 ```mermaid
 flowchart TD
-    M1["1. Elegir Tipo de Movimiento (Préstamo o Transferencia)"] --> M2["2. Seleccionar Pieza Cultural Aprobada"]
-    M2 --> M3["3. Sede de Origen (Recinto y Custodio de Entrega)"]
+    M1["1. Elegir Tipo (Préstamo o Transferencia)"] --> M2["2. Seleccionar 1 o más Piezas Aprobadas"]
+    M2 --> M3["3. Sede de Origen (Recinto y Custodio)"]
     M3 --> M4["4. Sede de Destino (Museo Receptor y Responsable)"]
-    M4 --> M5["5. Fechas, Motivo y Datos Administrativos"]
-    M5 --> M6["6. Carga Obligatoria del Oficio Digital (.pdf, .doc, .jpg, .png)"]
-    M6 --> Fin["Guardar -> Estatus: Pendiente de Aprobación"]
+    M4 --> M5["5. Fechas, Motivo y Condiciones"]
+    M5 --> M6{"6. Documentación PDF Obligatoria"}
+    M6 -- Préstamo --> P2["Formato de Salida (PDF) + Formato de Ingreso (PDF)"]
+    M6 -- Transferencia --> T1["Oficio de Transferencia (PDF)"]
+    P2 --> Fin["Guardar -> Folios Correlativos + Estatus: Pendiente"]
+    T1 --> Fin
 ```
 
 ### Campos Obligatorios y Documentación:
 - **Tipo de Movimiento**: *Préstamo Temporal* (requiere fecha estimada de retorno) o *Transferencia Definitiva*.
-- **Pieza a Movilizar**: Buscador interactivo por código interno o título. Solo se despliegan obras en estatus de revisión **Aprobado**.
+- **Selección Múltiple de Piezas**: El buscador interactivo permite agregar **1 o más piezas aprobadas simultáneamente** en una sola solicitud (bloqueando automáticamente piezas con movimiento activo/pendiente o en proceso de restauración). Cada pieza recibe su propio folio correlativo (`PRE-YYYY-XXXX` / `TRA-YYYY-XXXX`), quedando vinculadas bajo el mismo `lote_movimiento`.
 - **Colección a la que pertenece la pieza (Combo Box Dinámico Organizado por Secciones)**:
   - Se despliega un **combo box estructurado en secciones (`<optgroup>`)** sincronizado desde la tabla `colecciones` vía `PrestamosModel::getColeccionesDisponibles()`:
     - **`Colecciones`**: 28 colecciones patrimoniales ordenadas alfabéticamente (*Alfarería* a *Virreinal*), con los siglos clasificados en riguroso orden cronológico ascendente (*Siglo XV* $\rightarrow$ *Siglo XVI* $\rightarrow$ *Siglo XVII* $\rightarrow$ *Siglo XVIII* $\rightarrow$ *Siglo XIX* $\rightarrow$ *Siglo XX*).
@@ -59,8 +62,10 @@ flowchart TD
   - **Sincronización Automática en Base de Datos**: Al registrar o autorizar el movimiento con la colección seleccionada del combo box, el sistema actualiza de inmediato la columna `coleccion` en la ficha de la pieza (`acervo_general`, `acervo_arqueologico` o `acervo_numismatica`), asegurando su clasificación definitiva en el catálogo patrimonial.
 - **Sede de Origen**: Recinto actual y funcionario que entrega. Se autocompleta con el recinto de la pieza.
 - **Sede de Destino**: Museo o recinto que recibirá la obra. Al elegir un museo registrado, el sistema asocia automáticamente la entidad receptora.
-- **Fechas**: Fecha de salida y fecha estimada de devolución (para préstamos).
-- **Oficio Digital Adjunto (OBLIGATORIO)**: Se debe adjuntar el archivo digital escaneado del oficio o memorándum de autorización (.pdf, .doc, .docx, .jpg o .png, máx. 20MB).
+- **Fechas**: Fecha de salida y fecha estimada de devolución (para préstamos, validada `>= fecha_salida`).
+- **Documentación Digital Obligatoria (Estrictamente PDF `.pdf`, máx. 20 MB)**:
+  - **En Préstamo Temporal**: exige dos archivos obligatorios — **Formato de Salida (PDF)** y **Formato de Ingreso (PDF)**.
+  - **En Transferencia Definitiva**: oculta el campo de ingreso y exige únicamente un archivo — **Oficio de Transferencia (PDF)**.
 - **Motivo y Condiciones**: Justificación del traslado y dictamen de estado de conservación al embalar.
 
 3. Al presionar **"Confirmar y Registrar Movimiento"**, el sistema genera el folio (`PRE-2026-XXXX` o `TRA-2026-XXXX`) y asigna el estatus **"Pendiente de Aprobación"** (badge amarillo).
@@ -89,15 +94,23 @@ Cuando el museo receptor recibe la notificación de un movimiento pendiente:
 
 ---
 
-## 4. Retorno e Inspección de la Pieza (Registrar Devolución)
+## 4. Retorno e Inspección de Piezas (Registrar Devolución Individual o por Lote)
 
-Para préstamos temporales activos que regresan a su sede original:
+Para préstamos temporales activos que regresan a su sede original (**acción exclusiva de la sede de destino o Super Administrador**):
 
 1. En la tabla de movimientos, despliega el menú de acciones y selecciona **"Registrar Devolución"**.
-2. Captura la **Fecha Real de Devolución** y las **Condiciones Físicas al Recibir** (verificando que no existan deterioros durante la estancia externa).
+2. **Devolución Múltiple por Lote**: Si la pieza pertenece a un préstamo de 2 o más piezas que compartieron los mismos formatos de salida e ingreso, el modal despliega automáticamente la lista de todas las piezas activas del grupo **marcadas por defecto** (con botones rápidos **"Seleccionar todas"** y **"Solo esta pieza"** para devoluciones parciales).
+3. Captura los datos obligatorios de retorno:
+   - **Fecha Real de Devolución**: Validada para que **nunca sea anterior a la fecha de salida** del préstamo (o a la fecha de salida más reciente entre las piezas marcadas).
+   - **Formato de Salida — Devolución (PDF) \*** y **Formato de Ingreso — Devolución (PDF) \***: ambos archivos estrictamente `.pdf` (máx. 20 MB), que se asociarán a todas las piezas devueltas.
+   - **Condiciones Físicas de Entrega \***: Descripción del estado físico de entrega de la(s) pieza(s).
    > [!IMPORTANT]
-   > El **Lugar de Reincorporación** permanece **bloqueado de forma fija e inmutable** con la sede de origen de la pieza (`readonly`), impidiendo cualquier desvío y garantizando normativamente que la obra retorne con exactitud a su recinto de custodia original.
-3. Al confirmar, el estatus pasa a **"Devuelto"** (badge verde) y la obra se reincorpora físicamente a su recinto de origen.
+   > El **Lugar de Reincorporación** permanece **bloqueado de forma fija e inmutable** con la sede de origen de cada pieza (`readonly`), garantizando normativamente que cada obra retorne a su recinto de custodia original.
+4. Al confirmar, el estatus de todas las piezas seleccionadas pasa a **"Devuelto"** (badge verde) y se reincorporan físicamente a su recinto de origen en una sola transacción.
+
+### Política de Cancelación de Movimientos
+- **Solicitudes pendientes (`pendiente_aprobacion`)**: Pueden cancelarse por usuarios con el permiso `cancelar_prestamo_transferencia`.
+- **Préstamos ya aceptados (`activo`)**: No pueden ser cancelados por administradores regulares; **únicamente un Super Administrador** puede cancelar un préstamo activo.
 
 ---
 

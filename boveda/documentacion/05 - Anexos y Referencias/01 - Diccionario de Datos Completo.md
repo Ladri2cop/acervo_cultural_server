@@ -2,7 +2,7 @@
 title: Diccionario de Datos Completo
 type: reference
 project: SIPAC - Sistema de Inventario Para el Acervo Cultural
-date: 2026-12-02
+date: 2026-12-04
 tags:
   - diccionario-datos
   - base-de-datos
@@ -30,6 +30,8 @@ Almacena el inventario de artes plásticas, visuales y bienes artísticos mueble
 | `medidas` | `varchar(1000)`| SÍ | `NULL` | | Medidas tridimensionales (Alto, Ancho, Profundidad, Peso). |
 | `materia` | `varchar(255)` | SÍ | `NULL` | | *(En desuso)* Reemplazado por campo `material`. |
 | `fotografia` | `varchar(255)` | SÍ | `NULL` | | Ruta de almacenamiento de la imagen en servidor. |
+| `documento_respaldo` | `varchar(255)` | SÍ | `NULL` | | Ruta relativa del documento de respaldo en PDF (`documentos_acervo/...`). |
+| `es_sicopa` | `tinyint(1)` | NO | `0` | | Control patrimonial: `0` = Control Interno, `1` = SICOPA. |
 | `autor` | `varchar(255)` | SÍ | `NULL` | | Autor, pintor, escultor o taller asignado. |
 | `anio` | `varchar(50)` | SÍ | `NULL` | | Año de manufactura o siglo estimado. |
 | `epoca` | `varchar(255)` | SÍ | `NULL` | | Periodo histórico o corriente estilística. |
@@ -48,6 +50,7 @@ Almacena el inventario de artes plásticas, visuales y bienes artísticos mueble
 | `status` | `tinyint(1)` | SÍ | `1` | | Estatus lógico: `1` Activa, `0` Eliminada/Baja. |
 | `estatus_revision` | `enum(...)` | NO | `'aprobado'` | | `'aprobado'`, `'pendiente'`, `'cambios_solicitados'`, `'rechazado'`. |
 | `observacion_revision` | `text` | SÍ | `NULL` | | Retroalimentación del revisor si solicitó cambios o rechazó. |
+| `campos_cambios_solicitados` | `text` | SÍ | `NULL` | | JSON con los campos marcados para corrección y sus notas. |
 | `id_usuario_revisor` | `int` | SÍ | `NULL` | | ID del usuario administrador que evaluó la pieza. |
 | `fecha_revision` | `datetime` | SÍ | `NULL` | | Fecha y hora en que se dictaminó la revisión. |
 | `id_usuario_creador` | `int` | SÍ | `NULL` | | ID del usuario capturista que dio de alta la pieza. |
@@ -70,6 +73,8 @@ Inventario de bienes culturales de carácter mesoamericano e histórico registra
 | `otros` | `varchar(255)` | SÍ | `NULL` | | Registros o claves accesorias. |
 | `nombre_titulo_pieza`| `varchar(255)`| SÍ | `NULL` | | Nombre o tipología (ej. Cajete trípode policromado). |
 | `fotografia` | `varchar(255)` | SÍ | `NULL` | | Nombre de archivo de imagen en `/assets/uploads/`. |
+| `documento_respaldo` | `varchar(255)` | SÍ | `NULL` | | Ruta relativa del documento de respaldo en PDF (`documentos_acervo/...`). |
+| `es_sicopa` | `tinyint(1)` | NO | `0` | | Control patrimonial: `0` = Control Interno, `1` = SICOPA. |
 | `numero_pieza_por_lote`| `varchar(255)`| SÍ | `NULL` | | Consecutivo de pieza si pertenece a ofrenda. |
 | `epoca` | `varchar(255)` | SÍ | `NULL` | | Horizonte cultural (Preclásico, Clásico, Posclásico). |
 | `procedencia` | `varchar(255)` | SÍ | `NULL` | | Sitio arqueológico, municipio o yacimiento de origen. |
@@ -108,6 +113,8 @@ Inventario de monedas coloniales, conmemorativas, fichas y medallas.
 | `codigo_interno` | `varchar(255)` | SÍ | `NULL` | | Clave de control institucional. |
 | `no_inventario` | `varchar(255)` | SÍ | `NULL` | | Folio oficial de inventario de bienes muebles. |
 | `fotografia` | `varchar(255)` | SÍ | `NULL` | | Nombre de archivo de fotografía en `/assets/uploads/`. |
+| `documento_respaldo` | `varchar(255)` | SÍ | `NULL` | | Ruta relativa del documento de respaldo en PDF (`documentos_acervo/...`). |
+| `es_sicopa` | `tinyint(1)` | NO | `0` | | Control patrimonial: `0` = Control Interno, `1` = SICOPA. |
 | `tipo_obra` | `varchar(255)` | SÍ | `NULL` | | Moneda, medalla conmemorativa, ficha, billete. |
 | `ensayador` | `varchar(50)` | SÍ | `NULL` | | Siglas o nombre del ensayador oficial de la ceca. |
 | `denominacion` | `varchar(255)` | SÍ | `NULL` | | Valor nominal histórico (ej. 8 Reales, 1 Escudo, 1 Peso). |
@@ -143,6 +150,7 @@ Registro jurídico y de movilidad física de obras del patrimonio.
 | :--- | :--- | :---: | :---: | :---: | :--- |
 | `id_movimiento` | `int` | NO | *Auto Inc* | **PRI** | Identificador primario del movimiento. |
 | `folio` | `varchar(50)` | NO | *(Ninguno)* | **UNI** | Folio único institucional (`PRE-YYYY-XXXX` o `TRA-YYYY-XXXX`). |
+| `lote_movimiento` | `varchar(60)` | SÍ | `NULL` | MUL | Identificador compartido entre piezas registradas en un mismo movimiento múltiple (`LOTE-YYYYMMDDHHMMSS-XXXXXX`). |
 | `tipo_movimiento` | `enum(...)` | NO | *(Ninguno)* | | `'prestamo'`, `'transferencia'`. |
 | `tipo_acervo` | `varchar(50)` | NO | *(Ninguno)* | MUL | Discriminador: `'general'`, `'arqueologico'`, `'numismatica'`. |
 | `id_pieza` | `int` | NO | *(Ninguno)* | MUL | ID de la pieza en su respectiva tabla de acervo. |
@@ -162,7 +170,11 @@ Registro jurídico y de movilidad física de obras del patrimonio.
 | `fecha_devolucion_real`| `datetime` | SÍ | `NULL` | | Fecha y hora en que se consuma el retorno físico. |
 | `motivo` | `text` | NO | *(Ninguno)* | | Causa de la movilidad (Exposición, restauración, etc.). |
 | `no_oficio_autorizacion`| `varchar(150)`| SÍ | `NULL` | | Número de oficio de autorización de la Secretaría. |
-| `archivo_oficio` | `varchar(255)` | SÍ | `NULL` | | Archivo digital del oficio en `assets/uploads/oficios_movimientos/`. |
+| `archivo_oficio` | `varchar(255)` | SÍ | `NULL` | | PDF de **Formato de Salida** (préstamo) u **Oficio de Transferencia** (transferencia) en `assets/uploads/oficios_movimientos/`. |
+| `archivo_oficio_ingreso` | `varchar(255)` | SÍ | `NULL` | | PDF de **Formato de Ingreso** (obligatorio en préstamo; `NULL` en transferencia). |
+| `no_oficio_devolucion` | `varchar(150)` | SÍ | `NULL` | | Número de oficio de devolución (opcional). |
+| `archivo_oficio_devolucion` | `varchar(255)` | SÍ | `NULL` | | PDF de **Formato de Salida — Devolución** (obligatorio al devolver). |
+| `archivo_oficio_devolucion_ingreso` | `varchar(255)` | SÍ | `NULL` | | PDF de **Formato de Ingreso — Devolución** (obligatorio al devolver). |
 | `condiciones_entrega`| `text` | SÍ | `NULL` | | Dictamen de estado físico de la obra al salir. |
 | `condiciones_devolucion`| `text` | SÍ | `NULL` | | Dictamen de estado físico de la obra al reingresar. |
 | `lugar_devolucion` | `varchar(255)` | SÍ | `NULL` | | Sede de reincorporación fija (bloqueada al origen de la pieza). |
@@ -176,6 +188,45 @@ Registro jurídico y de movilidad física de obras del patrimonio.
 | `observaciones_dictamen` | `text` | SÍ | `NULL` | | Observaciones registradas durante la recepción. |
 | `created_at` | `timestamp` | SÍ | `CURRENT_TIMESTAMP` | | Fecha de creación del registro. |
 | `updated_at` | `timestamp` | SÍ | `NULL` | | Marca de última actualización. |
+
+---
+
+## 4.1. Tablas de Restauración (`restauracion_historial` y `restauracion_notas`)
+
+### `restauracion_historial`
+| Nombre de Campo | Tipo de Dato | Nulo | Default | Clave | Descripción |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| `id_restauracion` | `int` | NO | *Auto Inc* | **PRI** | Identificador primario del expediente de restauración. |
+| `folio` | `varchar(50)` | NO | *(Ninguno)* | **UNI** | Folio institucional correlativo (`RES-YYYY-XXXX`). |
+| `tipo_acervo` | `enum(...)` | NO | *(Ninguno)* | MUL | `'general'`, `'arqueologico'`, `'numismatica'`. |
+| `id_pieza` | `int` | NO | *(Ninguno)* | | ID primario de la pieza en su catálogo correspondiente. |
+| `codigo_interno` | `varchar(255)` | SÍ | `NULL` | | Snapshot del código interno al ingresar a restauración. |
+| `titulo_pieza` | `varchar(255)` | SÍ | `NULL` | | Snapshot del título o denominación de la pieza. |
+| `ubicacion_fisica` | `varchar(255)` | SÍ | `NULL` | | Sede o museo custodio. |
+| `estado_anterior` | `varchar(100)` | SÍ | `NULL` | | Estado de conservación previo antes de `En Restauración`. |
+| `estado_posterior` | `varchar(100)` | SÍ | `NULL` | | Estado de conservación final asignado al concluir. |
+| `estatus` | `enum(...)` | NO | `'pendiente_revision'` | MUL | `'pendiente_revision'`, `'en_restauracion'`, `'finalizada'`, `'cancelada'`. |
+| `fecha_ingreso` | `datetime` | NO | `CURRENT_TIMESTAMP` | MUL | Fecha y hora de ingreso a restauración. |
+| `fecha_estimada_fin` | `date` | SÍ | `NULL` | | Fecha estimada de conclusión (`>= fecha_ingreso`). |
+| `fecha_finalizacion` | `datetime` | SÍ | `NULL` | | Fecha y hora de cierre definitivo. |
+| `responsable_restauracion` | `varchar(255)` | SÍ | `NULL` | | Especialista o taller responsable. |
+| `motivo_ingreso` | `text` | SÍ | `NULL` | | Diagnóstico inicial / motivo de intervención. |
+| `documento_pdf` | `varchar(255)` | SÍ | `NULL` | | Ruta relativa del oficio / dictamen inicial en PDF (`documentos_restauracion/...`). |
+| `observaciones_cierre` | `text` | SÍ | `NULL` | | Notas finales al concluir o cancelar. |
+| `id_usuario_registro` | `int` | SÍ | `NULL` | | Usuario que registró el proceso. |
+| `id_usuario_cierre` | `int` | SÍ | `NULL` | | Usuario que finalizó o canceló el proceso. |
+
+### `restauracion_notas`
+| Nombre de Campo | Tipo de Dato | Nulo | Default | Clave | Descripción |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| `id_nota` | `int` | NO | *Auto Inc* | **PRI** | Identificador primario de la nota de bitácora. |
+| `id_restauracion` | `int` | NO | *(Ninguno)* | MUL | Llave foránea hacia `restauracion_historial.id_restauracion`. |
+| `tipo_nota` | `enum(...)` | NO | `'observacion'` | | `'observacion'`, `'avance'`, `'diagnostico'`, `'intervencion'`, `'cierre'`. |
+| `nota` | `text` | NO | *(Ninguno)* | | Contenido técnico de la nota u observación. |
+| `documento_pdf` | `varchar(255)` | SÍ | `NULL` | | Evidencia documental PDF (obligatoria en tipo `cierre` como dictamen final). |
+| `id_usuario` | `int` | SÍ | `NULL` | | ID del usuario que redactó la nota. |
+| `username` | `varchar(150)` | SÍ | `NULL` | | Nombre de usuario capturado como respaldo histórico. |
+| `created_at` | `timestamp` | NO | `CURRENT_TIMESTAMP` | | Marca temporal de registro. |
 
 ---
 
@@ -211,9 +262,9 @@ Bitácora forense e inmutable de eventos en la plataforma.
 - `id_museo` (`int`, MUL, SÍ): Recinto asociado si aplica.
 
 ### 6.2. `bee_permisos`
-- `id` (`int`, PK, Auto Inc): 29 permisos oficiales (IDs `1` y `10`–`37`).
+- `id` (`int`, PK, Auto Inc): 34 permisos oficiales (IDs `1` y `10`–`42`, incluyendo los 5 permisos granulares de Restauración).
 - `nombre` (`varchar(100)`): Nombre descriptivo de la acción.
-- `slug` (`varchar(100)`): Identificador programático (`ver_acervo_general`, `ver_colecciones_prestamos`, `importar_acervo`, etc.).
+- `slug` (`varchar(100)`): Identificador programático (`ver_acervo_general`, `ver_colecciones_prestamos`, `ver_restauracion`, `registrar_restauracion`, `notas_restauracion`, `finalizar_restauracion`, `cancelar_restauracion`, `importar_acervo`, etc.).
 - `descripcion` (`varchar(255)`): Explicación del privilegio.
 - `creado` (`datetime`): Fecha de alta del permiso.
 

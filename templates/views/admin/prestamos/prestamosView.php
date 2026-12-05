@@ -790,38 +790,25 @@ $canCancelarPrestamos  = isset($d->can_cancelar_prestamos) ? (bool)$d->can_cance
                 <!-- Resultados renderizados por JS -->
               </div>
 
-              <!-- Vista previa de la pieza seleccionada -->
+              <!-- Lista de piezas seleccionadas (soporta 1 o más piezas) -->
               <div id="modal-pieza-seleccionada" class="card border-primary d-none mt-2">
-                <div class="card-body p-3">
-                  <div class="row align-items-center">
-                    <div class="col-auto">
-                      <img id="sel-pieza-foto" src="assets/img/placeholder.png" alt="Foto Pieza" class="rounded border shadow-sm" style="width: 70px; height: 70px; object-fit: cover;">
-                    </div>
-                    <div class="col">
-                      <div class="d-flex align-items-center gap-2 mb-1">
-                        <span class="badge bg-primary" id="sel-pieza-badge-catalogo">General</span>
-                        <span class="font-weight-bold text-gray-800" id="sel-pieza-codigo">CI-001</span>
-                      </div>
-                      <h6 class="font-weight-bold text-gray-900 mb-1" id="sel-pieza-titulo">Título de la pieza</h6>
-                      <div class="small text-muted mb-1">
-                        <i class='bx bx-collection text-secondary'></i> 
-                        <strong>Colección:</strong> 
-                        <span id="sel-pieza-coleccion" class="text-dark font-weight-bold">-</span>
-                      </div>
-                      <div class="small text-muted">
-                        <i class='bx bx-map-pin text-danger'></i> 
-                        <strong>Ubicación física actual:</strong> 
-                        <span id="sel-pieza-ubicacion" class="text-primary font-weight-bold">Pasillo central</span>
-                      </div>
-                    </div>
-                    <div class="col-auto">
-                      <button type="button" id="btn-cambiar-pieza" class="btn btn-outline-secondary btn-sm">
-                        <i class='bx bx-refresh'></i> Cambiar Pieza
-                      </button>
-                    </div>
+                <div class="card-header bg-light py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                  <span class="small font-weight-bold text-primary">
+                    <i class='bx bx-layer me-1'></i> Piezas seleccionadas
+                    <span class="badge bg-primary text-white ms-1" id="badge-count-piezas-sel">0</span>
+                  </span>
+                  <div class="d-flex align-items-center gap-2">
+                    <span class="small text-muted d-none d-md-inline" id="hint-agregar-mas-piezas">Puede seguir buscando arriba para agregar más piezas</span>
+                    <button type="button" id="btn-cambiar-pieza" class="btn btn-outline-danger btn-sm py-0 px-2">
+                      <i class='bx bx-trash me-1'></i> Limpiar lista
+                    </button>
                   </div>
                 </div>
+                <div class="card-body p-2" id="lista-piezas-seleccionadas" style="max-height: 230px; overflow-y: auto;"></div>
               </div>
+
+              <!-- Input oculto JSON con todas las piezas seleccionadas -->
+              <input type="hidden" name="piezas" id="input_piezas_json" value="[]">
 
               <!-- Campo Colección de la pieza (Combo Box con recuperación automática) -->
               <div class="mt-3" id="wrapper-coleccion-pieza">
@@ -1032,20 +1019,29 @@ $canCancelarPrestamos  = isset($d->can_cancelar_prestamos) ? (bool)$d->can_cance
                 </div>
 
                 <!-- No. Oficio Autorización -->
-                <div class="col-md-6 col-lg-3">
+                <div class="col-md-6 col-lg-4">
                   <label class="form-label small font-weight-bold text-gray-800">
                     No. de Oficio / Memorándum
                   </label>
                   <input type="text" class="form-control form-control-sm" name="no_oficio_autorizacion" id="input_no_oficio" placeholder="Ej. SCyT/DPCVT/2026-0158">
                 </div>
 
-                <!-- Archivo Digital del Oficio de Autorización (Obligatorio, solo PDF) -->
-                <div class="col-md-6 col-lg-3">
+                <!-- Formato de Salida (Préstamo) / Oficio de Transferencia (Transferencia) -->
+                <div class="col-md-6 col-lg-4" id="wrapper-archivo-oficio-salida">
                   <label class="form-label small font-weight-bold text-gray-800">
-                    <i class='bx bxs-file-pdf text-danger me-1'></i>Oficio Digital Adjunto (PDF) <span class="text-danger">*</span>
+                    <i class='bx bxs-file-pdf text-danger me-1'></i><span id="lbl-archivo-oficio-salida">Formato de Salida (PDF)</span> <span class="text-danger">*</span>
                   </label>
                   <input type="file" class="form-control form-control-sm" name="archivo_oficio" id="input_archivo_oficio" accept=".pdf,application/pdf" required>
-                  <small class="text-muted" style="font-size: 0.72rem;">Únicamente formato PDF (.pdf), máx. 20 MB.</small>
+                  <small class="text-muted" style="font-size: 0.72rem;">Solo PDF (.pdf), máx. 20 MB.</small>
+                </div>
+
+                <!-- Formato de Ingreso (Obligatorio solo para Préstamo, solo PDF) -->
+                <div class="col-md-6 col-lg-4" id="wrapper-archivo-oficio-ingreso">
+                  <label class="form-label small font-weight-bold text-gray-800">
+                    <i class='bx bxs-file-pdf text-danger me-1'></i>Formato de Ingreso (PDF) <span class="text-danger">*</span>
+                  </label>
+                  <input type="file" class="form-control form-control-sm" name="archivo_oficio_ingreso" id="input_archivo_oficio_ingreso" accept=".pdf,application/pdf" required>
+                  <small class="text-muted" style="font-size: 0.72rem;">Solo PDF (.pdf), máx. 20 MB.</small>
                 </div>
 
                 <!-- Motivo del Movimiento -->
@@ -1103,9 +1099,10 @@ $canCancelarPrestamos  = isset($d->can_cancelar_prestamos) ? (bool)$d->can_cance
 
       <div class="modal-body p-4" style="overflow-y: auto; max-height: calc(100vh - 210px);">
           <input type="hidden" name="id_movimiento" id="dev_id_movimiento" value="">
+          <input type="hidden" name="ids_movimientos" id="dev_ids_movimientos" value="">
 
-          <!-- Tarjeta de Resumen del Préstamo -->
-          <div class="card bg-light border mb-4">
+          <!-- Tarjeta de Resumen del Préstamo (Individual) -->
+          <div id="dev-resumen-individual" class="card bg-light border mb-4">
             <div class="card-body p-3">
               <div class="row align-items-center">
                 <div class="col-auto">
@@ -1126,8 +1123,34 @@ $canCancelarPrestamos  = isset($d->can_cancelar_prestamos) ? (bool)$d->can_cance
             </div>
           </div>
 
+          <!-- Lista de Piezas del Mismo Préstamo Múltiple (mismos formatos de salida e ingreso) -->
+          <div id="dev-lote-container" class="card border-success mb-4 d-none">
+            <div class="card-header bg-success bg-opacity-10 py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+              <div>
+                <span class="font-weight-bold text-success small">
+                  <i class='bx bx-layer me-1'></i>Préstamo múltiple (mismos formatos de salida e ingreso)
+                </span>
+                <span class="badge bg-success ms-2" id="dev-lote-badge-count">0 de 0 seleccionadas</span>
+              </div>
+              <div class="btn-group btn-group-sm" role="group">
+                <button type="button" class="btn btn-outline-success py-0 px-2" id="btn-dev-lote-todas" style="font-size: 0.75rem;">
+                  <i class='bx bx-check-square me-1'></i>Seleccionar todas
+                </button>
+                <button type="button" class="btn btn-outline-secondary py-0 px-2" id="btn-dev-lote-solo-actual" style="font-size: 0.75rem;">
+                  Solo esta pieza
+                </button>
+              </div>
+            </div>
+            <div class="card-body p-2">
+              <div id="dev-lista-lote" class="list-group list-group-flush" style="max-height: 220px; overflow-y: auto;"></div>
+            </div>
+            <div class="card-footer bg-light py-1 px-3 small text-muted">
+              <i class='bx bx-file me-1 text-success'></i>Los nuevos formatos de <strong>Salida</strong> e <strong>Ingreso</strong> (PDF) que adjunte abajo se aplicarán a todas las piezas seleccionadas.
+            </div>
+          </div>
+
           <div class="alert alert-success border-0 small py-2 px-3 mb-3">
-            <i class='bx bx-info-circle me-1'></i> Al confirmar la devolución, el estatus pasará a <strong>Devuelto</strong> y la ubicación física de la pieza se actualizará a la sede de reincorporación seleccionada.
+            <i class='bx bx-info-circle me-1'></i> Al confirmar la devolución, el estatus pasará a <strong>Devuelto</strong> y la ubicación física de cada pieza devuelta se actualizará a su sede de reincorporación original.
           </div>
 
           <div class="row g-3">
@@ -1157,19 +1180,28 @@ $canCancelarPrestamos  = isset($d->can_cancelar_prestamos) ? (bool)$d->can_cance
             </div>
 
             <!-- No. de Oficio de Devolución (Opcional) -->
-            <div class="col-md-6">
+            <div class="col-12">
               <label class="form-label small font-weight-bold text-gray-800">
                 No. de Oficio de Devolución
               </label>
               <input type="text" class="form-control form-control-sm" name="no_oficio_devolucion" id="dev_no_oficio" placeholder="Ej. SCyT/DPCVT/DEV-2026-0042">
             </div>
 
-            <!-- Oficio Digital de Devolución (Obligatorio, solo PDF) -->
+            <!-- Formato de Salida de Devolución (Obligatorio, solo PDF) -->
             <div class="col-md-6">
               <label class="form-label small font-weight-bold text-gray-800">
-                <i class='bx bxs-file-pdf text-danger me-1'></i>Oficio de Devolución Adjunto (PDF) <span class="text-danger">*</span>
+                <i class='bx bxs-file-pdf text-danger me-1'></i>Formato de Salida — Devolución (PDF) <span class="text-danger">*</span>
               </label>
               <input type="file" class="form-control form-control-sm" name="archivo_oficio_devolucion" id="dev_archivo_oficio" accept=".pdf,application/pdf" required>
+              <small class="text-muted" style="font-size: 0.72rem;">Únicamente formato PDF (.pdf), máx. 20 MB.</small>
+            </div>
+
+            <!-- Formato de Ingreso de Devolución (Obligatorio, solo PDF) -->
+            <div class="col-md-6">
+              <label class="form-label small font-weight-bold text-gray-800">
+                <i class='bx bxs-file-pdf text-danger me-1'></i>Formato de Ingreso — Devolución (PDF) <span class="text-danger">*</span>
+              </label>
+              <input type="file" class="form-control form-control-sm" name="archivo_oficio_devolucion_ingreso" id="dev_archivo_oficio_ingreso" accept=".pdf,application/pdf" required>
               <small class="text-muted" style="font-size: 0.72rem;">Únicamente formato PDF (.pdf), máx. 20 MB.</small>
             </div>
 

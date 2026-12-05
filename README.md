@@ -4,20 +4,27 @@ Plataforma web institucional de la **Secretaría de Cultura y Turismo del Gobier
 
 ---
 
-## Características Principales (v2.0.3)
+## Características Principales (v2.1.0)
 
-- **Gestión Integral de Tres Fondos Patrimoniales** (39,522 piezas aprobadas):
-  - **Acervo General** (`acervo_general`, módulo 5): 19,240 piezas de artes plásticas, mobiliario, textiles, gráfica y objetos históricos.
-  - **Acervo Arqueológico** (`acervo_arqueologico`, módulo 3): 11,315 bienes prehispánicos con control de registro INAH e inventario SCyT.
-  - **Acervo Numismático** (`acervo_numismatica`, módulo 4): 8,967 monedas, billetes y medallas con técnica de manufactura, ceca/ensayador y descripciones de anverso/reverso.
+- **Gestión Integral de Tres Fondos Patrimoniales**:
+  - **Acervo General** (`acervo_general`, módulo 5): artes plásticas, mobiliario, textiles, gráfica y objetos históricos.
+  - **Acervo Arqueológico** (`acervo_arqueologico`, módulo 3): bienes prehispánicos con control de registro INAH e inventario SCyT.
+  - **Acervo Numismático** (`acervo_numismatica`, módulo 4): monedas, billetes y medallas con técnica de manufactura, ceca/ensayador y descripciones de anverso/reverso.
+  - Clasificación de control patrimonial **Control Interno (`0`) / SICOPA (`1`)** y **Documento de Respaldo en PDF** (`documento_respaldo`) en los tres fondos, con filtros dedicados en el catálogo y KPIs en tiempo real en el Dashboard.
 - **Formularios Homologados y Filtrado Dinámico**: Orden ergonómico por bloques en Alta, Edición, Detalle (*Ver*) y Ficha Técnica PDF, conmutador dimensional (bidimensional/tridimensional) y filtrado dependiente **Técnica ↔ Material**.
-- **Semáforo de Revisión y Tenencia Territorial**: Flujo de validación (`Pendiente`, `Aprobado`, `Cambios Solicitados`, `Rechazado`) con aislamiento multimuseo (`id_museo` / `created_by`).
-- **Préstamos y Transferencias**: Trazabilidad jurídica con folios institucionales (`PRE-YYYY-XXXX` / `TRA-YYYY-XXXX`), carga obligatoria de oficio con visor modal integrado, dictamen por sede receptora, semáforo de plazos, bloqueo de movimientos simultáneos (HTTP `409`) y explorador interactivo de colecciones y piezas con búsqueda global.
+- **Semáforo de Revisión, Comparativo de Cambios y Marcado de Campos**: Flujo de validación (`Pendiente`, `Aprobado`, `Cambios Solicitados`, `Rechazado`) con aislamiento multimuseo (`id_museo` / `created_by`), tabla comparativa de cambios realizados (`calcularCambiosEdicion`), marcado interactivo de campos por corregir (`campos_cambios_solicitados`) con bloqueo estricto hasta su corrección, y vinculación automática con **Restauración**.
+- **Módulo de Restauración de Acervo (`/admin/restauracion`)**:
+  - Historial completo por pieza (`restauracion_historial`) y bitácora técnica cronológica (`restauracion_notas`) con folios `RES-YYYY-XXXX`.
+  - Flujo unificado **Revisión de Acervo ↔ Restauración** (`pendiente_revision` ➔ `en_restauracion` ➔ `finalizada` / `cancelada`), captura obligatoria de datos iniciales, dictamen inicial PDF obligatorio, dictamen final PDF obligatorio al concluir, descarga de formatos oficiales de verificación interna y externa (PDF) y bloqueos cruzados de custodia con Préstamos.
+- **Préstamos y Transferencias (`/admin/prestamos_transferencias`)**:
+  - Selección simultánea de **1 o más piezas** por movimiento (agrupadas por `lote_movimiento` con folios individuales `PRE-YYYY-XXXX` / `TRA-YYYY-XXXX`).
+  - Documentación estrictamente en PDF (`.pdf`, MIME `application/pdf`, firma `%PDF-`): **Préstamo** exige **Formato de Salida** + **Formato de Ingreso**; **Transferencia** exige únicamente **Oficio de Transferencia**; **Devolución** exige **Formato de Salida — Devolución** + **Formato de Ingreso — Devolución** con fecha ≥ fecha de salida y soporte para **devolución conjunta por lote**.
+  - Dictamen exclusivo por sede receptora, devolución exclusiva por sede destino, cancelación de préstamos ya aceptados (`activo`) reservada exclusivamente a **Super Administrador**, bloqueo de movimientos simultáneos y de piezas en restauración (HTTP `409`), y explorador interactivo de colecciones.
 - **Fichas Técnicas y Exportaciones de Alto Rendimiento**:
   - **Visor Modal de Ficha Técnica PDF** con carga única en `Blob` (descarga instantánea en 0 ms), optimización automática de imágenes GD y caché en disco.
   - **Exportación Masiva a PDF** mediante motor vectorial directo (`Dompdf\Cpdf`) en bloques de **10,000 piezas** (~1 s por archivo) y **Exportación a Excel** (`.xlsx`).
 - **Catálogos Maestros e Importador Masivo**: Administración de 8 vocabularios oficiales bajo política de borrado lógico puro (`status = 0/1`) e ingesta masiva por plantillas `.xlsx` (con listas desplegables nativas) y `.csv`.
-- **Seguridad RBAC y Auditoría Forense**: 8 roles oficiales, 29 permisos granulares (`bee_permisos`), expiración de sesión a los 30 minutos de inactividad y bitácora inmutable con snapshots JSON (`datos_antes` / `datos_despues`) y paginación compacta.
+- **Seguridad RBAC y Auditoría Forense**: 8 roles oficiales, **34 permisos granulares** (`bee_permisos`, incluyendo los 5 permisos independientes de Restauración), expiración de sesión a los 30 minutos de inactividad y bitácora inmutable con snapshots JSON (`datos_antes` / `datos_despues`) y paginación compacta.
 
 ---
 

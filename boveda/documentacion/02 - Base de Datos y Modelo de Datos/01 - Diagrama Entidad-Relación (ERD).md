@@ -2,7 +2,7 @@
 title: Diagrama Entidad-Relación (ERD)
 type: database
 project: SIPAC - Sistema de Inventario Para el Acervo Cultural
-date: 2026-12-02
+date: 2026-12-04
 tags:
   - base-de-datos
   - erd
@@ -28,6 +28,8 @@ erDiagram
     BEE_USERS ||--o{ ACERVO_ARQUEOLOGICO : "registra / revisa"
     BEE_USERS ||--o{ ACERVO_NUMISMATICA : "registra / revisa"
     BEE_USERS ||--o{ PRESTAMOS_TRANSFERENCIAS : "crea / recibe"
+    BEE_USERS ||--o{ RESTAURACION_HISTORIAL : "solicita / cierra"
+    RESTAURACION_HISTORIAL ||--o{ RESTAURACION_NOTAS : "registra bitácora"
     BEE_USERS ||--o{ AUDITORIA : "dispara evento"
 
     MUSEOS ||--o{ ACERVO_GENERAL : "alberga fisicamente"
@@ -94,7 +96,11 @@ erDiagram
         varchar ubicacion_topografica
         varchar estado_conservacion
         enum estatus_revision "aprobado, pendiente, cambios_solicitados, rechazado"
+        tinyint es_sicopa "0=Control Interno, 1=SICOPA"
+        varchar documento_respaldo "PDF respaldo"
         text observacion_revision
+        text campos_cambios_solicitados "JSON campos marcados"
+        longtext datos_anteriores_edicion "Snapshot JSON"
         int id_usuario_revisor FK
         int id_usuario_creador FK
     }
@@ -143,6 +149,7 @@ erDiagram
     PRESTAMOS_TRANSFERENCIAS {
         int id_movimiento PK
         varchar folio UK "PRE-YYYY-XXXX / TRA-YYYY-XXXX"
+        varchar lote_movimiento "Lote de préstamo múltiple"
         enum tipo_movimiento "prestamo, transferencia"
         varchar tipo_acervo
         int id_pieza
@@ -158,11 +165,41 @@ erDiagram
         date fecha_salida
         date fecha_devolucion_estimada
         datetime fecha_devolucion_real
-        varchar archivo_oficio
+        varchar archivo_oficio "PDF Salida / Oficio Transferencia"
+        varchar archivo_oficio_ingreso "PDF Ingreso (Préstamo)"
+        varchar archivo_oficio_devolucion "PDF Salida Devolución"
+        varchar archivo_oficio_devolucion_ingreso "PDF Ingreso Devolución"
         enum estatus "pendiente_aprobacion, activo, devuelto, completada, declinado, cancelado"
         int id_usuario_registro FK
         int id_usuario_dictamen FK
         int id_usuario_devolucion FK
+    }
+
+    RESTAURACION_HISTORIAL {
+        int id_restauracion PK
+        varchar folio UK "RES-YYYY-XXXX"
+        enum tipo_acervo "general, arqueologico, numismatica"
+        int id_pieza
+        varchar estado_anterior
+        varchar estado_posterior
+        enum estatus "pendiente_revision, en_restauracion, finalizada, cancelada"
+        datetime fecha_ingreso
+        date fecha_estimada_fin
+        datetime fecha_finalizacion
+        varchar responsable_restauracion
+        varchar documento_pdf "PDF Dictamen Inicial"
+        int id_usuario_registro FK
+        int id_usuario_cierre FK
+    }
+
+    RESTAURACION_NOTAS {
+        int id_nota PK
+        int id_restauracion FK
+        enum tipo_nota "observacion, avance, diagnostico, intervencion, cierre"
+        text nota
+        varchar documento_pdf "PDF Evidencia / Dictamen Final"
+        int id_usuario FK
+        timestamp created_at
     }
 
     AUDITORIA {
@@ -193,9 +230,9 @@ erDiagram
   - `id_usuario_creador`: Identifica al capturista responsable del registro inicial.
   - `id_usuario_revisor`: Identifica al revisor o administrador que autorizó, solicitó cambios o rechazó la pieza.
 
-### 2.3. Trazabilidad de Movilidad (Préstamos y Traslados)
-- `prestamos_transferencias` utiliza un polimorfismo estructurado mediante las columnas `tipo_acervo` (`general`, `arqueologico`, `numismatica`) e `id_pieza`. Esto permite enlazar un único módulo de movimientos con cualquiera de las tres colecciones sin redundancia de tablas.
-- Genera un `folio` único e indexado (`PRE-YYYY-XXXX` para préstamos y `TRA-YYYY-XXXX` para transferencias) para control administrativo.
+### 2.3. Trazabilidad de Movilidad y Restauración
+- `prestamos_transferencias` utiliza polimorfismo estructurado (`tipo_acervo`, `id_pieza`) con folios únicos (`PRE-YYYY-XXXX` / `TRA-YYYY-XXXX`), agrupación por lote (`lote_movimiento`) y soporte para PDFs de salida/ingreso en préstamo y devolución (o PDF único de oficio en transferencia).
+- `restauracion_historial` y `restauracion_notas` registran mediante folios `RES-YYYY-XXXX` el ciclo de restauración vinculado con **Revisión de Acervo** y con bloqueos cruzados de custodia frente a préstamos/transferencias (ver [[06 - Módulo de Restauración de Acervo]]).
 
 ### 2.4. Integridad Forense (Auditoría)
 - La tabla `auditoria` no tiene llaves foráneas restrictivas de tipo `CASCADE` o `RESTRICT` para evitar bloqueos transaccionales o fallos si un usuario fuera suspendido; captura instantáneas de datos en campos de texto enriquecido (`longtext`) serializados en formato JSON.

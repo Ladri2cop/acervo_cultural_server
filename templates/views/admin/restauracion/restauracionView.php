@@ -1,7 +1,11 @@
 <?php
 require_once INCLUDES . 'admin/dashboardTop.php';
 
-$canGestionar = isset($d->can_gestionar) ? (bool)$d->can_gestionar : (is_admin_user() || user_can_edit_acervo());
+$canRegistrar = isset($d->can_registrar_restauracion) ? (bool)$d->can_registrar_restauracion : user_can_register_restauracion();
+$canNotas     = isset($d->can_notas_restauracion) ? (bool)$d->can_notas_restauracion : user_can_add_notas_restauracion();
+$canFinalizar = isset($d->can_finalizar_restauracion) ? (bool)$d->can_finalizar_restauracion : user_can_finish_restauracion();
+$canCancelar  = isset($d->can_cancelar_restauracion) ? (bool)$d->can_cancelar_restauracion : user_can_cancel_restauracion();
+$canGestionar = isset($d->can_gestionar) ? (bool)$d->can_gestionar : ($canRegistrar || $canNotas || $canFinalizar || $canCancelar);
 $estadosFinalizacion = isset($d->estados_finalizacion) && is_array($d->estados_finalizacion)
   ? $d->estados_finalizacion
   : ['Bueno' => 'Bueno', 'Regular' => 'Regular', 'Malo' => 'Malo'];
@@ -88,21 +92,29 @@ $museoAsignadoNombre = !empty($d->user_museum_name) ? $d->user_museum_name : get
 
   <!-- Contexto y permisos para JS -->
   <input type="hidden" id="rest_can_gestionar" value="<?php echo $canGestionar ? '1' : '0'; ?>">
+  <input type="hidden" id="rest_can_registrar" value="<?php echo $canRegistrar ? '1' : '0'; ?>">
+  <input type="hidden" id="rest_can_notas" value="<?php echo $canNotas ? '1' : '0'; ?>">
+  <input type="hidden" id="rest_can_finalizar" value="<?php echo $canFinalizar ? '1' : '0'; ?>">
+  <input type="hidden" id="rest_can_cancelar" value="<?php echo $canCancelar ? '1' : '0'; ?>">
 
   <!-- Encabezado -->
-  <div class="d-sm-flex align-items-center justify-content-between mb-3">
-    <div>
-      <p class="text-muted small mb-0">
-        Historial de piezas culturales en estado <strong>En Restauración</strong>, seguimiento de intervenciones, cambios de estado de conservación y bitácora de observaciones o notas técnicas.
-      </p>
-    </div>
-    <div class="mt-2 mt-sm-0 d-flex gap-2">
+  <div class="mb-3">
+    <p class="text-muted small mb-2">
+      Historial de piezas culturales en estado <strong>En Restauración</strong>, seguimiento de intervenciones, cambios de estado de conservación y bitácora de observaciones o notas técnicas.
+    </p>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <a href="admin/descargar_formato_restauracion?tipo=interna" class="btn btn-outline-danger btn-sm shadow-sm" title="Descargar Formato de Verificación Interna (PDF)">
+        <i class='bx bxs-file-pdf me-1'></i> Formato Verificación Interna
+      </a>
+      <a href="admin/descargar_formato_restauracion?tipo=externa" class="btn btn-outline-danger btn-sm shadow-sm" title="Descargar Formato de Verificación Externa (PDF)">
+        <i class='bx bxs-file-pdf me-1'></i> Formato Verificación Externa
+      </a>
       <button type="button" id="btn-rest-refresh" class="btn btn-outline-secondary btn-sm shadow-sm">
         <i class='bx bx-refresh'></i> Actualizar
       </button>
-      <?php if ($canGestionar): ?>
-      <button type="button" id="btn-nueva-restauracion" class="btn btn-warning text-dark font-weight-bold btn-sm shadow-sm">
-        <i class='bx bx-wrench me-1'></i> Enviar Pieza a Restauración
+      <?php if ($canRegistrar): ?>
+      <button type="button" id="btn-nueva-restauracion" class="btn btn-warning font-weight-bold btn-sm shadow-sm ms-auto" style="color: #000000 !important;">
+        <i class='bx bx-wrench me-1' style="color: #000000 !important;"></i> Enviar Pieza a Restauración
       </button>
       <?php endif; ?>
     </div>
@@ -423,14 +435,18 @@ $museoAsignadoNombre = !empty($d->user_museum_name) ? $d->user_museum_name : get
                     <div class="col-md-4"><strong>Fecha de cierre:</strong> <span id="det-rest-fecha-fin">-</span></div>
                   </div>
                 </div>
-                <?php if ($canGestionar): ?>
+                <?php if ($canFinalizar || $canCancelar): ?>
                 <div class="col-12 col-lg-auto d-flex flex-lg-column gap-2" id="det-rest-acciones-activas">
+                  <?php if ($canFinalizar): ?>
                   <button type="button" class="btn btn-success btn-sm" id="btn-det-finalizar">
                     <i class='bx bx-check-circle me-1'></i> Finalizar Restauración
                   </button>
+                  <?php endif; ?>
+                  <?php if ($canCancelar): ?>
                   <button type="button" class="btn btn-outline-danger btn-sm" id="btn-det-cancelar">
                     <i class='bx bx-x-circle me-1'></i> Cancelar Proceso
                   </button>
+                  <?php endif; ?>
                 </div>
                 <?php endif; ?>
               </div>
@@ -462,7 +478,7 @@ $museoAsignadoNombre = !empty($d->user_museum_name) ? $d->user_museum_name : get
           </div>
 
           <!-- Paso obligatorio: Completar datos iniciales cuando ingresa desde Acervo -->
-          <?php if ($canGestionar): ?>
+          <?php if ($canRegistrar): ?>
           <div id="det-rest-completar-datos-wrap" class="card border-warning shadow-sm mb-3 d-none">
             <div class="card-header bg-warning text-dark py-2">
               <h6 class="m-0 font-weight-bold small">
@@ -506,7 +522,7 @@ $museoAsignadoNombre = !empty($d->user_museum_name) ? $d->user_museum_name : get
           <?php endif; ?>
 
           <div class="row g-3">
-            <?php if ($canGestionar): ?>
+            <?php if ($canNotas): ?>
             <!-- Formulario para agregar nota u observación -->
             <div class="col-lg-5" id="det-rest-form-nota-col">
               <div class="card shadow-sm h-100">
@@ -553,7 +569,7 @@ $museoAsignadoNombre = !empty($d->user_museum_name) ? $d->user_museum_name : get
             <?php endif; ?>
 
             <!-- Bitácora cronológica de observaciones y notas del folio actual -->
-            <div class="<?php echo $canGestionar ? 'col-lg-7' : 'col-12'; ?>">
+            <div class="<?php echo $canNotas ? 'col-lg-7' : 'col-12'; ?>">
               <div class="card shadow-sm h-100">
                 <div class="card-header py-2 bg-white d-flex align-items-center justify-content-between">
                   <h6 class="m-0 font-weight-bold text-dark small">
@@ -627,10 +643,10 @@ $museoAsignadoNombre = !empty($d->user_museum_name) ? $d->user_museum_name : get
 
           <div class="mb-0">
             <label for="fin-documento-pdf" class="form-label small font-weight-bold">
-              <i class='bx bxs-file-pdf text-danger me-1'></i>Informe o dictamen final en PDF <span class="text-muted fw-normal">(Opcional)</span>
+              <i class='bx bxs-file-pdf text-danger me-1'></i>Informe o dictamen final en PDF <span class="text-danger">*</span>
             </label>
-            <input type="file" id="fin-documento-pdf" name="documento_pdf" class="form-control form-control-sm" accept=".pdf,application/pdf">
-            <div class="form-text small">Solo archivos PDF (.pdf), máximo 20 MB.</div>
+            <input type="file" id="fin-documento-pdf" name="documento_pdf" class="form-control form-control-sm" accept=".pdf,application/pdf" required>
+            <div class="form-text small">Obligatorio. Solo archivos PDF (.pdf), máximo 20 MB.</div>
           </div>
         </div>
         <div class="modal-footer">

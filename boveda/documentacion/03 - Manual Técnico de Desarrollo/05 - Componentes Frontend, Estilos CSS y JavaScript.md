@@ -2,7 +2,7 @@
 title: Componentes Frontend, Estilos CSS y JavaScript
 type: technical
 project: SIPAC - Sistema de Inventario Para el Acervo Cultural
-date: 2026-12-02
+date: 2026-12-04
 tags:
   - frontend
   - css
@@ -26,9 +26,10 @@ assets/js/admin/
 ├── admin.js                    # Monitor de inactividad (30 min), interceptor AJAX 401, dropdowns/modales
 ├── acervo.js                   # Catálogo AJAX, filtro Técnica↔Material en edición, Visor Modal PDF (Blob) y exportación PDF por partes
 ├── registrar.js                # Formularios dinámicos por bloques, conmutador 2D/3D, toggle sede externa y filtro Técnica↔Material
-├── revision.js                 # Bandeja de revisión, evaluaciones de semáforo con SweetAlert2 y Mis Registros
-├── prestamos.js                # Movimientos, visor modal de oficios, bloqueo simultáneo y devolución fija
-├── prestamos_transferencias.js # Explorador maestro-detalle de colecciones y piezas (incl. búsqueda global)
+├── revision.js                 # Bandeja de revisión, comparativo de cambios, marcado interactivo de campos y Mis Registros
+├── prestamos.js                # Préstamos múltiples, transferencias (oficio PDF), devolución por lote, visor PDF y explorador de colecciones
+├── prestamos_transferencias.js # Copia sincronizada del controlador completo de Préstamos, Transferencias y Explorador de Colecciones
+├── restauracion.js             # Módulo de Restauración: alta con dictamen PDF, datos obligatorios, bitácora, historial previo y cierre con PDF
 ├── catalogos.js                # Administración de los 8 catálogos maestros, píldoras por disciplina y baja/restauración lógica
 └── Chart.min.js                # Gráficas analíticas del Dashboard
 ```
@@ -217,6 +218,19 @@ Sustituye la captura de texto manual por un combo box inteligente con recuperaci
    - Consulta `admin/exportar_pdf?count_only=1` (bloques de 10,000 registros), despliega botones directos por parte dentro de SweetAlert2 y ejecuta descargas limpias vía `fetch` + `Blob` sin abrir pestañas en blanco.
 3. **Filtrado Dinámico Técnica ↔ Material**:
    - `inicializarFiltroTecnicaMaterial()` (`registrar.js`) e `inicializarFiltrosTecnicaMaterialEdicion()` (`acervo.js`) sincronizan los `<optgroup>` de técnica y material en los tres acervos preservando los valores históricos en la carga inicial.
+
+---
+
+## 9. Nuevos Componentes Interactivos (v2.1.0)
+
+1. **Marcado Interactivo de Campos en Revisión (`revision.js`, `acervo.js`)**:
+   - Dentro de *Ver Expediente*, cada campo de la ficha técnica (`renderCampoRevisable`, incluyendo *Lote*, *Peso*, *No. de Pieza por Lote*, *Otros Registros*, *Forma*, *Obtención*, *Fotografía* y *PDF de Respaldo*) puede marcarse con un clic para solicitar cambios con nota individual.
+   - Al editar una pieza en estatus `cambios_solicitados`, los 3 modales de edición resaltan los campos marcados en **ámbar** y cambian a **verde** al detectarse modificación, bloqueando el guardado hasta atender todos los campos solicitados.
+2. **Préstamos Múltiples, Transferencias y Devolución por Lote (`prestamos_transferencias.js` / `prestamos.js`)**:
+   - `estado.piezasSeleccionadas` permite agregar múltiples piezas en una misma solicitud y alternar automáticamente entre **2 PDFs** (*Formato de Salida* + *Formato de Ingreso*) en préstamos y **1 PDF** (*Oficio de Transferencia*) en transferencias.
+   - En `#modalDevolucionPrestamo`, si existen 2+ piezas activas del mismo lote/formatos, se despliega una lista con checkboxes seleccionados por defecto (y botones *Seleccionar todas* / *Solo esta pieza*) para devolverlas conjuntamente con los 2 nuevos PDFs de devolución.
+3. **Interfaz Granular de Restauración (`restauracion.js`)**:
+   - Controla visibilidad y acciones mediante flags granulares (`#rest_can_registrar`, `#rest_can_notas`, `#rest_can_finalizar`, `#rest_can_cancelar`), paginación con selector *Mostrar*, validación estricta de PDFs obligatorios (dictamen inicial y dictamen final) y línea de tiempo con historial de folios anteriores.
 
 ---
 

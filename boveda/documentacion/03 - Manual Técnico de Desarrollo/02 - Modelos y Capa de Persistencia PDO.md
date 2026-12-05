@@ -2,7 +2,7 @@
 title: Modelos y Capa de Persistencia PDO
 type: technical
 project: SIPAC - Sistema de Inventario Para el Acervo Cultural
-date: 2026-12-02
+date: 2026-12-04
 tags:
   - modelos
   - pdo
@@ -85,10 +85,29 @@ classDiagram
         +pk: string = "id_movimiento"
         +generarFolio(tipo)
         +getMovimientoEnCursoPieza(tipo, id)
-        +getMovimientosEnCursoMapa(piezas)
+        +getMovimientosEnCursoMapa()
+        +getRestauracionEnCursoPieza(tipo, id)
+        +getPrestamosMismoLoteActivos(mov)
+        +pertenecenAlMismoLoteFormatos(a, b)
+        +usuarioPuedeCancelarMovimiento(mov)
         +getResumenColeccionesConPiezas()
         +getPiezasPorColeccion(...)
         +actualizarColeccionPieza(tipo, id, col)
+    }
+
+    class restauracionModel {
+        +table: string = "restauracion_historial"
+        +pk: string = "id_restauracion"
+        +generarFolio()
+        +getHistorial(filtros, page, perPage)
+        +getDetalle(id)
+        +buscarPiezasParaRestauracion(...)
+        +crearSolicitudParaRevision(data)
+        +aprobarSolicitudDesdeRevision(...)
+        +completarDatosIngreso(id, data)
+        +agregarNota(id, nota, tipo, ...)
+        +finalizar(id, estadoPost, obs, ...)
+        +cancelar(id, motivo)
     }
 
     class userModel {
@@ -114,6 +133,7 @@ classDiagram
     Model <|-- acervoArqueologicoModel
     Model <|-- acervoNumismaticaModel
     Model <|-- prestamosModel
+    Model <|-- restauracionModel
     Model <|-- userModel
     Model <|-- catalogosModel
 ```
@@ -134,6 +154,14 @@ Centraliza el acceso y mantenimiento de los 8 catálogos oficiales del patrimoni
   $stmt->execute([':id' => $id]);
   ```
 * **Integración con Auditoría**: Registra automáticamente los eventos `CREAR_CATALOGO`, `ACTUALIZAR_CATALOGO`, `ELIMINAR_CATALOGO` y `RESTAURAR_CATALOGO` con snapshots JSON completos.
+
+### 2.7. Modelo de Restauración de Acervo (`restauracionModel.php`)
+Encapsula el ciclo de vida de `restauracion_historial` y `restauracion_notas`:
+* **Generación de Folios (`generarFolio`)**: Genera folios únicos `RES-YYYY-XXXX`.
+* **Flujo Unificado con Revisión (`crearSolicitudParaRevision`, `aprobarSolicitudDesdeRevision`, `cancelarPendienteDesdeRevision`)**: Sincroniza el estado de la pieza con la bandeja de Revisión de Acervo.
+* **Control de Datos Obligatorios (`requiereDatosIngreso`, `completarDatosIngreso`)**: Exige Responsable/Taller, Fecha estimada de conclusión (`>= fecha_ingreso`) y dictamen inicial PDF cuando la pieza ingresó a restauración por edición directa en Acervo.
+* **Bloqueo Cruzado con Préstamos**: Impide iniciar restauración sobre piezas con préstamos/transferencias vigentes y provee detección para bloquear préstamos sobre piezas `pendiente_revision` o `en_restauracion`.
+* **Historial Multi-Ingreso (`getDetalle`)**: Devuelve la bitácora del folio actual y las notas de folios anteriores de la misma pieza agrupadas por folio.
 
 ---
 

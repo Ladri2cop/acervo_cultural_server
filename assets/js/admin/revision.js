@@ -1272,14 +1272,20 @@ document.addEventListener('DOMContentLoaded', function () {
                 ${p.tipo_acervo === 'numismatica' ? renderCampoRevisable('tipo_obra', 'Tipo de Obra', `<span>${escapeHtml(p.tipo_obra || '-')}</span>`, 'col-sm-6') : ''}
                 ${p.tipo_acervo === 'numismatica' ? renderCampoRevisable('ensayador', 'Ensayador', `<span>${escapeHtml(p.ensayador || '-')}</span>`, 'col-sm-6') : ''}
                 ${p.tipo_acervo === 'arqueologico' ? renderCampoRevisable('no_registro_inah', 'No. de Registro INAH', `<span>${escapeHtml(p.no_registro_inah || '-')}</span>`, 'col-sm-6') : ''}
+                ${p.tipo_acervo === 'arqueologico' ? renderCampoRevisable('otros', 'Otros Registros', `<span>${escapeHtml(p.otros || '-')}</span>`, 'col-sm-6') : ''}
+                ${p.tipo_acervo === 'arqueologico' ? renderCampoRevisable('numero_pieza_por_lote', 'No. de Pieza por Lote', `<span>${escapeHtml(p.numero_pieza_por_lote || '-')}</span>`, 'col-sm-6') : ''}
 
                 ${renderCampoRevisable(campoEpocaKey, 'Época / Periodo', `<span>${escapeHtml(p.epoca || p.fecha_epoca || '-')}</span>`, 'col-sm-6')}
                 ${p.tipo_acervo === 'arqueologico' ? renderCampoRevisable('procedencia', 'Procedencia', `<span>${escapeHtml(p.procedencia || '-')}</span>`, 'col-sm-6') : ''}
                 ${p.tipo_acervo === 'general' ? renderCampoRevisable('origen', 'Origen', `<span>${escapeHtml(p.origen || '-')}</span>`, 'col-sm-6') : ''}
                 ${renderCampoRevisable('material', 'Material', `<span>${escapeHtml(p.material || '-')}</span>`, 'col-sm-6')}
+                ${p.tipo_acervo === 'arqueologico' ? renderCampoRevisable('forma', 'Forma', `<span>${escapeHtml(p.forma || '-')}</span>`, 'col-sm-6') : ''}
                 ${renderCampoRevisable(campoTecnicaKey, p.tipo_acervo === 'arqueologico' ? 'Técnica de Manufactura' : 'Técnica', `<span>${escapeHtml(p.tecnica || p.tecnica_manufactura || '-')}</span>`, 'col-sm-6')}
                 ${p.tipo_acervo === 'arqueologico' ? renderCampoRevisable('tecnica_decorativa', 'Técnica Decorativa', `<span>${escapeHtml(p.tecnica_decorativa || '-')}</span>`, 'col-sm-6') : ''}
+                ${p.tipo_acervo === 'arqueologico' ? renderCampoRevisable('obtencion', 'Obtención', `<span>${escapeHtml(p.obtencion || '-')}</span>`, 'col-sm-6') : ''}
                 ${p.tipo_acervo === 'general' ? renderCampoRevisable('tipo', 'Tipo', `<span>${escapeHtml(p.tipo || '-')}</span>`, 'col-sm-6') : ''}
+                ${p.tipo_acervo === 'general' ? renderCampoRevisable('lote', 'Lote', `<span>${escapeHtml(p.lote || '-')}</span>`, 'col-sm-6') : ''}
+                ${p.tipo_acervo === 'general' ? renderCampoRevisable('peso', 'Peso', `<span>${escapeHtml(p.peso || '-')}</span>`, 'col-sm-6') : ''}
 
                 ${p.cm ? renderCampoRevisable('cm', 'Centímetros (Bidimensional)', `<span class="fw-bold text-dark">${escapeHtml(p.cm)}</span>`, 'col-sm-6') : ''}
                 ${p.medidas ? renderCampoRevisable('medidas', 'Medidas (Tridimensional)', `<span class="fw-bold text-dark">${escapeHtml(p.medidas)}</span>`, 'col-sm-6') : ''}

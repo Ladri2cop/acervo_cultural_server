@@ -72,7 +72,7 @@ $(document).ready(function () {
     e.preventDefault();
     const action = $(this).attr('id') === 'btn-exportar-excel' ? 'exportar_excel' : 'exportar_pdf';
     const tipoAcervo = $('#tipo_registro').val();
-    
+
     if (!tipoAcervo) {
       toastr.warning('Por favor, selecciona un tipo de acervo primero', 'Advertencia');
       return;
@@ -860,7 +860,7 @@ function setSelectValueOrAppend(selectId, value) {
   }
 
   let exists = false;
-  select.find('option').each(function() {
+  select.find('option').each(function () {
     if ($(this).val() === valToSet) {
       exists = true;
       return false; // break
@@ -1369,11 +1369,11 @@ let fichaPdfAbortController = null;
 
 function limpiarEstadoVisorFichaTecnica() {
   if (fichaPdfAbortController) {
-    try { fichaPdfAbortController.abort(); } catch (e) {}
+    try { fichaPdfAbortController.abort(); } catch (e) { }
     fichaPdfAbortController = null;
   }
   if (fichaPdfBlobUrl) {
-    try { URL.revokeObjectURL(fichaPdfBlobUrl); } catch (e) {}
+    try { URL.revokeObjectURL(fichaPdfBlobUrl); } catch (e) { }
     fichaPdfBlobUrl = null;
   }
 }
@@ -1573,7 +1573,7 @@ function abrirModalEditarPieza(id, tipoAcervo = 'general', esCorreccion = false)
         $('#editar-codigo_interno').val(pieza.codigo_interno);
         $('#editar-no_inventario').val(pieza.no_inventario);
         $('#editar-nombre').val(pieza.nombre_titulo_pieza);
-        
+
         // Dimensiones: Bidimensional (cm) vs Tridimensional (medidas)
         if (pieza.medidas && pieza.medidas.trim() !== '') {
           $('#editar_dimension_tridimensional').prop('checked', true).trigger('change');
@@ -2251,7 +2251,7 @@ function renderizarTablaMisRegistros(filas) {
   let html = '';
   filas.forEach(p => {
     const fotoUrl = p.fotografia_url ? p.fotografia_url : 'assets/images/preview.svg';
-    const badgeTipo = p.tipo === 'arqueologico' 
+    const badgeTipo = p.tipo === 'arqueologico'
       ? '<span class="badge bg-light text-info border border-info">Arqueológico</span>'
       : (p.tipo === 'numismatica' ? '<span class="badge bg-light text-warning border border-warning">Numismática</span>' : '<span class="badge bg-light text-primary border border-primary">General</span>');
 

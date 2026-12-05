@@ -625,6 +625,60 @@ function user_can_cancel_prestamos(): bool
 }
 
 /**
+ * Determina si el usuario en sesión puede acceder al módulo de Restauración de Acervo
+ *
+ * @return bool
+ */
+function user_can_access_restauracion(): bool
+{
+  return user_can('ver_restauracion')
+    || user_can('registrar_restauracion')
+    || user_can('notas_restauracion')
+    || user_can('finalizar_restauracion')
+    || user_can('cancelar_restauracion');
+}
+
+/**
+ * Determina si el usuario en sesión puede enviar piezas a restauración y completar datos iniciales
+ *
+ * @return bool
+ */
+function user_can_register_restauracion(): bool
+{
+  return user_can('registrar_restauracion');
+}
+
+/**
+ * Determina si el usuario en sesión puede agregar notas u observaciones en la bitácora de restauración
+ *
+ * @return bool
+ */
+function user_can_add_notas_restauracion(): bool
+{
+  return user_can('notas_restauracion');
+}
+
+/**
+ * Determina si el usuario en sesión puede finalizar/cerrar procesos de restauración
+ *
+ * @return bool
+ */
+function user_can_finish_restauracion(): bool
+{
+  return user_can('finalizar_restauracion');
+}
+
+/**
+ * Determina si el usuario en sesión puede cancelar procesos de restauración
+ *
+ * @return bool
+ */
+function user_can_cancel_restauracion(): bool
+{
+  return user_can('cancelar_restauracion');
+}
+
+/**
  * Determina si el usuario en sesión puede acceder y gestionar el módulo de Usuarios
  *
  * @return bool

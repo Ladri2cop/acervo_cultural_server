@@ -1,5 +1,9 @@
 $(function () {
   const canGestionar = $('#rest_can_gestionar').val() === '1';
+  const canRegistrar = $('#rest_can_registrar').val() === '1';
+  const canNotas     = $('#rest_can_notas').val() === '1';
+  const canFinalizar = $('#rest_can_finalizar').val() === '1';
+  const canCancelar  = $('#rest_can_cancelar').val() === '1';
 
   let currentPage = 1;
   let perPage = parseInt($('#filtro-rest-per-page').val(), 10) || 10;
@@ -54,11 +58,11 @@ $(function () {
 
   function badgeTipoNota(tipo) {
     const mapa = {
-      diagnostico:  { label: 'Diagnóstico',  cls: 'bg-warning text-dark', dot: '#f6c23e' },
-      avance:       { label: 'Avance',       cls: 'bg-primary text-white', dot: '#4e73df' },
-      intervencion: { label: 'Intervención', cls: 'bg-info text-white',    dot: '#36b9cc' },
-      cierre:       { label: 'Cierre',       cls: 'bg-success text-white', dot: '#1cc88a' },
-      observacion:  { label: 'Observación',  cls: 'bg-secondary text-white', dot: '#858796' }
+      diagnostico: { label: 'Diagnóstico', cls: 'bg-warning text-dark', dot: '#f6c23e' },
+      avance: { label: 'Avance', cls: 'bg-primary text-white', dot: '#4e73df' },
+      intervencion: { label: 'Intervención', cls: 'bg-info text-white', dot: '#36b9cc' },
+      cierre: { label: 'Cierre', cls: 'bg-success text-white', dot: '#1cc88a' },
+      observacion: { label: 'Observación', cls: 'bg-secondary text-white', dot: '#858796' }
     };
     return mapa[tipo] || mapa.observacion;
   }
@@ -205,7 +209,7 @@ $(function () {
             <i class='bx bx-show'></i> Ver
           </button>
         `;
-      } else if (r.requiere_datos_ingreso && canGestionar) {
+      } else if (r.requiere_datos_ingreso && canRegistrar) {
         accionesHtml = `
           <button type="button" class="btn btn-warning text-dark font-weight-bold btn-sm btn-ver-historial" data-id="${r.id_restauracion}" title="Completar responsable y fecha estimada">
             <i class='bx bx-edit-alt me-1'></i>Completar datos
@@ -217,7 +221,7 @@ $(function () {
             <i class='bx bx-book-content'></i> Notas
           </button>
         `;
-        if (canGestionar && r.estatus === 'en_restauracion') {
+        if (canFinalizar && r.estatus === 'en_restauracion') {
           accionesHtml += `
             <button type="button" class="btn btn-outline-success btn-sm btn-abrir-finalizar" data-id="${r.id_restauracion}" data-folio="${escapeHtml(r.folio)}" data-titulo="${escapeHtml(r.titulo_pieza)}" title="Finalizar restauración">
               <i class='bx bx-check'></i>
@@ -526,35 +530,43 @@ $(function () {
       const bloquearNotas = esPendienteRev || requiereDatos;
 
       // Formulario obligatorio de datos iniciales
-      $('#det-rest-completar-datos-wrap').toggleClass('d-none', !requiereDatos);
-      if (requiereDatos) {
-        const fechaIngresoIso = d.fecha_ingreso ? String(d.fecha_ingreso).substring(0, 10) : new Date().toISOString().substring(0, 10);
-        $('#comp-id-restauracion').val(d.id_restauracion);
-        $('#comp-responsable').val(d.responsable_restauracion || '');
-        $('#comp-fecha-estimada').attr('min', fechaIngresoIso).val(d.fecha_estimada_fin || '');
-        $('#comp-motivo').val(d.motivo_ingreso || '');
-        $('#comp-documento-pdf').val('').prop('required', !d.documento_pdf_url);
+      if (canRegistrar) {
+        $('#det-rest-completar-datos-wrap').toggleClass('d-none', !requiereDatos);
+        if (requiereDatos) {
+          const fechaIngresoIso = d.fecha_ingreso ? String(d.fecha_ingreso).substring(0, 10) : new Date().toISOString().substring(0, 10);
+          $('#comp-id-restauracion').val(d.id_restauracion);
+          $('#comp-responsable').val(d.responsable_restauracion || '');
+          $('#comp-fecha-estimada').attr('min', fechaIngresoIso).val(d.fecha_estimada_fin || '');
+          $('#comp-motivo').val(d.motivo_ingreso || '');
+          $('#comp-documento-pdf').val('').prop('required', !d.documento_pdf_url);
+        }
       }
 
-      $('#det-rest-nota-bloqueada').toggleClass('d-none', !bloquearNotas);
-      if (esPendienteRev) {
-        $('#det-rest-nota-bloqueada-msg').html('No es posible agregar observaciones ni archivos hasta que la solicitud sea aprobada en <strong>Revisión de Acervo</strong>.');
-      } else if (requiereDatos) {
-        $('#det-rest-nota-bloqueada-msg').html('Primero complete el <strong>Responsable / Taller</strong>, la <strong>Fecha estimada de conclusión</strong> y el <strong>Oficio de dictamen inicial (PDF)</strong> arriba para habilitar notas, observaciones y cierre.');
+      if (canNotas) {
+        $('#det-rest-nota-bloqueada').toggleClass('d-none', !bloquearNotas);
+        if (esPendienteRev) {
+          $('#det-rest-nota-bloqueada-msg').html('No es posible agregar observaciones ni archivos hasta que la solicitud sea aprobada en <strong>Revisión de Acervo</strong>.');
+        } else if (requiereDatos) {
+          $('#det-rest-nota-bloqueada-msg').html('Primero complete el <strong>Responsable / Taller</strong>, la <strong>Fecha estimada de conclusión</strong> y el <strong>Oficio de dictamen inicial (PDF)</strong> arriba para habilitar notas, observaciones y cierre.');
+        }
+        $('#formAgregarNotaRest').toggleClass('d-none', bloquearNotas);
+        $('#formAgregarNotaRest').find('input, select, textarea, button').prop('disabled', bloquearNotas);
       }
-      $('#formAgregarNotaRest').toggleClass('d-none', bloquearNotas);
-      $('#formAgregarNotaRest').find('input, select, textarea, button').prop('disabled', bloquearNotas);
 
-      if (d.estatus === 'en_restauracion') {
-        $('#det-rest-acciones-activas').removeClass('d-none');
-        $('#btn-det-finalizar').toggleClass('d-none', requiereDatos);
-        $('#btn-det-cancelar').html("<i class='bx bx-x-circle me-1'></i> Cancelar Proceso");
-      } else if (esPendienteRev) {
-        $('#det-rest-acciones-activas').removeClass('d-none');
-        $('#btn-det-finalizar').addClass('d-none');
-        $('#btn-det-cancelar').html("<i class='bx bx-x-circle me-1'></i> Cancelar Solicitud");
-      } else {
-        $('#det-rest-acciones-activas').addClass('d-none');
+      if (canFinalizar || canCancelar) {
+        if (d.estatus === 'en_restauracion') {
+          const mostrarFin = canFinalizar && !requiereDatos;
+          const mostrarCan = canCancelar;
+          $('#det-rest-acciones-activas').toggleClass('d-none', !(mostrarFin || mostrarCan));
+          if (canFinalizar) $('#btn-det-finalizar').toggleClass('d-none', requiereDatos);
+          if (canCancelar) $('#btn-det-cancelar').removeClass('d-none').html("<i class='bx bx-x-circle me-1'></i> Cancelar Proceso");
+        } else if (esPendienteRev) {
+          $('#det-rest-acciones-activas').toggleClass('d-none', !canCancelar);
+          if (canFinalizar) $('#btn-det-finalizar').addClass('d-none');
+          if (canCancelar) $('#btn-det-cancelar').removeClass('d-none').html("<i class='bx bx-x-circle me-1'></i> Cancelar Solicitud");
+        } else {
+          $('#det-rest-acciones-activas').addClass('d-none');
+        }
       }
     }
 
@@ -1004,6 +1016,11 @@ $(function () {
 
     const pdfCheck = validarArchivoPdf('#fin-documento-pdf');
     if (!pdfCheck.valido) {
+      return;
+    }
+    if (!pdfCheck.file) {
+      notificar('warning', 'Debe adjuntar obligatoriamente el informe o dictamen final en formato PDF.');
+      $('#fin-documento-pdf').focus();
       return;
     }
 

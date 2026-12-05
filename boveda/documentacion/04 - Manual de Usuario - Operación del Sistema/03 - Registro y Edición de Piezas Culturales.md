@@ -2,7 +2,7 @@
 title: Registro y Edición de Piezas Culturales
 type: user-guide
 project: Sistema de Gestión de Acervo Cultural
-date: 2026-12-01
+date: 2026-12-04
 tags:
   - registro
   - edicion
@@ -56,7 +56,8 @@ flowchart TD
     Foto --> Enviar["Guardar -> Estatus 'Pendiente' en Semáforo"]
 ```
 
-### 2.1. Identificación Básica
+### 2.1. Identificación Básica y Tipo de Control
+- **Tipo de Control (`es_sicopa`)**: Selector obligatorio entre **Control Interno (`0`)** y **SICOPA (`1`)**, disponible en los tres acervos, reflejado en filtros del catálogo, expedientes y KPIs del Dashboard.
 - **Código Interno**: Clave institucional de control patrimonial (ej. `SCYT-AG-2026-015`).
 - **No. de Inventario**: Folio de inventario gubernamental oficial.
 - **Nombre o Título de la Pieza**: Título catalogado de la obra.
@@ -83,9 +84,10 @@ Para evitar confusiones en la captura, se dispone de botones de selección dimen
 - **Ubicación Topográfica (Coordenadas internas)**:
   - Especifica la localización micro al interior del inmueble (ejemplo: *Bóveda de Seguridad 2, Estante 4, Nivel B* o *Sala 3 Virreinal, Muro Norte*).
 
-### 2.4. Fotografía y Conservación
-- **Estado de Conservación**: Selecciona entre *Excelente*, *Bueno*, *Regular*, *Malo* o *En Restauración*.
+### 2.4. Fotografía, Documento de Respaldo PDF y Conservación
+- **Estado de Conservación**: Selecciona entre *Excelente*, *Bueno*, *Regular*, *Malo* o *En Restauración* (al cambiar una pieza a *En Restauración*, se vincula automáticamente con el módulo de [[09 - Gestión de Restauración de Acervo]] una vez aprobada en Revisión).
 - **Fotografía de la Pieza**: Carga un archivo de imagen nítido en formato JPG, PNG o WebP (tamaño máximo recomendado: 32 MB).
+- **Documento de Respaldo (PDF)**: Permite adjuntar documentación oficial de respaldo en formato `.pdf` (`documento_respaldo`), visualizable y descargable desde el detalle de la pieza y en **Ver Expediente** de Revisión de Acervo.
 - **Descripción y Observaciones**: Anota peculiaridades estilísticas, firmas visibles, sellos en reverso o desprendimientos observados.
 
 ### 2.5. Filtrado Dinámico Dependiente entre Técnica y Material
@@ -120,9 +122,11 @@ Al presionar el botón **"Guardar Pieza"**:
 Si un revisor o administrador evaluó tu pieza y solicitó modificaciones:
 1. Recibirás el registro en tu listado con el distintivo amarillo **"Cambios Solicitados"**.
 2. Haz clic en el menú **"Acciones"** y selecciona **"Editar Pieza"**.
-3. En la parte superior del formulario podrás leer las **Observaciones del Revisor** (ejemplo: *"Por favor rectificar el material y subir una foto con mejor iluminación"*).
-4. Aplica las correcciones requeridas (puedes cambiar de medidas bidimensionales a tridimensionales si aplica).
-5. Haz clic en **"Reenviar a Revisión"**. La pieza regresará al semáforo para su autorización definitiva.
+3. En la parte superior del formulario podrás leer las **Observaciones del Revisor** y la lista de **campos marcados para corrección**:
+   - Cada campo señalado se resalta visualmente en **ámbar** (con la nota específica del revisor si existe).
+   - Conforme modificas cada campo marcado, su indicador cambia automáticamente a **verde**.
+   - El sistema bloquea el reenvío (tanto en navegador como en servidor) hasta que **todos los campos marcados** hayan sido efectivamente corregidos.
+4. Haz clic en **"Reenviar a Revisión"**. La pieza regresará al semáforo junto con una tabla comparativa automática de cambios para su autorización definitiva.
 
 ---
 

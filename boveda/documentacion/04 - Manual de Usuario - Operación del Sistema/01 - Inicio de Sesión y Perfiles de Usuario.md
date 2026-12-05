@@ -2,7 +2,7 @@
 title: Inicio de Sesión y Perfiles de Usuario
 type: user-guide
 project: SIPAC - Sistema de Inventario Para el Acervo Cultural
-date: 2026-12-02
+date: 2026-12-04
 tags:
   - usuario
   - login
@@ -57,31 +57,33 @@ Tu experiencia en la plataforma dependerá del rol asignado a tu cuenta (el sist
 ### 3.1. 👑 Super Administrador (`super-administrador`)
 - **Para quién es**: Directores generales de tecnología y administradores de sistemas.
 - **Capacidades**:
-  - Control absoluto de todos los módulos (**29 permisos**).
+  - Control absoluto de todos los módulos (**34 permisos**).
   - Creación y edición de cuentas de usuarios del personal en cualquiera de los 31 museos.
   - Creación de roles y asignación de permisos individuales.
+  - Cancelación excepcional de préstamos ya aceptados (`activo`).
   - Supervisión de la bitácora forense de auditoría.
-  - Acceso total al catálogo, revisión, préstamos, importación masiva y catálogos maestros.
+  - Acceso total al catálogo, revisión, préstamos, restauración, importación masiva y catálogos maestros.
 
 ### 3.2. 👔 Administrador (`administrador`)
 - **Para quién es**: Directores de museos, conservadores en jefe y coordinadores de colecciones.
 - **Capacidades**:
-  - **Bandeja de Revisión**: Aprobar, solicitar cambios o rechazar piezas capturadas por el personal operativo de su museo o por usuarios dados de alta por su cuenta (`created_by`).
+  - **Bandeja de Revisión**: Aprobar, solicitar cambios (con marcado interactivo de campos) o rechazar piezas capturadas por el personal operativo de su museo o por usuarios dados de alta por su cuenta (`created_by`).
   - **Creación de Usuarios Dependientes**: Puede dar de alta personal operativo (Capturistas) o de consulta (Lectores); el sistema asigna y bloquea automáticamente su mismo museo de adscripción (`id_museo`) al nuevo usuario.
-  - **Préstamos y Traslados**: Autorizar y registrar salidas temporales o definitivas de obra, explorar colecciones y fiscalizar el retorno de las piezas.
-  - Edición y eliminación de registros bajo su jurisdicción, catálogos maestros, importación masiva y exportación a Excel y PDF (10,000 registros por archivo).
+  - **Préstamos y Traslados**: Registrar préstamos múltiples o transferencias, dictaminar recepciones y registrar devoluciones individuales o por lote (la cancelación de préstamos activos queda reservada al Super Administrador).
+  - **Restauración de Acervo**: Acceso completo al módulo de restauración (consultar, enviar piezas, registrar notas, finalizar con dictamen PDF y cancelar).
+  - Edición y eliminación de registros bajo su jurisdicción, importación masiva y exportación a Excel y PDF (10,000 registros por archivo).
 
 ### 3.3. ✍️ Capturistas por Acervo (`capturista-acervo-general`, `-arqueologico`, `-numismatico`)
 - **Para quién es**: Investigadores, restauradores y catalogadores de campo asignados a un acervo específico.
 - **Capacidades**:
-  - **Registro de Piezas**: Alta de nuevas obras en su acervo asignado con carga de fotografías, dimensiones y filtrado dinámico Técnica ↔ Material.
-  - **Edición de Piezas Propias**: Modificar fichas técnicas cuando un revisor le haya devuelto la pieza con observaciones en el estatus de *Cambios Solicitados*.
-  - Consulta del catálogo de piezas aprobadas e historial de sus registros enviados.
+  - **Registro de Piezas**: Alta de nuevas obras en su acervo asignado con Control Interno/SICOPA, PDF de respaldo, carga de fotografías, dimensiones y filtrado dinámico Técnica ↔ Material.
+  - **Edición de Piezas Propias**: Modificar fichas técnicas y subsanar obligatoriamente todos los campos marcados cuando un revisor devuelva la pieza con *Cambios Solicitados*.
+  - **Restauración**: Consultar, enviar solicitudes de restauración y registrar notas de avance en la bitácora.
 
 ### 3.4. 📖 Lectores por Acervo (`lector-acervo-general`, `-arqueologico`, `-numismatico`)
 - **Para quién es**: Personal administrativo, auditores externos o personal de consulta asignado a un acervo específico.
 - **Capacidades**:
-  - Búsqueda, filtrado y exploración en el catálogo de piezas aprobadas de su acervo.
+  - Búsqueda, filtrado y exploración en el catálogo de piezas aprobadas de su acervo y consulta de solo lectura en el módulo de **Restauración**.
   - Visualización y descarga instantánea de **Fichas Técnicas** en visor modal PDF.
   - No puede modificar, registrar ni eliminar registros.
 

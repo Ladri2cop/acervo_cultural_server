@@ -2,7 +2,7 @@
 title: Flujo de Revisión y Semáforo de Aprobación
 type: user-guide
 project: Sistema de Gestión de Acervo Cultural
-date: 2026-11-05
+date: 2026-12-04
 tags:
   - revision
   - semaforo
@@ -53,10 +53,12 @@ Si tienes el rol de **Administrador** o **Super Administrador**, para evaluar pi
    - **Super Administrador**: Dispone de visibilidad global y puede evaluar piezas de cualquiera de los 31 museos del Estado.
    - **Administrador**: Puede evaluar tanto las piezas registradas por él mismo como las capturadas por el personal dependiente a su cargo (`created_by`) o pertenecientes a su mismo museo de adscripción.
 4. En la fila de la pieza a evaluar, despliega el menú **"Acciones"** y pulsa en **"Evaluar Pieza"** (`bx-check-shield`).
-5. Se abrirá la ventana modal de dictamen de revisión con:
-   - Fotografía de alta resolución de la pieza.
-   - Resumen completo de ficha técnica (Título, Autor, Época, Material, Medidas, Procedencia).
-   - Datos del usuario capturista y fecha de captura.
+5. Se abrirá la ventana modal **"Ver Expediente"** con:
+   - Fotografía ampliable y visor/descarga del **Documento de Respaldo (PDF)** cuando exista.
+   - **Bloque de Solicitud de Restauración** (si la pieza fue enviada desde el módulo de Restauración o cambió su estado a *En Restauración*).
+   - **Tabla Comparativa "Cambios Realizados en la Pieza"** (para toda edición de piezas existentes): muestra en rojo el *Valor Anterior* y en verde el *Valor Nuevo* únicamente de los campos modificados (excluyendo metadatos internos).
+   - **Ficha Técnica Completa** con todos los campos propios de cada acervo (incluyendo *Tipo de Control*, *Lote*, *Peso*, *No. de Pieza por Lote*, *Otros Registros*, *Forma*, *Obtención*, dimensiones y descripciones), todos clicables para marcar campos específicos a corregir.
+   - Observaciones completas sin truncado, datos del usuario capturista y fecha de captura.
 
 ```mermaid
 graph TD
@@ -70,19 +72,20 @@ graph TD
 ```
 
 ### 2.1. Para Autorizar una Pieza:
-1. Haz clic en el botón verde **"Autorizar Pieza"**.
+1. Haz clic en el botón verde **"Aprobar y Publicar (Verde)"**.
 2. Confirma la acción en el diálogo de SweetAlert2.
-3. El sistema registrará tu firma electrónica de usuario, la fecha y hora exacta en la tabla de auditoría, y la pieza pasará al inventario oficial.
+3. El sistema registrará tu firma electrónica de usuario, la fecha y hora exacta en la tabla de auditoría, y la pieza pasará al inventario oficial. Si tenía una solicitud de restauración en `pendiente_revision`, esta se promoverá automáticamente a **`En Restauración`**.
 
-### 2.2. Para Solicitar Cambios:
-1. Haz clic en el botón amarillo **"Solicitar Cambios"**.
-2. Aparecerá un cuadro de texto obligatorio: escribe con claridad qué aspectos debe rectificar el capturista (ejemplo: *"Corregir técnica a 'Óleo sobre tabla'; verificar medidas de marco; incluir foto del reverso"*).
-3. Haz clic en **"Enviar Observaciones"**.
+### 2.2. Para Solicitar Cambios (con Marcado Interactivo de Campos):
+1. Dentro de **Ver Expediente**, puedes hacer clic directamente sobre cualquier campo de la ficha técnica (incluida la fotografía o el PDF de respaldo) para marcarlo y escribirle una nota puntual.
+2. Haz clic en el botón amarillo **"Solicitar Cambios"** (también puedes agregar o quitar campos desde el selector del modal).
+3. Captura las observaciones generales obligatorias y pulsa **"Enviar Observaciones"**.
+4. Los campos marcados se guardan en `campos_cambios_solicitados` y obligarán al capturista a modificar cada campo señalado antes de poder reenviar la pieza.
 
 ### 2.3. Para Rechazar una Pieza:
-1. Haz clic en el botón rojo **"Rechazar Pieza"**.
+1. Haz clic en el botón rojo **"Rechazar (Rojo)"**.
 2. Justifica el motivo técnico o legal del descarte.
-3. Confirma la baja del proceso de registro.
+3. Confirma la baja del proceso de registro (si había una solicitud de restauración pendiente vinculada, se cancela automáticamente).
 
 ---
 
@@ -105,4 +108,5 @@ Si eres capturista y recibes una pieza con **Cambios Solicitados**:
 - Conoce el registro de piezas: [[03 - Registro y Edición de Piezas Culturales]]
 - Consulta el historial de auditoría de revisiones: [[04 - Sistema de Auditoría y Trazabilidad]]
 - Gestión de traslados para piezas aprobadas: [[05 - Gestión de Préstamos y Transferencias]]
+- Flujo integrado con restauración: [[09 - Gestión de Restauración de Acervo]]
 

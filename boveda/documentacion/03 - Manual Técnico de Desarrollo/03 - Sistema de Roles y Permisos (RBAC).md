@@ -2,7 +2,7 @@
 title: Sistema de Roles y Permisos (RBAC)
 type: technical
 project: SIPAC - Sistema de Inventario Para el Acervo Cultural
-date: 2026-12-02
+date: 2026-12-04
 tags:
   - rbac
   - seguridad
@@ -70,20 +70,20 @@ La base de datos cuenta con **8 roles oficiales** (2 perfiles administrativos tr
 
 | ID | Nombre del Rol | Slug del Rol | Permisos | Alcance y Responsabilidades |
 | :---: | :--- | :--- | :---: | :--- |
-| **1** | **Super Administrador** | `super-administrador` | **29** | Acceso irrestricto global (`is_super_admin()`). Configuración del sistema, auditoría, roles, usuarios y operación sobre los 31 museos. |
-| **2** | **Administrador** | `administrador` | **25** | Gestión de acervo y recintos adscritos. Dictamen en semáforo, préstamos/transferencias, catálogos maestros, importación y exportaciones (sin `admin-access` ni `gestion_roles`). |
-| **5** | **Capturista Acervo General** | `capturista-acervo-general` | **3** | Consulta, registro y edición de piezas propias / con cambios solicitados en **Acervo General**. |
-| **6** | **Lector Acervo General** | `lector-acervo-general` | **1** | Consulta y fichas técnicas de piezas aprobadas en **Acervo General**. |
-| **9** | **Capturista Acervo Arqueológico** | `capturista-acervo-arqueologico` | **3** | Consulta, registro y edición de piezas propias / con cambios solicitados en **Acervo Arqueológico**. |
-| **10** | **Lector Acervo Arqueológico** | `lector-acervo-arqueologico` | **1** | Consulta y fichas técnicas de piezas aprobadas en **Acervo Arqueológico**. |
-| **11** | **Capturista Acervo Numismático** | `capturista-acervo-numismatico` | **3** | Consulta, registro y edición de piezas propias / con cambios solicitados en **Acervo Numismático**. |
-| **12** | **Lector Acervo Numismático** | `lector-acervo-numismatico` | **1** | Consulta y fichas técnicas de piezas aprobadas en **Acervo Numismático**. |
+| **1** | **Super Administrador** | `super-administrador` | **34** | Acceso irrestricto global (`is_super_admin()`). Configuración del sistema, auditoría, roles, usuarios, cancelación de préstamos activos y operación sobre los 31 museos. |
+| **2** | **Administrador** | `administrador` | **30** | Gestión de acervo y recintos adscritos. Dictamen en semáforo, préstamos/transferencias, restauración completa, catálogos maestros, importación y exportaciones (sin `admin-access` ni `gestion_roles`). |
+| **5** | **Capturista Acervo General** | `capturista-acervo-general` | **6** | Consulta, registro y edición de piezas en **Acervo General**, además de consultar/solicitar restauración y registrar notas de seguimiento. |
+| **6** | **Lector Acervo General** | `lector-acervo-general` | **2** | Consulta y fichas técnicas de piezas aprobadas en **Acervo General** y visualización del módulo de **Restauración**. |
+| **9** | **Capturista Acervo Arqueológico** | `capturista-acervo-arqueologico` | **6** | Consulta, registro y edición de piezas en **Acervo Arqueológico**, además de consultar/solicitar restauración y registrar notas de seguimiento. |
+| **10** | **Lector Acervo Arqueológico** | `lector-acervo-arqueologico` | **2** | Consulta y fichas técnicas de piezas aprobadas en **Acervo Arqueológico** y visualización del módulo de **Restauración**. |
+| **11** | **Capturista Acervo Numismático** | `capturista-acervo-numismatico` | **6** | Consulta, registro y edición de piezas en **Acervo Numismático**, además de consultar/solicitar restauración y registrar notas de seguimiento. |
+| **12** | **Lector Acervo Numismático** | `lector-acervo-numismatico` | **2** | Consulta y fichas técnicas de piezas aprobadas en **Acervo Numismático** y visualización del módulo de **Restauración**. |
 
 ---
 
 ## 3. Matriz Oficial de Permisos (`bee_permisos`)
 
-El sistema cuenta con un catálogo de **29 permisos granulares** (IDs `1` y `10`–`37`), clasificados temáticamente en 8 áreas funcionales para facilitar su asignación y auditoría:
+El sistema cuenta con un catálogo de **34 permisos granulares** (IDs `1` y `10`–`42`), clasificados temáticamente en **8 áreas funcionales** en `rolesView.php` (cero permisos sin categorizar):
 
 | Categoría | ID | Permiso (`slug`) | Nombre Oficial | Super Admin | Admin | Capturista | Lector |
 | :--- | :---: | :--- | :--- | :---: | :---: | :---: | :---: |
@@ -101,25 +101,30 @@ El sistema cuenta con un catálogo de **29 permisos granulares** (IDs `1` y `10`
 | | `21` | `eliminar_acervo_numismatica` | Eliminar Acervo Numismático | ✅ | ✅ | ❌ | ❌ |
 | **Revisión y Dictamen** | `24` | `ver_revision_acervo` | Visualizar Revisión de Acervo | ✅ | ✅ | ❌ | ❌ |
 | | `25` | `dictaminar_acervo` | Dictaminar Piezas de Acervo | ✅ | ✅ | ❌ | ❌ |
-| | `26` | `ver_mis_registros` | Visualizar Mis Registros | ✅ | ✅ | ✅ | ❌ |
+| | `26` | `ver_mis_registros` | Visualizar Mis Registros | ✅ | ✅ | ❌ *(Configurable)* | ❌ |
 | **Préstamos y Transferencias** | `27` | `ver_prestamos_transferencias` | Visualizar Préstamos y Transferencias | ✅ | ✅ | ❌ | ❌ |
 | | `37` | `ver_colecciones_prestamos` | Explorar Colecciones y Piezas | ✅ | ✅ | ❌ | ❌ |
 | | `28` | `registrar_prestamo_transferencia` | Registrar Préstamos y Transferencias | ✅ | ✅ | ❌ | ❌ |
 | | `29` | `dictaminar_prestamo_transferencia` | Dictaminar Movimientos de Obra | ✅ | ✅ | ❌ | ❌ |
 | | `30` | `devolver_prestamo` | Registrar Devolución de Préstamos | ✅ | ✅ | ❌ | ❌ |
-| | `31` | `cancelar_prestamo_transferencia` | Cancelar Movimientos de Obra | ✅ | ✅ | ❌ | ❌ |
-| **Reportes y Exportación** | `22` | `exportar_excel` | Exportar Excel | ✅ | ✅ | ❌ | ❌ |
-| | `23` | `exportar_pdf` | Exportar PDF | ✅ | ✅ | ✅ | ✅ |
-| **Ingesta Masiva** | `36` | `importar_acervo` | Importación Masiva de Acervo | ✅ | ✅ | ❌ | ❌ |
+| | `31` | `cancelar_prestamo_transferencia` | Cancelar Movimientos de Obra *(Activos: solo Super Admin)* | ✅ | ✅ *(Pendientes)* | ❌ | ❌ |
+| **Restauración de Acervo** | `38` | `ver_restauracion` | Visualizar Restauración de Acervo | ✅ | ✅ | ✅ | ✅ |
+| | `39` | `registrar_restauracion` | Enviar Piezas a Restauración | ✅ | ✅ | ✅ | ❌ |
+| | `40` | `notas_restauracion` | Registrar Notas en Restauración | ✅ | ✅ | ✅ | ❌ |
+| | `41` | `finalizar_restauracion` | Finalizar Restauración | ✅ | ✅ | ❌ | ❌ |
+| | `42` | `cancelar_restauracion` | Cancelar Restauración | ✅ | ✅ | ❌ | ❌ |
+| **Importación, Reportes y Exportación** | `36` | `importar_acervo` | Importación Masiva de Acervo | ✅ | ✅ | ❌ | ❌ |
+| | `22` | `exportar_excel` | Exportar Excel | ✅ | ✅ | ❌ | ❌ |
+| | `23` | `exportar_pdf` | Exportar PDF | ✅ | ✅ | ❌ | ❌ |
 | **Gestión y Auditoría** | `1` | `admin-access` | Acceso de administrador | ✅ | ❌ | ❌ | ❌ |
 | | `32` | `gestion_usuarios` | Gestión de Usuarios | ✅ | ✅ | ❌ | ❌ |
 | | `33` | `gestion_roles` | Gestión de Roles y Permisos | ✅ | ❌ | ❌ | ❌ |
-| | `35` | `gestion_catalogos` | Gestión de Catálogos Maestros | ✅ | ✅ | ❌ | ❌ |
-| | `34` | `ver_auditoria` | Visualizar Auditoría Forense | ✅ | ✅ | ❌ | ❌ |
+| | `35` | `gestion_catalogos` | Gestión de Catálogos Maestros | ✅ | ❌ *(Configurable)* | ❌ | ❌ |
+| | `34` | `ver_auditoria` | Visualizar Auditoría Forense | ✅ | ❌ *(Configurable)* | ❌ | ❌ |
 
 > [!NOTE]
-> - **Super Administrador (ID 1)**: Posee la totalidad de los **29 permisos** y cuenta con bypass irrestricto en `user_can()` mediante `is_super_admin()`.
-> - **Administrador (ID 2)** (25 permisos asignados) y demás roles: Sus facultades se evalúan **estrictamente de forma dinámica** contra la tabla relacional `bee_roles_permisos`. Si el Super Administrador revoca un permiso específico (como `ver_auditoria` o `ver_colecciones_prestamos`), el acceso al módulo/pestaña y su elemento en `sidebar.php` se inhabilitan en tiempo real.
+> - **Super Administrador (ID 1)**: Posee la totalidad de los **34 permisos** y cuenta con bypass irrestricto en `user_can()` mediante `is_super_admin()`. Además, es el único rol autorizado para cancelar un préstamo que ya fue aceptado (`estatus = 'activo'`).
+> - **Administrador (ID 2)** (30 permisos asignados) y demás roles: Sus facultades se evalúan **estrictamente de forma dinámica** contra la tabla relacional `bee_roles_permisos`. Si el Super Administrador revoca un permiso específico (por ejemplo `finalizar_restauracion` o `ver_colecciones_prestamos`), el acceso al módulo, botones y endpoints se inhabilita en tiempo real.
 > - Los permisos de administración raíz (`admin-access` y `gestion_roles`) quedan reservados exclusivamente al Super Administrador.
 
 ---
@@ -152,11 +157,20 @@ function user_can_register_prestamos(): bool;
 function user_can_dictate_prestamos(): bool;
 function user_can_dictate_movement($movimiento): bool; // Valida además sede destino
 function user_can_return_prestamos(): bool;
+function user_can_return_movement($movimiento): bool;  // Valida además sede destino
 function user_can_cancel_prestamos(): bool;
+
+// Módulo de Restauración de Acervo
+function user_can_access_restauracion(): bool;
+function user_can_register_restauracion(): bool;
+function user_can_add_notas_restauracion(): bool;
+function user_can_finish_restauracion(): bool;
+function user_can_cancel_restauracion(): bool;
 
 // Módulo de Gestión y Auditoría
 function user_can_manage_users(): bool;
 function user_can_manage_roles(): bool;
+function user_can_manage_catalogos(): bool;
 function user_can_view_auditoria(): bool;
 ```
 

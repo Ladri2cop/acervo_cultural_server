@@ -2,7 +2,7 @@
 title: Tablas de Acervo Cultural (General, Arqueológico, Numismático)
 type: database
 project: Sistema de Gestión de Acervo Cultural
-date: 2026-12-01
+date: 2026-12-04
 tags:
   - acervo
   - catalogacion
@@ -32,6 +32,8 @@ Esta entidad gestiona pinturas, grabados, esculturas, mobiliario histórico, tex
 | `cm` | `varchar(255)` | SÍ | **Medidas Bidimensionales**: Altura y ancho (ej. `120 x 80 cm`). |
 | `medidas` | `varchar(1000)`| SÍ | **Medidas Tridimensionales**: Alto, ancho, profundidad, peso (ej. `Alto: 45 cm, Ancho: 30 cm, Profundidad: 20 cm`). |
 | `fotografia` | `varchar(255)` | SÍ | Ruta relativa al archivo de imagen en `/assets/uploads/`. |
+| `documento_respaldo` | `varchar(255)` | SÍ | Ruta relativa del documento de respaldo en PDF (`documentos_acervo/...`). |
+| `es_sicopa` | `tinyint(1)` | NO | Tipo de control patrimonial: `0` = Control Interno (default), `1` = SICOPA. |
 | `autor` | `varchar(255)` | SÍ | Nombre del creador, artista o taller atribuido. |
 | `anio` | `varchar(50)` | SÍ | Año específico de creación o siglo estimado. |
 | `epoca` | `varchar(255)` | SÍ | Época histórica (ej. Virreinal, Siglo XIX, Contemporáneo). |
@@ -48,10 +50,11 @@ Esta entidad gestiona pinturas, grabados, esculturas, mobiliario histórico, tex
 | `status` | `tinyint(1)` | SÍ | Estado lógico: `1` Activo, `0` Eliminado/Baja lógica. |
 | `estatus_revision` | `enum` | NO | Semáforo: `'aprobado'`, `'pendiente'`, `'cambios_solicitados'`, `'rechazado'`. |
 | `observacion_revision` | `text` | SÍ | Retroalimentación del revisor si solicita correcciones o rechaza. |
+| `campos_cambios_solicitados` | `text` | SÍ | JSON con la lista de campos específicos marcados para corrección y sus notas. |
 | `id_usuario_revisor` | `int` | SÍ | ID del usuario que evaluó la pieza. |
 | `fecha_revision` | `datetime` | SÍ | Marca de tiempo del último dictamen de revisión. |
 | `id_usuario_creador` | `int` | SÍ | ID del usuario capturista que dio de alta la pieza. |
-| `datos_anteriores_edicion`| `longtext` | SÍ | JSON con el snapshot anterior previo a la solicitud de cambios. |
+| `datos_anteriores_edicion`| `longtext` | SÍ | JSON con el snapshot previo aprobado para el comparativo de cambios en Revisión de Acervo. |
 
 > [!IMPORTANT]
 > **Ajustes de Modelado**:
@@ -80,6 +83,7 @@ Gestiona vestigios cerámicos, líticos, óseos y ornamentales con registro fede
 | `numero_pieza_por_lote` | `varchar(255)` | Conteo específico en caso de pertenecer a ofrenda agrupada. |
 
 > [!NOTE]
+> **Paridad Estructural (v2.1.0)**: Las columnas `es_sicopa` (`tinyint(1)`, `0` = Control Interno / `1` = SICOPA), `documento_respaldo` (`varchar(255)`), `campos_cambios_solicitados` (`text`, JSON) y `datos_anteriores_edicion` (`longtext`, JSON) existen de forma idéntica en las tres tablas: `acervo_general`, `acervo_arqueologico` y `acervo_numismatica`.
 > **Homologación de Formularios (v2.0.3)**: El campo `coleccion` fue retirado de las vistas de Registro, Edición y Detalle ("Ver") de **Acervo Arqueológico** (homologado con General y Numismático), preservando intactos los valores históricos en base de datos y su sincronización controlada desde Préstamos y Transferencias.
 
 ---

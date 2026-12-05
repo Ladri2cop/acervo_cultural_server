@@ -541,10 +541,23 @@ $(document).ready(function () {
       `;
 
       if (m.archivo_oficio_url) {
+        const esSoloOficioTra = !esPrestamo && !m.archivo_oficio_ingreso_url;
+        const lblDocPrincipal = esSoloOficioTra ? 'Ver Oficio de Transferencia (PDF)' : 'Ver Formato de Salida (PDF)';
+        const sufijoDocPrincipal = esSoloOficioTra ? 'Oficio' : 'Salida';
         opcionesDropdown += `
           <li>
-            <a class="dropdown-item btn-ver-oficio-modal" href="javascript:void(0);" data-url="${escapeHtml(m.archivo_oficio_url)}" data-archivo="${escapeHtml(m.archivo_oficio || 'Oficio')}" data-folio="${escapeHtml(m.folio)}">
-              <i class='bx text-info bx__iconmenu bx-file'></i> Ver Oficio Adjunto
+            <a class="dropdown-item btn-ver-oficio-modal" href="javascript:void(0);" data-url="${escapeHtml(m.archivo_oficio_url)}" data-archivo="${escapeHtml(m.archivo_oficio || lblDocPrincipal)}" data-folio="${escapeHtml(m.folio)} (${sufijoDocPrincipal})">
+              <i class='bx text-danger bx__iconmenu bxs-file-pdf'></i> ${lblDocPrincipal}
+            </a>
+          </li>
+        `;
+      }
+
+      if (m.archivo_oficio_ingreso_url) {
+        opcionesDropdown += `
+          <li>
+            <a class="dropdown-item btn-ver-oficio-modal" href="javascript:void(0);" data-url="${escapeHtml(m.archivo_oficio_ingreso_url)}" data-archivo="${escapeHtml(m.archivo_oficio_ingreso || 'Formato de Ingreso')}" data-folio="${escapeHtml(m.folio)} (Ingreso)">
+              <i class='bx text-primary bx__iconmenu bxs-file-pdf'></i> Ver Formato de Ingreso (PDF)
             </a>
           </li>
         `;
@@ -553,8 +566,18 @@ $(document).ready(function () {
       if (m.archivo_oficio_devolucion_url) {
         opcionesDropdown += `
           <li>
-            <a class="dropdown-item btn-ver-oficio-modal" href="javascript:void(0);" data-url="${escapeHtml(m.archivo_oficio_devolucion_url)}" data-archivo="${escapeHtml(m.archivo_oficio_devolucion || 'Oficio de Devolución')}" data-folio="${escapeHtml(m.folio)} (Devolución)">
-              <i class='bx text-success bx__iconmenu bxs-file-pdf'></i> Ver Oficio de Devolución
+            <a class="dropdown-item btn-ver-oficio-modal" href="javascript:void(0);" data-url="${escapeHtml(m.archivo_oficio_devolucion_url)}" data-archivo="${escapeHtml(m.archivo_oficio_devolucion || 'Devolución Salida')}" data-folio="${escapeHtml(m.folio)} (Dev. Salida)">
+              <i class='bx text-success bx__iconmenu bxs-file-pdf'></i> Ver Devolución — Salida (PDF)
+            </a>
+          </li>
+        `;
+      }
+
+      if (m.archivo_oficio_devolucion_ingreso_url) {
+        opcionesDropdown += `
+          <li>
+            <a class="dropdown-item btn-ver-oficio-modal" href="javascript:void(0);" data-url="${escapeHtml(m.archivo_oficio_devolucion_ingreso_url)}" data-archivo="${escapeHtml(m.archivo_oficio_devolucion_ingreso || 'Devolución Ingreso')}" data-folio="${escapeHtml(m.folio)} (Dev. Ingreso)">
+              <i class='bx text-success bx__iconmenu bxs-file-pdf'></i> Ver Devolución — Ingreso (PDF)
             </a>
           </li>
         `;
@@ -827,6 +850,7 @@ $(document).ready(function () {
     $('#input_responsable_origen').val('');
     $('#input_responsable_destino').val('');
     $('#input_archivo_oficio').val('');
+    $('#input_archivo_oficio_ingreso').val('');
     $('#badge-origen-autodetectado').addClass('d-none');
 
     // Si el usuario es administrador de sede, sugerir por defecto su museo asignado
@@ -852,9 +876,15 @@ $(document).ready(function () {
     if (tipo === 'transferencia') {
       $('#wrapper-fecha-devolucion').addClass('d-none');
       $('#input_fecha_devolucion_estimada').prop('required', false).val('');
+      $('#wrapper-archivo-oficio-ingreso').addClass('d-none');
+      $('#input_archivo_oficio_ingreso').prop('required', false).val('');
+      $('#lbl-archivo-oficio-salida').text('Oficio de Transferencia (PDF)');
     } else {
       $('#wrapper-fecha-devolucion').removeClass('d-none');
       $('#input_fecha_devolucion_estimada').prop('required', true);
+      $('#wrapper-archivo-oficio-ingreso').removeClass('d-none');
+      $('#input_archivo_oficio_ingreso').prop('required', true);
+      $('#lbl-archivo-oficio-salida').text('Formato de Salida (PDF)');
     }
   }
 
@@ -927,9 +957,15 @@ $(document).ready(function () {
         `;
       }
 
+      const yaAgregada = Array.isArray(estado.piezasSeleccionadas) && estado.piezasSeleccionadas.some(
+        sel => sel.tipo_acervo === p.tipo_acervo && parseInt(sel.id_pieza, 10) === parseInt(p.id_pieza, 10)
+      );
+
       const btnHtml = estaBloqueada
         ? `<button type="button" class="btn btn-secondary btn-sm ms-2 flex-shrink-0" disabled title="${escapeHtml(msgBloqueoItem)}"><i class='bx bx-lock-alt me-1'></i>No disponible</button>`
-        : `<button type="button" class="btn btn-outline-primary btn-sm ms-2 flex-shrink-0">Seleccionar</button>`;
+        : (yaAgregada
+          ? `<button type="button" class="btn btn-success btn-sm ms-2 flex-shrink-0" disabled><i class='bx bx-check me-1'></i>Agregada</button>`
+          : `<button type="button" class="btn btn-outline-primary btn-sm ms-2 flex-shrink-0"><i class='bx bx-plus me-1'></i>Agregar</button>`);
 
       item.innerHTML = `
         <img src="${fotoUrl}" alt="Thumb" class="rounded border me-2" style="width: 40px; height: 40px; object-fit: cover;${estaBloqueada ? ' filter: grayscale(40%);' : ''}" onerror="this.src='assets/img/placeholder.png'">
@@ -961,6 +997,78 @@ $(document).ready(function () {
     $container.removeClass('d-none');
   }
 
+  function sincronizarListaPiezasSeleccionadasUI() {
+    if (!Array.isArray(estado.piezasSeleccionadas)) {
+      estado.piezasSeleccionadas = [];
+    }
+    const lista = estado.piezasSeleccionadas;
+    const $card = $('#modal-pieza-seleccionada');
+    const $body = $('#lista-piezas-seleccionadas');
+    $('#badge-count-piezas-sel').text(lista.length);
+
+    if (lista.length === 0) {
+      estado.piezaSeleccionada = null;
+      $('#input_tipo_acervo').val('');
+      $('#input_id_pieza').val('');
+      $('#input_piezas_json').val('[]');
+      $card.addClass('d-none');
+      $body.empty();
+      return;
+    }
+
+    estado.piezaSeleccionada = lista[0];
+    $('#input_tipo_acervo').val(lista[0].tipo_acervo);
+    $('#input_id_pieza').val(lista[0].id_pieza);
+    $('#input_piezas_json').val(JSON.stringify(lista.map(item => ({
+      tipo_acervo: item.tipo_acervo,
+      id_pieza: parseInt(item.id_pieza, 10)
+    }))));
+
+    let html = '';
+    lista.forEach(function (item, idx) {
+      let catBadgeText = 'General';
+      let catBadgeCls = 'bg-secondary';
+      if (item.tipo_acervo === 'arqueologico') { catBadgeText = 'Arqueológico'; catBadgeCls = 'bg-warning text-dark'; }
+      if (item.tipo_acervo === 'numismatica') { catBadgeText = 'Numismático'; catBadgeCls = 'bg-success'; }
+
+      html += `
+        <div class="d-flex align-items-center justify-content-between p-2 ${idx < lista.length - 1 ? 'border-bottom' : ''} gap-2">
+          <div class="d-flex align-items-center gap-2 overflow-hidden">
+            <img src="${escapeHtml(item.fotografia_url || 'assets/img/placeholder.png')}" alt="Pieza" class="rounded border flex-shrink-0" style="width: 44px; height: 44px; object-fit: cover;" onerror="this.src='assets/img/placeholder.png'">
+            <div class="overflow-hidden">
+              <div class="d-flex align-items-center gap-1 flex-wrap">
+                <span class="badge ${catBadgeCls}" style="font-size: 0.7rem;">${catBadgeText}</span>
+                <strong class="font-monospace small text-dark">${escapeHtml(item.codigo_interno || 'S/C')}</strong>
+              </div>
+              <div class="small font-weight-bold text-gray-900 text-truncate">${escapeHtml(item.titulo || 'Sin título')}</div>
+              <div class="text-muted text-truncate" style="font-size: 0.72rem;">
+                <i class='bx bx-map-pin text-danger'></i> ${escapeHtml(item.ubicacion_fisica || 'Sin ubicación')}
+              </div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 btn-quitar-pieza-sel flex-shrink-0" data-idx="${idx}" title="Quitar pieza">
+            <i class='bx bx-x'></i>
+          </button>
+        </div>
+      `;
+    });
+
+    $body.html(html);
+    $body.find('.btn-quitar-pieza-sel').on('click', function () {
+      const idx = parseInt($(this).data('idx'), 10);
+      if (!isNaN(idx) && idx >= 0) {
+        estado.piezasSeleccionadas.splice(idx, 1);
+        if (estado.piezasSeleccionadas.length === 0) {
+          deseleccionarPieza();
+        } else {
+          sincronizarListaPiezasSeleccionadasUI();
+        }
+      }
+    });
+
+    $card.removeClass('d-none');
+  }
+
   function seleccionarPieza(p) {
     if (p && p.restauracion_en_curso) {
       toastr.warning(obtenerMensajeBloqueoRestauracion(p.restauracion_en_curso));
@@ -971,20 +1079,28 @@ $(document).ready(function () {
       return;
     }
 
-    estado.piezaSeleccionada = p;
-    $('#input_tipo_acervo').val(p.tipo_acervo);
-    $('#input_id_pieza').val(p.id_pieza);
+    if (!Array.isArray(estado.piezasSeleccionadas)) {
+      estado.piezasSeleccionadas = [];
+    }
 
-    // Actualizar vista previa
-    $('#sel-pieza-foto').attr('src', p.fotografia_url || 'assets/img/placeholder.png');
-    $('#sel-pieza-codigo').text(p.codigo_interno || 'S/C');
-    $('#sel-pieza-titulo').text(p.titulo || 'Sin título');
-    $('#sel-pieza-ubicacion').text(p.ubicacion_fisica || 'No especificada');
+    const existe = estado.piezasSeleccionadas.some(
+      item => item.tipo_acervo === p.tipo_acervo && parseInt(item.id_pieza, 10) === parseInt(p.id_pieza, 10)
+    );
+    if (existe) {
+      toastr.info('Esta pieza ya se encuentra en la lista seleccionada.');
+      return;
+    }
 
-    let catBadgeText = 'General';
-    if (p.tipo_acervo === 'arqueologico') catBadgeText = 'Arqueológico';
-    if (p.tipo_acervo === 'numismatica') catBadgeText = 'Numismático';
-    $('#sel-pieza-badge-catalogo').text(catBadgeText);
+    const esPrimera = estado.piezasSeleccionadas.length === 0;
+    estado.piezasSeleccionadas.push(p);
+    sincronizarListaPiezasSeleccionadasUI();
+
+    if (!esPrimera) {
+      toastr.success(`Pieza ${p.codigo_interno || ''} agregada (${estado.piezasSeleccionadas.length} seleccionadas).`);
+      $('#modal-piezas-resultados').addClass('d-none').empty();
+      $('#modal-search-pieza').val('').prop('disabled', false).focus();
+      return;
+    }
 
     let coleccionTexto = (p.coleccion || '').trim();
     if (!coleccionTexto) {
@@ -992,7 +1108,6 @@ $(document).ready(function () {
       else if (p.tipo_acervo === 'arqueologico') coleccionTexto = 'Acervo Arqueológico';
       else if (p.tipo_acervo === 'numismatica') coleccionTexto = 'Acervo Numismático';
     }
-    $('#sel-pieza-coleccion').text(coleccionTexto || '-');
 
     // =======================================================================
     // RECUPERACIÓN AUTOMÁTICA DE LA COLECCIÓN EN EL COMBO BOX
@@ -1110,14 +1225,17 @@ $(document).ready(function () {
 
     $('#modal-pieza-seleccionada').removeClass('d-none');
     $('#modal-piezas-resultados').addClass('d-none').empty();
-    $('#modal-search-pieza').val('').prop('disabled', true);
+    $('#modal-search-pieza').val('').prop('disabled', false);
   }
 
   function deseleccionarPieza() {
     estado.piezaSeleccionada = null;
+    estado.piezasSeleccionadas = [];
     $('#input_tipo_acervo').val('');
     $('#input_id_pieza').val('');
-    $('#sel-pieza-coleccion').text('-');
+    $('#input_piezas_json').val('[]');
+    $('#lista-piezas-seleccionadas').empty();
+    $('#badge-count-piezas-sel').text('0');
     $('#select_coleccion').val('');
     $('#badge-coleccion-recuperada').addClass('d-none');
     $('#wrapper-otra-coleccion').addClass('d-none');
@@ -1133,9 +1251,42 @@ $(document).ready(function () {
     $('#modal-search-pieza').val('').prop('disabled', false).focus();
   }
 
+  function validarArchivoPdfObligatorio(inputId, etiqueta) {
+    const inp = document.getElementById(inputId);
+    if (!inp || !inp.files || inp.files.length === 0) {
+      Swal.fire({
+        icon: 'warning',
+        title: `${etiqueta} obligatorio`,
+        text: `Debe adjuntar obligatoriamente el ${etiqueta} en formato PDF (.pdf).`
+      });
+      return false;
+    }
+    const f = inp.files[0];
+    const ext = (f.name || '').split('.').pop().toLowerCase();
+    if (ext !== 'pdf' || (f.type && f.type !== 'application/pdf' && f.type !== 'application/x-pdf')) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Formato no permitido',
+        text: `El ${etiqueta} debe ser únicamente un archivo en formato PDF (.pdf).`
+      });
+      inp.value = '';
+      return false;
+    }
+    if (f.size > 20 * 1024 * 1024) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Archivo demasiado grande',
+        text: `El ${etiqueta} supera el tamaño máximo permitido de 20 MB.`
+      });
+      inp.value = '';
+      return false;
+    }
+    return true;
+  }
+
   // Guardar nuevo movimiento
   function guardarNuevoMovimiento() {
-    if (!estado.piezaSeleccionada || !$('#input_id_pieza').val()) {
+    if (!Array.isArray(estado.piezasSeleccionadas) || estado.piezasSeleccionadas.length === 0) {
       Swal.fire({
         icon: 'warning',
         title: 'Pieza no seleccionada',
@@ -1233,35 +1384,11 @@ $(document).ready(function () {
       return;
     }
 
-    const fileOficio = document.getElementById('input_archivo_oficio');
-    if (!fileOficio || !fileOficio.files || fileOficio.files.length === 0) {
-      Swal.fire({
-        icon: 'warning',
-        title: 'Oficio PDF obligatorio',
-        text: 'Debe adjuntar obligatoriamente el oficio o documento de autorización en formato PDF (.pdf).'
-      });
-      return;
-    }
-
-    const archivoSel = fileOficio.files[0];
-    const extArchivo = (archivoSel.name || '').split('.').pop().toLowerCase();
-    if (extArchivo !== 'pdf' || (archivoSel.type && archivoSel.type !== 'application/pdf' && archivoSel.type !== 'application/x-pdf')) {
-      Swal.fire({
-        icon: 'error',
-        title: 'Formato no permitido',
-        text: 'Solo se permiten archivos en formato PDF (.pdf).'
-      });
-      fileOficio.value = '';
-      return;
-    }
-    if (archivoSel.size > 20 * 1024 * 1024) {
-      Swal.fire({
-        icon: 'warning',
-        title: 'Archivo demasiado grande',
-        text: 'El archivo PDF supera el tamaño máximo permitido de 20 MB.'
-      });
-      fileOficio.value = '';
-      return;
+    if (tipoMov === 'transferencia') {
+      if (!validarArchivoPdfObligatorio('input_archivo_oficio', 'Oficio de Transferencia (PDF)')) return;
+    } else {
+      if (!validarArchivoPdfObligatorio('input_archivo_oficio', 'Formato de Salida (PDF)')) return;
+      if (!validarArchivoPdfObligatorio('input_archivo_oficio_ingreso', 'Formato de Ingreso (PDF)')) return;
     }
 
     // Validar colección seleccionada
@@ -1288,6 +1415,10 @@ $(document).ready(function () {
 
     const formData = new FormData($('#formNuevoMovimiento')[0]);
     formData.set('coleccion', coleccionFinal);
+    formData.set('piezas', JSON.stringify(estado.piezasSeleccionadas.map(item => ({
+      tipo_acervo: item.tipo_acervo,
+      id_pieza: parseInt(item.id_pieza, 10)
+    }))));
     const $btn = $('#btn-guardar-movimiento');
     $btn.prop('disabled', true).html("<i class='bx bx-loader-alt bx-spin me-1'></i> Procesando...");
 
@@ -1303,10 +1434,12 @@ $(document).ready(function () {
 
         if (res.status === 201) {
           $('#modalNuevoMovimiento').modal('hide');
+          const foliosLista = Array.isArray(res.folios) && res.folios.length > 0 ? res.folios : [res.folio];
+          const foliosHtml = foliosLista.map(f => `<span class="badge bg-primary font-monospace fs-6 me-1">${escapeHtml(f)}</span>`).join('');
           Swal.fire({
             icon: 'success',
-            title: '¡Movimiento Registrado!',
-            html: `Se ha generado el folio institucional: <strong class="text-primary font-monospace fs-5">${res.folio}</strong>.<br>El movimiento ha quedado en estado <strong>Pendiente de Aprobación</strong> por el museo de destino.`,
+            title: foliosLista.length > 1 ? `¡${foliosLista.length} Movimientos Registrados!` : '¡Movimiento Registrado!',
+            html: `Folios institucionales generados:<div class="my-2">${foliosHtml}</div>El trámite ha quedado en estado <strong>Pendiente de Aprobación</strong> por el museo de destino.`,
             confirmButtonColor: '#4e73df'
           });
           cargarMovimientos();
@@ -1332,8 +1465,66 @@ $(document).ready(function () {
   }
 
   // =========================================================================
-  // MODAL REGISTRAR DEVOLUCIÓN
+  // MODAL REGISTRAR DEVOLUCIÓN (INDIVIDUAL O POR LOTE CON MISMOS FORMATOS)
   // =========================================================================
+  let devolucionLoteActual = [];
+  let devolucionIdBase = 0;
+
+  function sincronizarSeleccionDevolucionLote() {
+    if (!devolucionLoteActual.length) {
+      return;
+    }
+
+    const idsChecked = [];
+    $('#dev-lista-lote .chk-dev-lote-item:checked').each(function () {
+      const idVal = parseInt($(this).val(), 10);
+      if (idVal > 0) idsChecked.push(idVal);
+    });
+
+    const seleccionados = devolucionLoteActual.filter(item => idsChecked.includes(parseInt(item.id_movimiento, 10)));
+    $('#dev-lote-badge-count').text(`${seleccionados.length} de ${devolucionLoteActual.length} seleccionadas`);
+    $('#dev_ids_movimientos').val(JSON.stringify(idsChecked));
+
+    // Fecha mínima: la fecha de salida más reciente entre las piezas seleccionadas
+    let maxFechaSalida = '';
+    const origenes = new Set();
+    seleccionados.forEach(item => {
+      const f = item.fecha_salida ? String(item.fecha_salida).substring(0, 10) : '';
+      if (f && (!maxFechaSalida || f > maxFechaSalida)) {
+        maxFechaSalida = f;
+      }
+      if (item.lugar_origen) {
+        origenes.add(String(item.lugar_origen).trim());
+      }
+    });
+
+    const hoyIso = obtenerFechaHoy();
+    const fechaActualInput = ($('#dev_fecha_real').val() || '').trim();
+    if (maxFechaSalida) {
+      $('#dev_fecha_real').attr('min', maxFechaSalida);
+      if (!fechaActualInput || fechaActualInput < maxFechaSalida) {
+        $('#dev_fecha_real').val(hoyIso < maxFechaSalida ? maxFechaSalida : hoyIso);
+      }
+    } else {
+      $('#dev_fecha_real').removeAttr('min');
+    }
+
+    if (origenes.size === 1) {
+      $('#dev_lugar_reinstalacion').val(Array.from(origenes)[0]);
+    } else if (origenes.size > 1) {
+      $('#dev_lugar_reinstalacion').val('Sede de origen de cada pieza');
+    } else {
+      $('#dev_lugar_reinstalacion').val('');
+    }
+
+    const $btn = $('#btn-confirmar-devolucion');
+    if (seleccionados.length > 1) {
+      $btn.html(`<i class='bx bx-check-double me-1'></i> Registrar Devolución (${seleccionados.length} piezas)`);
+    } else {
+      $btn.html("<i class='bx bx-check-double me-1'></i> Registrar Devolución Concluida");
+    }
+  }
+
   function abrirModalDevolucion(id) {
     $.ajax({
       url: 'admin/get_detalle_movimiento',
@@ -1348,24 +1539,91 @@ $(document).ready(function () {
             return;
           }
           $('#formDevolverPrestamo')[0].reset();
-          $('#dev_id_movimiento').val(m.id_movimiento);
-          $('#dev_folio').text(m.folio);
-          $('#dev_pieza_codigo').text(m.codigo_interno_pieza || 'S/C');
-          $('#dev_pieza_titulo').text(m.titulo_pieza || 'Sin título');
-          $('#dev_pieza_foto').attr('src', m.fotografia_url || 'assets/img/placeholder.png');
-          $('#dev_lugar_destino').text(m.lugar_destino);
-          $('#dev_fecha_salida').text(formatearFecha(m.fecha_salida));
-          const fechaSalidaIso = m.fecha_salida ? String(m.fecha_salida).substring(0, 10) : '';
-          const hoyIso = obtenerFechaHoy();
-          if (fechaSalidaIso) {
-            $('#dev_fecha_real').attr('min', fechaSalidaIso);
-            $('#dev_fecha_real').val(hoyIso < fechaSalidaIso ? fechaSalidaIso : hoyIso);
-          } else {
-            $('#dev_fecha_real').removeAttr('min').val(hoyIso);
-          }
-          $('#dev_lugar_reinstalacion').val(m.lugar_origen || '').prop('readonly', true); // Bloqueado: regresa a su origen
+          devolucionIdBase = parseInt(m.id_movimiento, 10) || 0;
+          $('#dev_id_movimiento').val(devolucionIdBase);
           $('#dev_no_oficio').val('');
           $('#dev_archivo_oficio').val('');
+          $('#dev_archivo_oficio_ingreso').val('');
+
+          const hoyIso = obtenerFechaHoy();
+          const loteActivas = Array.isArray(m.piezas_lote_activas) ? m.piezas_lote_activas : [];
+
+          if (loteActivas.length > 1) {
+            devolucionLoteActual = loteActivas;
+            $('#dev-resumen-individual').addClass('d-none');
+            $('#dev-lote-container').removeClass('d-none');
+
+            const $lista = $('#dev-lista-lote');
+            $lista.empty();
+
+            loteActivas.forEach(item => {
+              const mid = parseInt(item.id_movimiento, 10);
+              const esBase = (mid === devolucionIdBase);
+              const foto = item.fotografia_url || 'assets/img/placeholder.png';
+              const badgeBase = esBase ? `<span class="badge bg-primary ms-1" style="font-size: 0.65rem;">Seleccionado</span>` : '';
+              $lista.append(`
+                <label class="list-group-item list-group-item-action d-flex align-items-center gap-3 py-2 ps-3 pe-2" style="cursor: pointer;">
+                  <input class="form-check-input chk-dev-lote-item flex-shrink-0" type="checkbox" value="${mid}" checked style="position: static; margin: 0 0 0 0.45rem; width: 1.15rem; height: 1.15rem; cursor: pointer;">
+                  <img src="${escapeHtml(foto)}" alt="Foto" class="rounded border flex-shrink-0" style="width: 44px; height: 44px; object-fit: cover;" onerror="this.src='assets/img/placeholder.png'">
+                  <div class="flex-grow-1 min-w-0">
+                    <div class="d-flex align-items-center flex-wrap gap-1 mb-1">
+                      <span class="badge bg-secondary font-monospace" style="font-size: 0.7rem;">${escapeHtml(item.folio)}</span>
+                      <span class="badge bg-info" style="font-size: 0.7rem;">${escapeHtml(item.codigo_interno_pieza || 'S/C')}</span>
+                      ${badgeBase}
+                    </div>
+                    <div class="font-weight-bold text-gray-900 small text-truncate" title="${escapeHtml(item.titulo_pieza || '')}">${escapeHtml(item.titulo_pieza || 'Sin título')}</div>
+                    <div class="text-muted" style="font-size: 0.72rem;">
+                      <strong>Origen:</strong> ${escapeHtml(item.lugar_origen || '--')} &nbsp;|&nbsp; <strong>Salida:</strong> ${formatearFecha(item.fecha_salida)}
+                    </div>
+                  </div>
+                </label>
+              `);
+            });
+
+            $('#dev_fecha_real').val(hoyIso);
+            $('#dev_lugar_reinstalacion').prop('readonly', true);
+
+            $lista.off('change', '.chk-dev-lote-item').on('change', '.chk-dev-lote-item', function () {
+              sincronizarSeleccionDevolucionLote();
+            });
+
+            $('#btn-dev-lote-todas').off('click').on('click', function () {
+              $('#dev-lista-lote .chk-dev-lote-item').prop('checked', true);
+              sincronizarSeleccionDevolucionLote();
+            });
+
+            $('#btn-dev-lote-solo-actual').off('click').on('click', function () {
+              $('#dev-lista-lote .chk-dev-lote-item').each(function () {
+                $(this).prop('checked', parseInt($(this).val(), 10) === devolucionIdBase);
+              });
+              sincronizarSeleccionDevolucionLote();
+            });
+
+            sincronizarSeleccionDevolucionLote();
+          } else {
+            devolucionLoteActual = [];
+            $('#dev-lote-container').addClass('d-none');
+            $('#dev-lista-lote').empty();
+            $('#dev-resumen-individual').removeClass('d-none');
+
+            $('#dev_ids_movimientos').val(JSON.stringify([devolucionIdBase]));
+            $('#dev_folio').text(m.folio);
+            $('#dev_pieza_codigo').text(m.codigo_interno_pieza || 'S/C');
+            $('#dev_pieza_titulo').text(m.titulo_pieza || 'Sin título');
+            $('#dev_pieza_foto').attr('src', m.fotografia_url || 'assets/img/placeholder.png');
+            $('#dev_lugar_destino').text(m.lugar_destino);
+            $('#dev_fecha_salida').text(formatearFecha(m.fecha_salida));
+            const fechaSalidaIso = m.fecha_salida ? String(m.fecha_salida).substring(0, 10) : '';
+            if (fechaSalidaIso) {
+              $('#dev_fecha_real').attr('min', fechaSalidaIso);
+              $('#dev_fecha_real').val(hoyIso < fechaSalidaIso ? fechaSalidaIso : hoyIso);
+            } else {
+              $('#dev_fecha_real').removeAttr('min').val(hoyIso);
+            }
+            $('#dev_lugar_reinstalacion').val(m.lugar_origen || '').prop('readonly', true);
+            $('#btn-confirmar-devolucion').html("<i class='bx bx-check-double me-1'></i> Registrar Devolución Concluida");
+          }
+
           $('#modalDevolucionPrestamo').modal('show');
         } else {
           toastr.error('No se pudo obtener información del préstamo.');
@@ -1379,6 +1637,25 @@ $(document).ready(function () {
     const condiciones = $('#dev_condiciones').val().trim();
     const fechaReal = ($('#dev_fecha_real').val() || '').trim();
     const fechaMinSalida = ($('#dev_fecha_real').attr('min') || '').trim();
+
+    let idsSeleccionados = [];
+    if (devolucionLoteActual.length > 1) {
+      $('#dev-lista-lote .chk-dev-lote-item:checked').each(function () {
+        const idVal = parseInt($(this).val(), 10);
+        if (idVal > 0) idsSeleccionados.push(idVal);
+      });
+      if (idsSeleccionados.length === 0) {
+        Swal.fire({
+          icon: 'warning',
+          title: 'Seleccione al menos una pieza',
+          text: 'Debe marcar al menos una pieza del préstamo múltiple para registrar su devolución.'
+        });
+        return;
+      }
+    } else {
+      const idUnico = parseInt($('#dev_id_movimiento').val(), 10) || 0;
+      if (idUnico > 0) idsSeleccionados.push(idUnico);
+    }
 
     if (!fechaReal) {
       Swal.fire({
@@ -1408,40 +1685,14 @@ $(document).ready(function () {
       return;
     }
 
-    const fileOficioDev = document.getElementById('dev_archivo_oficio');
-    if (!fileOficioDev || !fileOficioDev.files || fileOficioDev.files.length === 0) {
-      Swal.fire({
-        icon: 'warning',
-        title: 'Oficio de devolución obligatorio',
-        text: 'Debe adjuntar obligatoriamente el oficio de devolución en formato PDF (.pdf).'
-      });
-      return;
-    }
-
-    const archivoDevSel = fileOficioDev.files[0];
-    const extDev = (archivoDevSel.name || '').split('.').pop().toLowerCase();
-    if (extDev !== 'pdf' || (archivoDevSel.type && archivoDevSel.type !== 'application/pdf' && archivoDevSel.type !== 'application/x-pdf')) {
-      Swal.fire({
-        icon: 'error',
-        title: 'Formato no permitido',
-        text: 'El oficio de devolución debe ser únicamente un archivo PDF (.pdf).'
-      });
-      fileOficioDev.value = '';
-      return;
-    }
-    if (archivoDevSel.size > 20 * 1024 * 1024) {
-      Swal.fire({
-        icon: 'warning',
-        title: 'Archivo demasiado grande',
-        text: 'El archivo PDF de devolución supera el tamaño máximo permitido de 20 MB.'
-      });
-      fileOficioDev.value = '';
-      return;
-    }
+    if (!validarArchivoPdfObligatorio('dev_archivo_oficio', 'Formato de Salida — Devolución (PDF)')) return;
+    if (!validarArchivoPdfObligatorio('dev_archivo_oficio_ingreso', 'Formato de Ingreso — Devolución (PDF)')) return;
 
     const formData = new FormData($('#formDevolverPrestamo')[0]);
     formData.set('lugar_devolucion', lugar);
+    formData.set('ids_movimientos', JSON.stringify(idsSeleccionados));
     const $btn = $('#btn-confirmar-devolucion');
+    const textoBotonPrevio = $btn.html();
     $btn.prop('disabled', true).html("<i class='bx bx-loader-alt bx-spin me-1'></i> Registrando...");
 
     $.ajax({
@@ -1452,16 +1703,27 @@ $(document).ready(function () {
       contentType: false,
       dataType: 'json',
       success: function (res) {
-        $btn.prop('disabled', false).html("<i class='bx bx-check-double me-1'></i> Registrar Devolución Concluida");
+        $btn.prop('disabled', false).html(textoBotonPrevio);
 
         if (res.status === 200) {
           $('#modalDevolucionPrestamo').modal('hide');
-          Swal.fire({
-            icon: 'success',
-            title: '¡Devolución Concluida!',
-            text: res.msg,
-            confirmButtonColor: '#1cc88a'
-          });
+          const foliosDev = Array.isArray(res.folios) ? res.folios : [];
+          if (foliosDev.length > 1) {
+            const badgesHtml = foliosDev.map(f => `<span class="badge bg-success font-monospace fs-6 me-1 mb-1">${escapeHtml(f)}</span>`).join('');
+            Swal.fire({
+              icon: 'success',
+              title: `¡${foliosDev.length} Piezas Devueltas!`,
+              html: `<div class="mb-2">${badgesHtml}</div><div class="small text-muted">${escapeHtml(res.msg || '')}</div>`,
+              confirmButtonColor: '#1cc88a'
+            });
+          } else {
+            Swal.fire({
+              icon: 'success',
+              title: '¡Devolución Concluida!',
+              text: res.msg,
+              confirmButtonColor: '#1cc88a'
+            });
+          }
           cargarMovimientos();
           refrescarExploradorSiActivo();
         } else {
@@ -1473,7 +1735,7 @@ $(document).ready(function () {
         }
       },
       error: function (xhr, status, error) {
-        $btn.prop('disabled', false).html("<i class='bx bx-check-double me-1'></i> Registrar Devolución Concluida");
+        $btn.prop('disabled', false).html(textoBotonPrevio);
         Swal.fire({
           icon: 'error',
           title: 'Error de servidor',
@@ -1569,37 +1831,72 @@ $(document).ready(function () {
           $('#det-usuario-registro').text(m.usuario_registro_nombre ? `${m.usuario_registro_nombre} (${formatearFecha(m.created_at)})` : '--');
 
           let oficiosHtml = '';
-          if (m.archivo_oficio_url) {
-            oficiosHtml += `
-              <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
-                <button type="button" class="btn btn-primary btn-sm btn-ver-oficio-modal shadow-sm" data-url="${escapeHtml(m.archivo_oficio_url)}" data-archivo="${escapeHtml(m.archivo_oficio || 'Oficio')}" data-folio="${escapeHtml(m.folio)}">
-                  <i class='bx bx-show me-1'></i> Ver Oficio en Pantalla
-                </button>
-                <a href="${escapeHtml(m.archivo_oficio_url)}" download="${escapeHtml(m.archivo_oficio || 'Oficio')}" class="btn btn-outline-secondary btn-sm">
-                  <i class='bx bx-download me-1'></i> Descargar (${escapeHtml(m.archivo_oficio || 'Oficio')})
-                </a>
-              </div>
-            `;
+          if (m.archivo_oficio_url || m.archivo_oficio_ingreso_url) {
+            oficiosHtml += `<div class="small font-weight-bold text-primary mb-1"><i class='bx bxs-file-pdf text-danger me-1'></i>Documentos del Movimiento</div>`;
+            if (m.archivo_oficio_url) {
+              const esSoloOficioTra = !esPrestamo && !m.archivo_oficio_ingreso_url;
+              const lblVerDoc = esSoloOficioTra ? 'Ver Oficio de Transferencia' : 'Ver Formato de Salida';
+              const lblDescDoc = esSoloOficioTra ? 'Descargar Oficio' : 'Descargar Salida';
+              const sufijoDoc = esSoloOficioTra ? 'Oficio' : 'Salida';
+              oficiosHtml += `
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 ${m.archivo_oficio_ingreso_url ? 'mb-2' : ''}">
+                  <button type="button" class="btn btn-primary btn-sm btn-ver-oficio-modal shadow-sm" data-url="${escapeHtml(m.archivo_oficio_url)}" data-archivo="${escapeHtml(m.archivo_oficio || lblVerDoc)}" data-folio="${escapeHtml(m.folio)} (${sufijoDoc})">
+                    <i class='bx bx-show me-1'></i> ${lblVerDoc}
+                  </button>
+                  <a href="${escapeHtml(m.archivo_oficio_url)}" download="${escapeHtml(m.archivo_oficio || (esSoloOficioTra ? 'oficio_transferencia.pdf' : 'formato_salida.pdf'))}" class="btn btn-outline-secondary btn-sm">
+                    <i class='bx bx-download me-1'></i> ${lblDescDoc}
+                  </a>
+                </div>
+              `;
+            }
+            if (m.archivo_oficio_ingreso_url) {
+              oficiosHtml += `
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                  <button type="button" class="btn btn-outline-primary btn-sm btn-ver-oficio-modal shadow-sm" data-url="${escapeHtml(m.archivo_oficio_ingreso_url)}" data-archivo="${escapeHtml(m.archivo_oficio_ingreso || 'Formato de Ingreso')}" data-folio="${escapeHtml(m.folio)} (Ingreso)">
+                    <i class='bx bx-show me-1'></i> Ver Formato de Ingreso
+                  </button>
+                  <a href="${escapeHtml(m.archivo_oficio_ingreso_url)}" download="${escapeHtml(m.archivo_oficio_ingreso || 'formato_ingreso.pdf')}" class="btn btn-outline-secondary btn-sm">
+                    <i class='bx bx-download me-1'></i> Descargar Ingreso
+                  </a>
+                </div>
+              `;
+            }
           } else {
-            oficiosHtml += '<span class="text-muted small d-block">Sin documento digital adjunto</span>';
+            oficiosHtml += '<span class="text-muted small d-block">Sin documentos digitales adjuntos</span>';
           }
 
-          if (m.archivo_oficio_devolucion_url) {
+          if (m.archivo_oficio_devolucion_url || m.archivo_oficio_devolucion_ingreso_url) {
             const numOfDev = m.no_oficio_devolucion ? ` <span class="text-muted small">(${escapeHtml(m.no_oficio_devolucion)})</span>` : '';
             oficiosHtml += `
               <hr class="my-2">
               <div class="small font-weight-bold text-success mb-1">
-                <i class='bx bxs-file-pdf text-danger me-1'></i>Oficio de Devolución${numOfDev}
-              </div>
-              <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
-                <button type="button" class="btn btn-success btn-sm btn-ver-oficio-modal shadow-sm" data-url="${escapeHtml(m.archivo_oficio_devolucion_url)}" data-archivo="${escapeHtml(m.archivo_oficio_devolucion || 'Oficio de Devolución')}" data-folio="${escapeHtml(m.folio)} (Devolución)">
-                  <i class='bx bx-show me-1'></i> Ver Oficio de Devolución
-                </button>
-                <a href="${escapeHtml(m.archivo_oficio_devolucion_url)}" download="${escapeHtml(m.archivo_oficio_devolucion || 'oficio_devolucion.pdf')}" class="btn btn-outline-success btn-sm">
-                  <i class='bx bx-download me-1'></i> Descargar (${escapeHtml(m.archivo_oficio_devolucion || 'oficio_devolucion.pdf')})
-                </a>
+                <i class='bx bxs-file-pdf text-danger me-1'></i>Documentos de Devolución${numOfDev}
               </div>
             `;
+            if (m.archivo_oficio_devolucion_url) {
+              oficiosHtml += `
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                  <button type="button" class="btn btn-success btn-sm btn-ver-oficio-modal shadow-sm" data-url="${escapeHtml(m.archivo_oficio_devolucion_url)}" data-archivo="${escapeHtml(m.archivo_oficio_devolucion || 'Devolución Salida')}" data-folio="${escapeHtml(m.folio)} (Dev. Salida)">
+                    <i class='bx bx-show me-1'></i> Ver Formato de Salida (Dev.)
+                  </button>
+                  <a href="${escapeHtml(m.archivo_oficio_devolucion_url)}" download="${escapeHtml(m.archivo_oficio_devolucion || 'devolucion_salida.pdf')}" class="btn btn-outline-success btn-sm">
+                    <i class='bx bx-download me-1'></i> Descargar Salida
+                  </a>
+                </div>
+              `;
+            }
+            if (m.archivo_oficio_devolucion_ingreso_url) {
+              oficiosHtml += `
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                  <button type="button" class="btn btn-outline-success btn-sm btn-ver-oficio-modal shadow-sm" data-url="${escapeHtml(m.archivo_oficio_devolucion_ingreso_url)}" data-archivo="${escapeHtml(m.archivo_oficio_devolucion_ingreso || 'Devolución Ingreso')}" data-folio="${escapeHtml(m.folio)} (Dev. Ingreso)">
+                    <i class='bx bx-show me-1'></i> Ver Formato de Ingreso (Dev.)
+                  </button>
+                  <a href="${escapeHtml(m.archivo_oficio_devolucion_ingreso_url)}" download="${escapeHtml(m.archivo_oficio_devolucion_ingreso || 'devolucion_ingreso.pdf')}" class="btn btn-outline-success btn-sm">
+                    <i class='bx bx-download me-1'></i> Descargar Ingreso
+                  </a>
+                </div>
+              `;
+            }
           }
           $('#det-oficio-container').html(oficiosHtml);
 
@@ -2066,7 +2363,7 @@ $(document).ready(function () {
 
     filtradas.forEach(function (col) {
       const esActiva = estadoColecciones.coleccionSeleccionada && estadoColecciones.coleccionSeleccionada.nombre === col.nombre;
-      
+
       let icono = 'bx-collection';
       let badgeCatColor = 'bg-primary';
       if (col.categoria === 'Historia Natural') {
@@ -2688,7 +2985,7 @@ $(document).ready(function () {
       .replace(/'/g, '&#039;');
   }
 
-  $('#input_archivo_oficio, #dev_archivo_oficio').on('change', function () {
+  $('#input_archivo_oficio, #input_archivo_oficio_ingreso, #dev_archivo_oficio, #dev_archivo_oficio_ingreso').on('change', function () {
     const file = this.files && this.files[0];
     if (!file) return;
     const ext = (file.name || '').split('.').pop().toLowerCase();

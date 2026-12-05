@@ -2,7 +2,7 @@
 title: Bitácora de Versiones y Changelog
 type: reference
 project: Sistema de Gestión de Acervo Cultural
-date: 2026-12-01
+date: 2026-12-04
 tags:
   - changelog
   - versiones
@@ -12,6 +12,38 @@ tags:
 # 📜 Bitácora de Versiones y Changelog
 
 Registro cronológico de lanzamientos, nuevas funcionalidades, parches de seguridad y correcciones de interfaz aplicadas al **Sistema de Gestión de Acervo Cultural**.
+
+---
+
+## [Versión 2.1.0] - 2026-12-04
+### 🛠️ Módulo de Restauración, Préstamos/Devoluciones Múltiples con PDFs Duales, Revisión Avanzada y RBAC de 34 Permisos
+- **Nuevo Módulo de Restauración de Acervo (`/admin/restauracion`)**:
+  - Creación de tablas `restauracion_historial` (folios correlativos `RES-YYYY-XXXX`) y `restauracion_notas` (bitácora cronológica por tipo de nota y evidencia PDF), junto con el estado `En Restauración` en `estado_conservacion`.
+  - Implementación completa de `app/models/restauracionModel.php`, `templates/views/admin/restauracion/restauracionView.php` y `assets/js/admin/restauracion.js`.
+  - **Flujo unificado Revisión de Acervo ↔ Restauración**: las solicitudes nacen en `pendiente_revision` y se promueven automáticamente a `en_restauracion` al aprobarse en Revisión (o se cancelan al rechazarse), bloqueando notas hasta su aprobación.
+  - **Paso obligatorio de datos iniciales (`requiereDatosIngreso` + `post_completar_datos_restauracion`)**: exige capturar Responsable/Taller, Fecha estimada (`>= fecha_ingreso`) y **Oficio de dictamen inicial en PDF obligatorio** antes de registrar notas o finalizar cuando una pieza ingresó editándola desde Acervo.
+  - **Dictamen final obligatorio en PDF** al concluir la restauración (`post_finalizar_restauracion`), historial de notas de folios previos agrupado por folio, paginación completa con selector *Mostrar*, descarga autenticada de **Formato Verificación Interna** y **Formato Verificación Externa** (`/admin/descargar_formato_restauracion`), y botón *Enviar Pieza a Restauración* alineado a la derecha con texto negro.
+  - **Bloqueos cruzados de custodia**: las piezas en restauración no pueden prestarse ni transferirse; las piezas con préstamo activo/pendiente no pueden enviarse a restauración.
+- **Préstamos y Transferencias — Préstamos Múltiples, Devolución por Lote y Reglas de PDF**:
+  - Nuevas columnas en `prestamos_transferencias`: `lote_movimiento` (con índice `idx_lote_movimiento`), `archivo_oficio_ingreso`, `archivo_oficio_devolucion` y `archivo_oficio_devolucion_ingreso`.
+  - **Selección simultánea de 1 o más piezas** en `#modalNuevoMovimiento`: genera un folio correlativo por pieza dentro de una sola transacción PDO vinculados mediante `lote_movimiento`.
+  - **Validación estricta solo PDF** (`.pdf`, MIME `application/pdf`, firma `%PDF-`, máx. 20 MB):
+    - **Préstamo**: exige dos archivos obligatorios — **Formato de Salida (PDF)** y **Formato de Ingreso (PDF)**.
+    - **Transferencia**: exige únicamente un archivo — **Oficio de Transferencia (PDF)** (ocultando el campo de ingreso).
+    - **Devolución**: exige dos archivos — **Formato de Salida — Devolución (PDF)** y **Formato de Ingreso — Devolución (PDF)**, etiqueta *Condiciones Físicas de Entrega*, validación `fecha_devolucion_real >= fecha_salida` y permiso exclusivo de la sede de destino (`user_can_return_movement`).
+  - **Devolución conjunta por lote**: al devolver un préstamo perteneciente a un grupo de 2+ piezas activas con los mismos formatos de salida e ingreso, el modal despliega checkboxes alineados con todas las piezas del grupo marcadas por defecto (y botones *Seleccionar todas* / *Solo esta pieza*) para devolverlas juntas con los nuevos PDFs.
+  - **Cancelación restringida**: solicitudes pendientes pueden cancelarse por roles autorizados; préstamos ya aceptados (`activo`) solo pueden ser cancelados por **Super Administrador**.
+- **Revisión de Acervo — Comparativo de Cambios y Marcado Interactivo de Campos**:
+  - Tabla comparativa *Cambios Realizados en la Pieza* (`calcularCambiosEdicion`) con exclusión de metadatos internos (`creador_email`, `revisor_email`, `creador_nombre`, `revisor_nombre`).
+  - Inclusión en *Ver Expediente* de todos los campos por acervo (incluyendo **Lote** y **Peso** en General; **No. de Pieza por Lote**, **Otros Registros**, **Forma** y **Obtención** en Arqueológico).
+  - Marcado interactivo de campos específicos (`campos_cambios_solicitados`) con resaltado ámbar→verde en los 3 modales de edición y bloqueo estricto frontend/backend hasta corregir todos los campos marcados.
+  - Observaciones completas sin truncado y observaciones automáticas para piezas en restauración listando los campos editados.
+- **Control Interno / SICOPA, Documento de Respaldo PDF y Dashboard**:
+  - Incorporación de `es_sicopa` (`0 = Control Interno`, `1 = SICOPA`) y `documento_respaldo` (PDF) en `acervo_general`, `acervo_arqueologico` y `acervo_numismatica`, con filtros en Acervo y KPIs actualizados en Dashboard.
+- **Actualización Completa de Roles y Permisos (34 Permisos Granulares)**:
+  - Alta de los 5 permisos granulares de Restauración (`ver_restauracion`, `registrar_restauracion`, `notas_restauracion`, `finalizar_restauracion`, `cancelar_restauracion`) en `bee_permisos` y asignación inicial en `bee_roles_permisos`.
+  - Nueva categoría **Restauración de Acervo** e integración de `importar_acervo` en **Importación, Reportes y Exportación** dentro de `rolesView.php` (0 permisos sin categorizar).
+  - Nuevos helpers `user_can_access_restauracion()`, `user_can_register_restauracion()`, `user_can_add_notas_restauracion()`, `user_can_finish_restauracion()` y `user_can_cancel_restauracion()` aplicados en `sidebar.php`, `adminController.php`, `restauracionView.php` y `restauracion.js`.
 
 ---
 

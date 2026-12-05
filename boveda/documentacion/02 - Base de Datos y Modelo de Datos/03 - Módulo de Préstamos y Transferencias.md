@@ -2,7 +2,7 @@
 title: Módulo de Préstamos y Transferencias
 type: database
 project: SIPAC - Sistema de Inventario Para el Acervo Cultural
-date: 2026-12-02
+date: 2026-12-04
 tags:
   - prestamos
   - transferencias
@@ -23,6 +23,7 @@ El módulo de movilidad patrimonial fiscaliza la salida física temporal o el tr
 CREATE TABLE `prestamos_transferencias` (
   `id_movimiento` int NOT NULL AUTO_INCREMENT,
   `folio` varchar(50) NOT NULL UNIQUE,
+  `lote_movimiento` varchar(60) DEFAULT NULL,
   `tipo_movimiento` enum('prestamo','transferencia') NOT NULL,
   `tipo_acervo` varchar(50) NOT NULL,
   `id_pieza` int NOT NULL,
@@ -43,6 +44,10 @@ CREATE TABLE `prestamos_transferencias` (
   `motivo` text NOT NULL,
   `no_oficio_autorizacion` varchar(150) DEFAULT NULL,
   `archivo_oficio` varchar(255) DEFAULT NULL,
+  `archivo_oficio_ingreso` varchar(255) DEFAULT NULL,
+  `no_oficio_devolucion` varchar(150) DEFAULT NULL,
+  `archivo_oficio_devolucion` varchar(255) DEFAULT NULL,
+  `archivo_oficio_devolucion_ingreso` varchar(255) DEFAULT NULL,
   `condiciones_entrega` text,
   `condiciones_devolucion` text,
   `lugar_devolucion` varchar(255) DEFAULT NULL,
@@ -57,6 +62,7 @@ CREATE TABLE `prestamos_transferencias` (
   `created_at` timestamp DEFAULT CURRENT_TIMESTAMP,
   `updated_at` timestamp DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_movimiento`),
+  KEY `idx_lote_movimiento` (`lote_movimiento`),
   KEY `idx_tipo_acervo_pieza` (`tipo_acervo`, `id_pieza`),
   KEY `idx_fecha_salida` (`fecha_salida`),
   KEY `idx_estatus` (`estatus`),
@@ -80,9 +86,9 @@ stateDiagram-v2
     PendienteAprobacion --> Completada : Aceptado por Museo Destino (Tipo: Transferencia)
     PendienteAprobacion --> Declinado : Declinado por Museo Destino (Requiere Motivo)
 
-    Activo --> Devuelto : Registrar Devolución (Retorno e Inspección física)
-    Activo --> Cancelado : Cancelación justificada
-    PendienteAprobacion --> Cancelado : Cancelar antes de dictamen
+    Activo --> Devuelto : Registrar Devolución Individual o por Lote (PDF Salida + Ingreso)
+    Activo --> Cancelado : Cancelación (Exclusiva de Super Administrador)
+    PendienteAprobacion --> Cancelado : Cancelar antes de dictamen (Roles autorizados)
 
     Declinado --> [*]
     Devuelto --> [*]
@@ -105,9 +111,18 @@ stateDiagram-v2
 - **Obligatoriedad del motivo**: Exige la captura detallada de `motivo_declinacion`.
 - La pieza no sufre traslados y permanece íntegramente en su sede de origen.
 
-### 2.4. Préstamo Temporal y Devolución (`devuelto`)
-- Exige `fecha_devolucion_estimada` y dictamen del estado de conservación en `condiciones_entrega`.
-- Al retornar la pieza, se registra la `fecha_devolucion_real`, `condiciones_devolucion`, `lugar_devolucion` y la obra regresa físicamente al recinto de origen.
+### 2.4. Préstamos Múltiples, Documentación PDF y Devolución por Lote (`devuelto`)
+- **Selección múltiple de piezas**: Un movimiento puede incluir **1 o más piezas simultáneamente**; cada pieza recibe su propio folio secuencial dentro de una sola transacción PDO y se agrupa bajo el mismo `lote_movimiento`.
+- **Documentación obligatoria estrictamente PDF** (`.pdf`, MIME `application/pdf`, firma binaria `%PDF-`, máx. 20 MB):
+  - **Préstamo**: exige **Formato de Salida (PDF)** (`archivo_oficio`) y **Formato de Ingreso (PDF)** (`archivo_oficio_ingreso`).
+  - **Transferencia**: exige únicamente **Oficio de Transferencia (PDF)** (`archivo_oficio`), guardando `archivo_oficio_ingreso = NULL`.
+  - **Devolución**: exige **Formato de Salida — Devolución (PDF)** (`archivo_oficio_devolucion`) y **Formato de Ingreso — Devolución (PDF)** (`archivo_oficio_devolucion_ingreso`), además de validar `fecha_devolucion_real >= fecha_salida` y las **Condiciones Físicas de Entrega**.
+- **Devolución exclusiva por sede destino y por lote**:
+  - Solo la sede de destino (o Super Administrador) puede registrar la devolución (`user_can_return_movement()`).
+  - Si 2 o más piezas activas comparten el mismo `lote_movimiento` (o los mismos archivos de salida e ingreso), `PrestamosModel::getPrestamosMismoLoteActivos()` las agrupa para devolverlas de forma conjunta en una sola transacción aplicando los nuevos formatos PDF de devolución.
+- **Cancelación restringida**:
+  - Solicitudes en `pendiente_aprobacion`: cancelables por roles con `cancelar_prestamo_transferencia`.
+  - Préstamos ya aceptados (`activo`): cancelables **únicamente por un Super Administrador** (`PrestamosModel::usuarioPuedeCancelarMovimiento()`).
 
 ---
 
@@ -144,5 +159,5 @@ Para alimentar el nuevo apartado de exploración de colecciones dentro del módu
    - Construye la consulta unificada con paginación (`LIMIT`/`OFFSET`), filtrado por catálogo específico y búsqueda en tiempo real por código interno, número de inventario, título o ubicación física. Cuando `$coleccion` es `'__todas__'` o vacío, permite **búsqueda global en todo el acervo** sin requerir colección previa.
    - Enriquecimiento automático de cada registro con su URL de fotografía (`fotografia_url`), origen institucional resuelto (`origen_detectado`) y estado de bloqueo simultáneo (`movimiento_activo`) mediante `getMovimientosEnCursoMapa()`.
 
-4. **Control de Exclusividad (`getMovimientoEnCursoPieza`)**:
-   - Verifica antes de crear o aceptar un traslado que la pieza no tenga un movimiento vigente en estatus `pendiente_aprobacion` o `activo`, bloqueando movimientos simultáneos con HTTP `409 Conflict`.
+4. **Control de Exclusividad y Bloqueo Cruzado con Restauración (`getMovimientoEnCursoPieza`, `getRestauracionEnCursoPieza`)**:
+   - Verifica antes de crear o aceptar un traslado que la pieza no tenga un movimiento vigente (`pendiente_aprobacion` o `activo`) ni se encuentre en proceso de restauración (`pendiente_revision` o `en_restauracion`), bloqueando conflictos con HTTP `409 Conflict`.

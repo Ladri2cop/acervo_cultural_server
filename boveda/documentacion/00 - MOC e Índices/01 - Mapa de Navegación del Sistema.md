@@ -2,7 +2,7 @@
 title: Mapa de Navegación del Sistema
 type: guide
 project: SIPAC - Sistema de Inventario Para el Acervo Cultural
-date: 2026-12-02
+date: 2026-12-04
 tags:
   - navegacion
   - arquitectura
@@ -38,6 +38,7 @@ flowchart TD
     NavMenu --> ModImportar["/admin/importar (Importador Masivo Excel/CSV)"]
     NavMenu --> ModRevision["/admin/revision (Revisión y Semáforo)"]
     NavMenu --> ModPrestamos["/admin/prestamos_transferencias (Movimientos)"]
+    NavMenu --> ModRestauracion["/admin/restauracion (Restauración de Acervo)"]
     NavMenu --> ModAuditoria["/admin/auditoria (Bitácora de Eventos)"]
     NavMenu --> ModUsuarios["/admin/usuarios (Gestión de Personal)"]
     NavMenu --> ModRoles["/admin/roles (Control de Privilegios)"]
@@ -57,6 +58,11 @@ flowchart TD
     ModPrestamos --> MovDevolver["Registrar Devolución"]
     ModPrestamos --> MovCancelar["Cancelar Movimiento"]
     ModPrestamos --> MovDetalle["Expediente Completo del Movimiento"]
+
+    ModRestauracion --> RestNueva["Enviar Pieza a Restauración"]
+    ModRestauracion --> RestNotas["Bitácora de Notas y Avances"]
+    ModRestauracion --> RestFinalizar["Finalizar con Dictamen PDF"]
+    ModRestauracion --> RestFormatos["Formatos Verificación Interna/Externa"]
 ```
 
 ---
@@ -74,7 +80,8 @@ A continuación se detalla la correspondencia entre las URIs del sistema, los m�
 | `/admin/registrar` | `adminController->registrar()` | `admin/registrar/registrarView.php` | Formulario dinámico de alta de piezas con carga fotográfica. |
 | `/admin/importar` | `adminController->importar()` | `admin/importar/importarView.php` | Ingesta masiva de piezas culturales por Excel (.xlsx) y CSV (.csv) con descarga de plantillas oficiales. |
 | `/admin/revision` | `adminController->revision()` | `admin/revision/revisionView.php` | Bandeja de revisión de control de calidad y semáforo. |
-| `/admin/prestamos_transferencias` | `adminController->prestamos_transferencias()` | `admin/prestamos/prestamosView.php` | Control de traslados, préstamos entre recintos y devoluciones. |
+| `/admin/prestamos_transferencias` | `adminController->prestamos_transferencias()` | `admin/prestamos/prestamosView.php` | Control de préstamos múltiples, transferencias, devoluciones por lote y explorador de colecciones. |
+| `/admin/restauracion` | `adminController->restauracion()` | `admin/restauracion/restauracionView.php` | Gestión de procesos de restauración, bitácora técnica, formatos de verificación y cierre con dictamen PDF. |
 | `/admin/auditoria` | `adminController->auditoria()` | `admin/auditoria/auditoriaView.php` | Monitoreo forense de modificaciones a registros patrimoniales. |
 | `/admin/usuarios` | `adminController->usuarios()` | `admin/usuarios/usuariosView.php` | Catálogo de usuarios, altas, ediciones y asignación de rol. |
 | `/admin/roles` | `adminController->roles()` | `admin/roles/rolesView.php` | Configuración de perfiles y asignación de permisos específicos. |
@@ -85,21 +92,22 @@ A continuación se detalla la correspondencia entre las URIs del sistema, los m�
 
 ## 3. Matriz de Permisos por Rol
 
-El sistema implementa **8 roles oficiales** en `bee_roles` (2 roles administrativos transversales y 6 perfiles operativos especializados por fondo del acervo: Capturista y Lector para General, Arqueológico y Numismático), gobernados dinámicamente por **29 permisos granulares** en `bee_permisos`:
+El sistema implementa **8 roles oficiales** en `bee_roles` (2 roles administrativos transversales y 6 perfiles operativos especializados por fondo del acervo: Capturista y Lector para General, Arqueológico y Numismático), gobernados dinámicamente por **34 permisos granulares** en `bee_permisos`:
 
 ```mermaid
 graph LR
     subgraph Roles
-        SA["Super Administrador (29 permisos)"]
-        AD["Administrador (25 permisos)"]
-        CP["Capturistas por Acervo (Gen / Arq / Num)"]
-        LG["Lectores por Acervo (Gen / Arq / Num)"]
+        SA["Super Administrador (34 permisos)"]
+        AD["Administrador (30 permisos)"]
+        CP["Capturistas por Acervo (6 permisos)"]
+        LG["Lectores por Acervo (2 permisos)"]
     end
 
     subgraph Modulos
         M_Admin["Gestión del Sistema (Roles, Usuarios, Auditoría, Catálogos)"]
         M_Rev["Bandeja de Revisión e Importador Masivo"]
         M_Mov["Préstamos, Transferencias y Explorador de Colecciones"]
+        M_Rest["Restauración de Acervo (5 permisos granulares)"]
         M_Reg["Registro y Edición de Piezas del Acervo Asignado"]
         M_Con["Consulta y Fichas Técnicas PDF"]
     end
@@ -107,19 +115,23 @@ graph LR
     SA --> M_Admin
     SA --> M_Rev
     SA --> M_Mov
+    SA --> M_Rest
     SA --> M_Reg
     SA --> M_Con
 
     AD --> M_Admin
     AD --> M_Rev
     AD --> M_Mov
+    AD --> M_Rest
     AD --> M_Reg
     AD --> M_Con
 
     CP --> M_Reg
+    CP --> M_Rest
     CP --> M_Con
     
     LG --> M_Con
+    LG --> M_Rest
 ```
 
 Para más detalles sobre la implementación técnica de este mecanismo, consulta:

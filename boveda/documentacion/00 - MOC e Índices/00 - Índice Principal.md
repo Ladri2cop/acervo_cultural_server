@@ -2,8 +2,8 @@
 title: Índice Principal - Bóveda de Documentación
 type: moc
 project: SIPAC - Sistema de Inventario Para el Acervo Cultural
-version: 2.0.3
-date: 2026-12-02
+version: 2.1.0
+date: 2026-12-04
 tags:
   - indice
   - acervo-cultural
@@ -41,6 +41,7 @@ graph TD
     DB --> D3["Préstamos y Transferencias"]
     DB --> D4["Auditoría y Trazabilidad"]
     DB --> D5["Catálogos y Auxiliares"]
+    DB --> D6["Módulo de Restauración"]
 
     TEC --> T1["Controladores y Flujo de Peticiones"]
     TEC --> T2["Modelos y Capa PDO"]
@@ -57,6 +58,7 @@ graph TD
     USR --> U6["Fichas Técnicas y Reportes"]
     USR --> U7["Gestión de Catálogos Maestros"]
     USR --> U8["Importador Masivo Excel/CSV"]
+    USR --> U9["Gestión de Restauración"]
 
     ANX --> A1["Diccionario de Datos"]
     ANX --> A2["Preguntas Frecuentes (FAQ)"]
@@ -81,14 +83,15 @@ Esquema relacional, normalización y diccionario de almacenamiento:
 - [[03 - Módulo de Préstamos y Transferencias]]: Estructura de la tabla `prestamos_transferencias`, tipos de movimiento, folios únicos, orígenes, destinos y trazabilidad de entrega/devolución.
 - [[04 - Sistema de Auditoría y Trazabilidad]]: Funcionamiento del registro forense en `auditoria`, almacenamiento de snapshots `datos_antes` y `datos_despues` en formato JSON, IP y direcciones físicas.
 - [[05 - Catálogos y Tablas Auxiliares]]: Tablas maestras de soporte: `museos`, `materiales`, `tecnicas`, `epocas_periodos`, etc.
+- [[06 - Módulo de Restauración de Acervo]]: Esquema de `restauracion_historial` y `restauracion_notas`, folios `RES-YYYY-XXXX`, integración con Revisión de Acervo y bloqueos cruzados de custodia.
 
 ### 3. Manual Técnico de Desarrollo
 Guía exhaustiva para ingenieros de software, administradores de sistemas y mantenedores:
 - [[01 - Controladores y Flujo de Peticiones]]: Desglose exhaustivo de `adminController.php`, orquestación de peticiones, validación de inputs y respuestas JSON.
-- [[02 - Modelos y Capa de Persistencia PDO]]: Clases modelo (`acervoGeneralModel`, `acervoArqueologicoModel`, `acervoNumismaticaModel`, `acervoModel`, `prestamosModel`, `catalogosModel`, `userModel`, `optionModel`) y clase base singleton `Db.php`.
-- [[03 - Sistema de Roles y Permisos (RBAC)]]: Matriz de 29 permisos y 8 roles oficiales, evaluación dinámica (`user_can()`, bypass exclusivo para `is_super_admin()`), sesiones seguras y tenencia por museo.
-- [[04 - Endpoints AJAX y API Interna]]: Especificación completa de contratos API, parámetros requeridos, respuestas HTTP y códigos de estado (incl. `409 Conflict` para préstamos simultáneos).
-- [[05 - Componentes Frontend, Estilos CSS y JavaScript]]: Arquitectura de módulos JS (`admin.js`, `acervo.js`, `registrar.js`, `revision.js`, `prestamos.js`, `prestamos_transferencias.js`, `catalogos.js`), solución de renderizado con Popper (`strategy: fixed`), visor modal de PDFs vía `Blob` y hojas de estilo `custom-admin.css`.
+- [[02 - Modelos y Capa de Persistencia PDO]]: Clases modelo (`acervoGeneralModel`, `acervoArqueologicoModel`, `acervoNumismaticaModel`, `acervoModel`, `prestamosModel`, `restauracionModel`, `catalogosModel`, `userModel`, `optionModel`) y clase base singleton `Db.php`.
+- [[03 - Sistema de Roles y Permisos (RBAC)]]: Matriz de 34 permisos y 8 roles oficiales, evaluación dinámica (`user_can()`, bypass exclusivo para `is_super_admin()`), sesiones seguras y tenencia por museo.
+- [[04 - Endpoints AJAX y API Interna]]: Especificación completa de contratos API, parámetros requeridos, respuestas HTTP y códigos de estado (incl. `409 Conflict` para préstamos simultáneos y bloqueos de restauración).
+- [[05 - Componentes Frontend, Estilos CSS y JavaScript]]: Arquitectura de módulos JS (`admin.js`, `acervo.js`, `registrar.js`, `revision.js`, `prestamos.js`, `prestamos_transferencias.js`, `restauracion.js`, `catalogos.js`), solución de renderizado con Popper (`strategy: fixed`), visor modal de PDFs vía `Blob` y hojas de estilo `custom-admin.css`.
 - [[06 - Despliegue, Servidor y Mantenimiento]]: Configuración de Apache VirtualHost, directivas `.htaccess`, permisos de escritura en carpetas de uploads, respaldos MySQL y rotación de logs.
 
 ### 4. Manual de Usuario - Operación del Sistema
@@ -101,6 +104,7 @@ Guía práctica e interactiva para operadores, capturistas, revisores y administ
 - [[06 - Fichas Técnicas, Exportaciones y Auditoría]]: Generación de cédulas museográficas, exportación masiva a Excel y PDF con sellos institucionales, y consulta del historial de auditoría.
 - [[07 - Gestión de Catálogos Maestros]]: Centro unificado de administración de vocabularios oficiales, clasificación por disciplinas, alta, edición, política de borrado lógico y reactivación de términos patrimoniales.
 - [[08 - Importador Masivo de Acervo por Excel y CSV]]: Ingesta masiva de piezas culturales vía plantillas oficiales Excel y CSV, prevención de duplicados, aislamiento multimuseo y derivación a la mesa de revisión.
+- [[09 - Gestión de Restauración de Acervo]]: Envío de piezas a restauración, flujo con Revisión de Acervo, captura de datos iniciales, bitácora de notas, descarga de formatos de verificación interna/externa y cierre con dictamen final PDF.
 
 ### 5. Anexos y Referencias
 Información complementaria y material de consulta técnica:
@@ -120,6 +124,7 @@ Información complementaria y material de consulta técnica:
 | **Catálogos Maestros** | [[05 - Catálogos y Tablas Auxiliares]] | [[07 - Gestión de Catálogos Maestros]] |
 | **Importador Masivo** | [[04 - Endpoints AJAX y API Interna#Importación Masiva]] | [[08 - Importador Masivo de Acervo por Excel y CSV]] |
 | **Préstamos y Traslados** | [[03 - Módulo de Préstamos y Transferencias]] | [[05 - Gestión de Préstamos y Transferencias]] |
+| **Restauración de Acervo** | [[06 - Módulo de Restauración de Acervo]] | [[09 - Gestión de Restauración de Acervo]] |
 | **Seguridad y Auditoría** | [[04 - Sistema de Auditoría y Trazabilidad]] | [[06 - Fichas Técnicas, Exportaciones y Auditoría#Consulta de Auditoría]] |
 | **Roles y Permisos** | [[03 - Sistema de Roles y Permisos (RBAC)]] | [[01 - Inicio de Sesión y Perfiles de Usuario]] |
 

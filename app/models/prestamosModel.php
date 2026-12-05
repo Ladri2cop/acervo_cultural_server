@@ -33,7 +33,9 @@ class PrestamosModel extends Model
         $mov['pieza_actual'] = $pieza;
         $mov['fotografia_url'] = ($pieza && !empty($pieza['fotografia'])) ? 'assets/uploads/' . $pieza['fotografia'] : '';
         $mov['archivo_oficio_url'] = !empty($mov['archivo_oficio']) ? 'assets/uploads/oficios_movimientos/' . $mov['archivo_oficio'] : '';
+        $mov['archivo_oficio_ingreso_url'] = !empty($mov['archivo_oficio_ingreso']) ? 'assets/uploads/oficios_movimientos/' . $mov['archivo_oficio_ingreso'] : '';
         $mov['archivo_oficio_devolucion_url'] = !empty($mov['archivo_oficio_devolucion']) ? 'assets/uploads/oficios_movimientos/' . $mov['archivo_oficio_devolucion'] : '';
+        $mov['archivo_oficio_devolucion_ingreso_url'] = !empty($mov['archivo_oficio_devolucion_ingreso']) ? 'assets/uploads/oficios_movimientos/' . $mov['archivo_oficio_devolucion_ingreso'] : '';
         $mov['puede_dictaminar'] = function_exists('user_can_dictate_movement') ? user_can_dictate_movement($mov) : false;
         $mov['puede_devolver'] = function_exists('user_can_return_movement') ? user_can_return_movement($mov) : false;
         $mov['puede_cancelar'] = self::usuarioPuedeCancelarMovimiento($mov);
@@ -68,12 +70,103 @@ class PrestamosModel extends Model
         $mov['pieza_actual'] = $pieza;
         $mov['fotografia_url'] = ($pieza && !empty($pieza['fotografia'])) ? 'assets/uploads/' . $pieza['fotografia'] : '';
         $mov['archivo_oficio_url'] = !empty($mov['archivo_oficio']) ? 'assets/uploads/oficios_movimientos/' . $mov['archivo_oficio'] : '';
+        $mov['archivo_oficio_ingreso_url'] = !empty($mov['archivo_oficio_ingreso']) ? 'assets/uploads/oficios_movimientos/' . $mov['archivo_oficio_ingreso'] : '';
         $mov['archivo_oficio_devolucion_url'] = !empty($mov['archivo_oficio_devolucion']) ? 'assets/uploads/oficios_movimientos/' . $mov['archivo_oficio_devolucion'] : '';
+        $mov['archivo_oficio_devolucion_ingreso_url'] = !empty($mov['archivo_oficio_devolucion_ingreso']) ? 'assets/uploads/oficios_movimientos/' . $mov['archivo_oficio_devolucion_ingreso'] : '';
         $mov['puede_dictaminar'] = function_exists('user_can_dictate_movement') ? user_can_dictate_movement($mov) : false;
         $mov['puede_devolver'] = function_exists('user_can_return_movement') ? user_can_return_movement($mov) : false;
         $mov['puede_cancelar'] = self::usuarioPuedeCancelarMovimiento($mov);
         self::enriquecerSemaforo($mov);
         return $mov;
+    }
+
+    /**
+     * Obtiene todos los préstamos activos que pertenecen al mismo lote o comparten
+     * exactamente los mismos archivos de Formato de Salida e Ingreso que el movimiento dado.
+     *
+     * @param array $mov Movimiento base (debe ser préstamo activo)
+     * @return array
+     */
+    public static function getPrestamosMismoLoteActivos(array $mov): array
+    {
+        if (($mov['tipo_movimiento'] ?? '') !== 'prestamo' || ($mov['estatus'] ?? '') !== 'activo') {
+            return [];
+        }
+
+        $lote = trim((string)($mov['lote_movimiento'] ?? ''));
+        $ofSalida = trim((string)($mov['archivo_oficio'] ?? ''));
+        $ofIngreso = trim((string)($mov['archivo_oficio_ingreso'] ?? ''));
+
+        $conds = [];
+        $params = [];
+
+        if ($lote !== '') {
+            $conds[] = "pt.lote_movimiento = :lote";
+            $params['lote'] = $lote;
+        }
+        if ($ofSalida !== '' && $ofIngreso !== '') {
+            $conds[] = "(pt.archivo_oficio = :of_sal AND pt.archivo_oficio_ingreso = :of_ing)";
+            $params['of_sal'] = $ofSalida;
+            $params['of_ing'] = $ofIngreso;
+        }
+
+        if (empty($conds)) {
+            return [];
+        }
+
+        $sql = "SELECT pt.*
+                FROM " . self::$table . " pt
+                WHERE pt.tipo_movimiento = 'prestamo'
+                  AND pt.estatus = 'activo'
+                  AND (" . implode(' OR ', $conds) . ")
+                ORDER BY pt.id_movimiento ASC";
+
+        $rows = parent::query($sql, $params);
+        if (!$rows) {
+            return [];
+        }
+
+        $resultado = [];
+        foreach ($rows as $r) {
+            $puedeDevolver = function_exists('user_can_return_movement') ? user_can_return_movement($r) : false;
+            if (!$puedeDevolver) {
+                continue;
+            }
+            $pieza = self::obtenerDetallePieza($r['tipo_acervo'], $r['id_pieza']);
+            $r['fotografia_url'] = ($pieza && !empty($pieza['fotografia'])) ? 'assets/uploads/' . $pieza['fotografia'] : '';
+            $r['puede_devolver'] = true;
+            $resultado[] = $r;
+        }
+
+        return $resultado;
+    }
+
+    /**
+     * Determina si dos movimientos pertenecen al mismo grupo/lote de préstamo
+     * (mismo lote_movimiento o mismos archivos de salida e ingreso).
+     */
+    public static function pertenecenAlMismoLoteFormatos(array $movA, array $movB): bool
+    {
+        if ((int)($movA['id_movimiento'] ?? 0) === (int)($movB['id_movimiento'] ?? 0)) {
+            return true;
+        }
+
+        $loteA = trim((string)($movA['lote_movimiento'] ?? ''));
+        $loteB = trim((string)($movB['lote_movimiento'] ?? ''));
+        if ($loteA !== '' && $loteB !== '' && $loteA === $loteB) {
+            return true;
+        }
+
+        $salA = trim((string)($movA['archivo_oficio'] ?? ''));
+        $ingA = trim((string)($movA['archivo_oficio_ingreso'] ?? ''));
+        $salB = trim((string)($movB['archivo_oficio'] ?? ''));
+        $ingB = trim((string)($movB['archivo_oficio_ingreso'] ?? ''));
+
+        if ($salA !== '' && $ingA !== '' && $salA === $salB && $ingA === $ingB) {
+            return true;
+        }
+
+        return false;
     }
 
     /**
@@ -405,7 +498,9 @@ class PrestamosModel extends Model
             $r['fotografia_url'] = ($pieza && !empty($pieza['fotografia'])) ? 'assets/uploads/' . $pieza['fotografia'] : '';
             $r['ubicacion_actual'] = $pieza ? ($pieza['ubicacion_fisica'] ?? '') : '';
             $r['archivo_oficio_url'] = !empty($r['archivo_oficio']) ? 'assets/uploads/oficios_movimientos/' . $r['archivo_oficio'] : '';
+            $r['archivo_oficio_ingreso_url'] = !empty($r['archivo_oficio_ingreso']) ? 'assets/uploads/oficios_movimientos/' . $r['archivo_oficio_ingreso'] : '';
             $r['archivo_oficio_devolucion_url'] = !empty($r['archivo_oficio_devolucion']) ? 'assets/uploads/oficios_movimientos/' . $r['archivo_oficio_devolucion'] : '';
+            $r['archivo_oficio_devolucion_ingreso_url'] = !empty($r['archivo_oficio_devolucion_ingreso']) ? 'assets/uploads/oficios_movimientos/' . $r['archivo_oficio_devolucion_ingreso'] : '';
             $r['puede_dictaminar'] = function_exists('user_can_dictate_movement') ? user_can_dictate_movement($r) : false;
             $r['puede_devolver'] = function_exists('user_can_return_movement') ? user_can_return_movement($r) : false;
             $r['puede_cancelar'] = self::usuarioPuedeCancelarMovimiento($r);
