@@ -11,10 +11,10 @@ tags:
   - documentacion
 ---
 
-# 🏛️ Sistema de Gestión y Control de Acervo Cultural
+# 🏛️ Sistema de Inventario Para el Acervo Cultural
 ## Bóveda de Documentación Oficial (Obsidian Vault)
 
-Bienvenido a la base de conocimiento centralizada del **Sistema de Gestión de Acervo Cultural** de la Secretaría de Cultura y Turismo. Este repositorio de documentación combina el **Manual Técnico de Desarrollo y Arquitectura** con el **Manual de Operación de Usuario**, estructurados mediante notas enlazadas (`wikilinks`), diagramas visuales e inventario detallado de procesos.
+Bienvenido a la base de conocimiento centralizada del **Sistema de Inventario Para el Acervo Cultural** de la Secretaría de Cultura y Turismo. Este repositorio de documentación combina el **Manual Técnico de Desarrollo y Arquitectura** con el **Manual de Operación de Usuario**, estructurados mediante notas enlazadas (`wikilinks`), diagramas visuales e inventario detallado de procesos.
 
 > [!NOTE] 
 > Esta bóveda está optimizada para su visualización y navegación en **Obsidian**. Utiliza los enlaces bidireccionales `[[Nombre de Nota]]` para explorar la arquitectura del sistema, los modelos de datos, las guías de desarrollo y los procedimientos operativos paso a paso.
